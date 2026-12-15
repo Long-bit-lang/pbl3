@@ -337,6 +337,42 @@ public class UngDungWebTests
     }
 
     [Fact]
+    public async Task DoiMatKhau_SaiMatKhauHienTai5Lan_KhoaNguonDo()
+    {
+        await using var app = new UngDungWebThu();
+        var trinhDuyet = app.TaoTrinhDuyet();
+        await trinhDuyet.DangNhapAsync(DuLieuMau.TenDangNhapNguoiChoi, DuLieuMau.MatKhauNguoiChoi);
+        Task<HttpResponseMessage> DoiAsync(string matKhauCu) => trinhDuyet.GuiBieuMauAsync(DuongDan.DoiMatKhau,
+            ("NhapLieu.MatKhauCu", matKhauCu), ("NhapLieu.MatKhauMoi", "MatKhauMoi@1"), ("NhapLieu.XacNhan", "MatKhauMoi@1"));
+
+        for (var i = 0; i < 4; i++)
+            await DoiAsync("SaiMatKhau@9");
+        var lan5 = await DoiAsync("SaiMatKhau@9");
+        var lan6 = await DoiAsync(DuLieuMau.MatKhauNguoiChoi);
+
+        Assert.Contains("tạm khóa 15 phút", WebUtility.HtmlDecode(await lan5.Content.ReadAsStringAsync()));
+        Assert.Contains("Thử lại sau", WebUtility.HtmlDecode(await lan6.Content.ReadAsStringAsync()));
+        Assert.False(lan6.DatCookie(TrinhDuyetThu.CookieDangNhap)); // mật khẩu không đổi
+    }
+
+    [Fact]
+    public async Task DaDangNhap_VuaDangKyTaiKhoanKhac_HienThongBaoRoiDangNhapSangTaiKhoanMoi()
+    {
+        await using var app = new UngDungWebThu();
+        var trinhDuyet = app.TaoTrinhDuyet();
+        await trinhDuyet.DangNhapAsync(DuLieuMau.TenDangNhapNguoiChoi, DuLieuMau.MatKhauNguoiChoi);
+
+        var trangSauDangKy = (await trinhDuyet.GuiBieuMauAsync("/tai-khoan/dang-ky",
+            ("NhapLieu.TenDangNhap", "thamtu_hai"), ("NhapLieu.HoTen", "Thám Tử Hai"),
+            ("NhapLieu.MatKhau", "MatKhau@123"), ("NhapLieu.XacNhanMatKhau", "MatKhau@123"))).DichChuyenHuong()!.PathAndQuery;
+
+        Assert.Contains("Đăng ký thành công", WebUtility.HtmlDecode(await trinhDuyet.GetStringAsync(trangSauDangKy)));
+        var dangNhap = await trinhDuyet.DangNhapAsync("thamtu_hai", "MatKhau@123", trangSauDangKy);
+        Assert.Equal("/", dangNhap.DichChuyenHuong()?.PathAndQuery);
+        Assert.True(dangNhap.DatCookie(TrinhDuyetThu.CookieDangNhap));
+    }
+
+    [Fact]
     public async Task DaDangNhap_MoTrangDangNhap_VaoThangDiaChiQuayLai()
     {
         await using var app = new UngDungWebThu();

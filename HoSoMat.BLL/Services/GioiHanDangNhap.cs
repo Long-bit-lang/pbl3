@@ -4,7 +4,7 @@ namespace HoSoMat.BLL.Services;
 
 /// <summary>
 /// Khóa tạm đăng nhập theo (tài khoản, nguồn gửi) cho bản web (singleton, giữ trong bộ nhớ): sai mật khẩu 5 lần liên
-/// tiếp từ một nguồn thì nguồn đó bị chặn 15 phút với tài khoản ấy. Người ngoài biết tên đăng nhập (vd "quantri") không
+/// tiếp từ một nguồn (đăng nhập hay đổi mật khẩu) thì nguồn đó bị chặn 15 phút với tài khoản ấy. Người ngoài biết tên đăng nhập (vd "quantri") không
 /// khóa được chủ tài khoản đăng nhập từ nơi khác. Khởi động lại máy chủ thì bộ đếm về 0; tầng web vẫn giới hạn số lần
 /// gửi biểu mẫu theo IP.
 /// </summary>
@@ -51,7 +51,7 @@ public sealed class GioiHanDangNhap
             return _dem.TryGetValue((maTaiKhoan, nguon), out var dem) && dem.KhoaDen > bayGio;
     }
 
-    /// <summary>Đăng nhập đúng: xóa bộ đếm của nguồn với tài khoản.</summary>
+    /// <summary>Nhập đúng mật khẩu: xóa bộ đếm của nguồn với tài khoản.</summary>
     public void DatLai(int maTaiKhoan, string nguon)
     {
         lock (_khoa)

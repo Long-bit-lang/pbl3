@@ -8,9 +8,15 @@
     gap: 1rem;
 }
 
+/* Họ tên dài không dấu cách (tới 100 ký tự) phải xuống dòng, không đẩy trang cuộn ngang trên điện thoại. */
+.tai-khoan > div {
+    min-width: 0;
+}
+
 .tai-khoan h2 {
     margin: 0 0 .25rem;
     font-size: 1.25rem;
+    overflow-wrap: anywhere;
 }
 
 .tai-khoan p {

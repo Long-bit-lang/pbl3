@@ -32,7 +32,14 @@ internal static class TrungTaiKhoan
         }
         catch (DbUpdateException)
         {
-            await KiemTraAsync(uow, tenDangNhap, email, maTaiKhoanDangSua, ct); // truy vấn thẳng CSDL, không đọc bản chưa lưu
+            try
+            {
+                await KiemTraAsync(uow, tenDangNhap, email, maTaiKhoanDangSua, ct); // truy vấn thẳng CSDL, không đọc bản chưa lưu
+            }
+            catch (Exception loiKiemTra) when (loiKiemTra is not (NghiepVuException or OperationCanceledException))
+            {
+                // Kiểm tra lại cũng lỗi (vd mất kết nối CSDL): ném lỗi ghi gốc bên dưới, không để lỗi phụ che mất nó.
+            }
             throw;
         }
     }

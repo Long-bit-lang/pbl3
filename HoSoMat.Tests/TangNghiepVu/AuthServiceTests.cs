@@ -1,3 +1,4 @@
+using System.Data.Common;
 using HoSoMat.BLL.Exceptions;
 using HoSoMat.BLL.Services;
 using HoSoMat.DTO;
@@ -292,6 +293,26 @@ public sealed class AuthServiceTests : IDisposable
         Assert.True(BCrypt.Net.BCrypt.Verify("Moi@12345", DocTaiKhoan().MatKhauHash));
     }
 
+    [Fact]
+    public async Task DoiMatKhauTheoNguon_SaiMatKhauCu5Lan_KhoaNguonDoChungVoiDangNhap()
+    {
+        _mt.Csdl.ThemTaiKhoan(Ten);
+        _mt.DangNhapLam(Ten);
+        const string nguon = "198.51.100.1";
+        Task<NghiepVuException> DoiLoi(string matKhauCu) => Assert.ThrowsAsync<NghiepVuException>(
+            () => _mt.Auth.DoiMatKhauAsync(matKhauCu, "Moi@12345", "Moi@12345", nguon));
+
+        for (var i = 0; i < 4; i++)
+            Assert.Equal("Mật khẩu hiện tại không đúng.", (await DoiLoi("Sai@12345")).Message);
+        Assert.Contains("tạm khóa 15 phút", (await DoiLoi("Sai@12345")).Message);
+        // Nguồn đã bị khóa: mật khẩu cũ đúng cũng bị từ chối, đăng nhập từ nguồn đó cũng vậy.
+        Assert.Contains("Thử lại sau 15 phút", (await DoiLoi(CsdlKiemThu.MatKhauThu)).Message);
+        Assert.Contains("Thử lại sau 15 phút", (await DangNhapLoi(CsdlKiemThu.MatKhauThu, nguon: nguon)).Message);
+
+        await _mt.Auth.DoiMatKhauAsync(CsdlKiemThu.MatKhauThu, "Moi@12345", "Moi@12345", "203.0.113.5");
+        Assert.True(BCrypt.Net.BCrypt.Verify("Moi@12345", DocTaiKhoan().MatKhauHash));
+    }
+
     // ---------- Yêu cầu khác ghi trùng sau bước kiểm tra, trước lúc lưu ----------
 
     [Fact]
@@ -328,6 +349,18 @@ public sealed class AuthServiceTests : IDisposable
         await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => auth.CapNhatHoSoAsync("Thám Tử", "moi@hosomat.vn"));
     }
 
+    [Fact]
+    public async Task DangKy_LuuLoiRoiKiemTraLaiCungLoi_NemLoiGhiGoc()
+    {
+        var matKetNoi = false; // mất kết nối từ lúc lưu: câu lệnh ghi và lần kiểm tra lại đều lỗi
+        var auth = new AuthService(_mt.Csdl.TaoUowFactory(new GhiChenTruocKhiLuu(() => matKetNoi = true),
+            new LoiKhiDocCsdl(() => matKetNoi)), _mt.Phien, _mt.GioiHanDangNhap);
+
+        var loi = await Assert.ThrowsAsync<DbUpdateException>(() => auth.DangKyAsync(DangKy(email: null)));
+
+        Assert.IsType<InvalidOperationException>(loi.InnerException);
+    }
+
     /// <summary>AuthService mà ngay trước lần lưu đầu tiên, <paramref name="ghiChen"/> ghi vào CSDL như một yêu cầu khác.</summary>
     private AuthService AuthGhiChen(Action ghiChen)
         => new(_mt.Csdl.TaoUowFactory(new GhiChenTruocKhiLuu(ghiChen)), _mt.Phien, _mt.GioiHanDangNhap);
@@ -346,5 +379,15 @@ public sealed class AuthServiceTests : IDisposable
             }
             return base.SavingChangesAsync(eventData, result, cancellationToken);
         }
+    }
+
+    /// <summary>Khi <paramref name="matKetNoi"/> trả true, mọi câu lệnh đọc CSDL lỗi như mất kết nối.</summary>
+    private sealed class LoiKhiDocCsdl(Func<bool> matKetNoi) : DbCommandInterceptor
+    {
+        public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand command,
+            CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
+            => matKetNoi()
+                ? throw new InvalidOperationException("Mất kết nối CSDL.")
+                : base.ReaderExecutingAsync(command, eventData, result, cancellationToken);
     }
 }

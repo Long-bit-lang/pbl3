@@ -10,7 +10,8 @@
 <PageTitle>Đổi mật khẩu – Hồ Sơ Mật</PageTitle>
 
 @* Trang tĩnh: mật khẩu mới làm đổi dấu phiên nên phải cấp lại cookie đăng nhập, việc mạch tương tác không làm được.
-   Gửi biểu mẫu tính vào giới hạn 10 lần/phút/nguồn của trang tài khoản (chặn dò mật khẩu hiện tại). *@
+   Nhập sai mật khẩu hiện tại tính chung bộ đếm khóa tạm với đăng nhập (5 lần mỗi nguồn), ngoài giới hạn 10 lần
+   gửi/phút/nguồn của các trang tài khoản. *@
 <EditForm Model="NhapLieu" method="post" OnSubmit="DoiMatKhauAsync" FormName="doi-mat-khau" class="the-tai-khoan">
     <h2>Đổi mật khẩu</h2>
     @if (_loi is not null)
@@ -45,7 +46,7 @@
         try
         {
             taiKhoan = await Auth.DoiMatKhauAsync(NhapLieu.MatKhauCu ?? "", NhapLieu.MatKhauMoi ?? "",
-                NhapLieu.XacNhan ?? "");
+                NhapLieu.XacNhan ?? "", NguonYeuCau.Khoa(HttpContext.Connection.RemoteIpAddress));
         }
         catch (NghiepVuException ex)
         {

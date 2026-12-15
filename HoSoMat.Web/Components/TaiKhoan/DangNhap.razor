@@ -46,11 +46,14 @@
 
     protected override void OnInitialized()
     {
+        // Chỉ xét GET. Biểu mẫu thường được tạo lúc chưa đăng nhập, nên POST từ trình duyệt đã đăng nhập (vd thẻ cũ) bị
+        // chống giả mạo từ chối (400) trước khi tới đây.
         if (!HttpMethods.IsGet(HttpContext.Request.Method))
             return;
         // Cookie còn hiệu lực thì vào thẳng: vd thẻ khác vừa đổi mật khẩu và được cấp cookie mới, còn mạch cũ hết phiên nên
-        // chuyển về đây. Gửi biểu mẫu (POST) vẫn đăng nhập như thường, để đổi sang tài khoản khác.
-        if (HttpContext.User.Identity?.IsAuthenticated == true)
+        // chuyển về đây. Trừ khi vừa đăng ký tài khoản khác: biểu mẫu khi đó gắn với người đang đăng nhập nên gửi được,
+        // để đăng nhập sang tài khoản mới.
+        if (HttpContext.User.Identity?.IsAuthenticated == true && !DaDangKy)
         {
             Nav.NavigateTo(DuongDan.NoiBo(ReturnUrl), forceLoad: true);
             return;

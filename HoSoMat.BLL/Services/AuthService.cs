@@ -201,8 +201,12 @@ public class AuthService
     /// UC12 – Đổi mật khẩu: phải nhập đúng mật khẩu hiện tại; mật khẩu mới hợp lệ và khớp xác nhận. Trả về người dùng
     /// với dấu phiên mới (đã ghi vào phiên này); web phải cấp lại cookie, các phiên khác của tài khoản hết hiệu lực.
     /// </summary>
+    /// <param name="nguon">
+    /// Nơi gửi yêu cầu (bản web): nhập sai mật khẩu hiện tại tính chung bộ đếm khóa tạm với đăng nhập
+    /// (<see cref="GioiHanDangNhap"/>), để người cầm được cookie của chủ tài khoản không dò được mật khẩu.
+    /// </param>
     public async Task<TaiKhoanDTO> DoiMatKhauAsync(string matKhauCu, string matKhauMoi, string xacNhan,
-        CancellationToken ct = default)
+        string? nguon = null, CancellationToken ct = default)
     {
         var nguoiDung = _phien.YeuCauDangNhap();
 
@@ -217,8 +221,18 @@ public class AuthService
         var taiKhoan = await uow.TaiKhoan.LayTheoIdAsync(nguoiDung.MaTaiKhoan, ct)
                        ?? throw new KhongTimThayException("Không tìm thấy tài khoản của bạn.");
 
+        // Như đăng nhập theo nguồn: ghi nhận lần thử TRƯỚC khi so mật khẩu; nguồn đang bị khóa thì không so.
+        DateTime bayGio = DateTime.Now;
+        if (nguon is not null && !_gioiHanDangNhap.GhiNhanLanThu(taiKhoan.MaTaiKhoan, nguon, bayGio, out var khoaDen))
+            throw DangKhoaTam(khoaDen, bayGio);
         if (!await KhopMatKhauAsync(matKhauCu, taiKhoan.MatKhauHash))
+        {
+            if (nguon is not null && _gioiHanDangNhap.DangKhoa(taiKhoan.MaTaiKhoan, nguon, bayGio))
+                throw VuaBiKhoaTam();
             throw new NghiepVuException("Mật khẩu hiện tại không đúng.");
+        }
+        if (nguon is not null)
+            _gioiHanDangNhap.DatLai(taiKhoan.MaTaiKhoan, nguon);
 
         taiKhoan.MatKhauHash = await BamMatKhauAsync(matKhauMoi);
         await uow.SaveChangesAsync(ct);
@@ -236,7 +250,7 @@ public class AuthService
     {
         int soPhutConLai = Math.Max(1, (int)Math.Ceiling((khoaDen - bayGio).TotalMinutes));
         return new NghiepVuException(
-            $"Tài khoản đang bị tạm khóa do đăng nhập sai nhiều lần. Thử lại sau {soPhutConLai} phút.");
+            $"Tài khoản đang bị tạm khóa do nhập sai mật khẩu nhiều lần. Thử lại sau {soPhutConLai} phút.");
     }
 
     private static NghiepVuException VuaBiKhoaTam() => new(
