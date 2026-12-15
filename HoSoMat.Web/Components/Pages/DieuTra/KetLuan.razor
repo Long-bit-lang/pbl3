@@ -2,6 +2,7 @@
 @attribute [Authorize]
 @inherits TrangCoBan
 @inject GameService Game
+@inject GoiYDangCho GoiYDangCho
 @inject HopThoai HopThoai
 
 <PageTitle>Kết luận vụ án – Hồ Sơ Mật</PageTitle>
@@ -80,18 +81,26 @@ else
             <p id="dem-ky-tu" class="chu-phu dem-ky-tu">@NhanDemKyTu</p>
 
             <div class="chan-phieu">
+                @if (!DangChamDiem)
+                {
+                    <span class="ly-do">@LyDoChuaNop</span>
+                }
+                @* Vùng role="status" luôn có sẵn để dòng chờ được đọc khi hiện ra (xem ThongDiep). Đứng sau dòng lý do và
+                   chỉ giãn rộng lúc đang chấm, để lúc trống không xô lệch dòng lý do hay nút nộp. *@
+                <div class="@(DangChamDiem ? "dang-cham" : null)" role="status">
+                    @if (DangChamDiem)
+                    {
+                        <span>Thẩm phán đang xem xét hồ sơ của bạn…</span>
+                        <div class="thanh-cho" aria-hidden="true"></div>
+                    }
+                </div>
                 @if (DangChamDiem)
                 {
-                    <div class="dang-cham" role="status">
-                        Thẩm phán đang xem xét hồ sơ của bạn…
-                        <div class="thanh-cho" aria-hidden="true"></div>
-                    </div>
                     <button type="button" class="btn btn-danger nut-huy" @onclick="Huy"
                             disabled="@(_huyCham is null || _huyCham.IsCancellationRequested)">Hủy</button>
                 }
                 else
                 {
-                    <span class="ly-do">@LyDoChuaNop</span>
                     <button type="button" class="btn btn-primary nut-nop" disabled="@(!CoTheNop)"
                             @onclick="NopAsync">Nộp kết luận</button>
                 }
@@ -151,6 +160,9 @@ else
     /// <summary>Lý do đầu tiên khiến chưa nộp được; null khi nộp được hoặc phiếu đang khóa.</summary>
     private string? LyDoChuaNop =>
         !CoTheNhap ? null
+        // Gợi ý sổ tay đang soạn giữ suất AI của tài khoản: nộp lúc này chắc chắn bị BLL từ chối. Xét IsCompleted vì
+        // GoiYDangCho gỡ việc đã xong trong một continuation, có thể chậm hơn lúc trang chạy tiếp.
+        : GoiYDangCho.Lay(MaLuotChoi) is { IsCompleted: false } ? "Trợ lý đang soạn gợi ý, hãy chờ xong rồi nộp."
         : _manhMois.Count == 0 ? "Bạn cần thu thập ít nhất một manh mối trước khi kết luận."
         : NghiPham is null ? "Hãy chọn người bạn cho là hung thủ."
         : SoKyTu < LuatChoi.DoDaiLapLuanToiThieu
@@ -175,7 +187,31 @@ else
         _maNghiPham = null;
         _lapLuan = "";
         XoaThongDiep();
+        // Chụp TRƯỚC khi đọc (như sổ tay): gợi ý soạn xong trong lúc đọc vẫn được chờ rồi đọc lại.
+        var ma = MaLuotChoi;
+        var goiYDangSoan = GoiYDangCho.Lay(ma);
         await DocAsync();
+        if (goiYDangSoan is not null && !DaRoiLuot(ma))
+            await ChoGoiYXongAsync(ma, goiYDangSoan);
+    }
+
+    // Gợi ý mà sổ tay xin trong mạch này giữ suất AI của tài khoản tới khi soạn xong, và gợi ý cuối có thể trao thêm
+    // manh mối: chờ xong rồi đọc lại để mở nút nộp và hiện manh mối mới.
+    private async Task ChoGoiYXongAsync(int ma, Task goiY)
+    {
+        // Sau lần await đầu, Blazor chỉ vẽ lại khi OnParametersSetAsync xong: vẽ phần vừa đọc ngay, không để "Đang tải…"
+        // suốt lúc chờ gợi ý.
+        StateHasChanged();
+        try
+        {
+            await goiY;
+        }
+        catch (Exception)
+        {
+            // Lỗi của gợi ý là việc của sổ tay; ở đây chỉ cần biết việc soạn đã xong.
+        }
+        if (!DaRoiLuot(ma))
+            await DocAsync();
     }
 
     // Đọc lượt chơi trên URL, giữ nguyên lựa chọn và lập luận đang viết. URL đổi sang lượt khác trong lúc đọc thì
@@ -237,10 +273,16 @@ else
             }
             else
             {
-                // Lượt chơi có thể vừa kết thúc ở thẻ khác: đọc lại để khóa phiếu và hiện dải "đã kết thúc".
-                if (loi is NghiepVuException)
-                    await DocAsync();
-                if (!DaRoiLuot(ma))
+                // Đọc lại sau mọi lỗi, không chỉ lỗi nghiệp vụ: lượt có thể đã kết thúc ở thẻ khác, hoặc đã chốt ngay trong
+                // lần nộp này rồi mới lỗi (vd CSDL chập chờn lúc ghép kết quả). Lỗi hệ thống mà kết quả đã có thì mở kết quả
+                // như nhánh Hủy; lỗi nghiệp vụ (vd lượt vừa kết thúc ở thẻ khác) thì báo cho người chơi, phiếu khóa hay mở
+                // theo trạng thái vừa đọc (lượt đã kết thúc có sẵn liên kết "Xem kết quả").
+                await DocAsync();
+                if (DaRoiLuot(ma))
+                    return;
+                if (CoKetQua && loi is not NghiepVuException)
+                    XemKetQua();
+                else
                     BaoLoi(loi);
             }
         }

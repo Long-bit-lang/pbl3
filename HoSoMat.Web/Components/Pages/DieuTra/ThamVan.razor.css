@@ -86,7 +86,8 @@ h1 {
     border-radius: .5rem;
 }
 
-/* column-reverse: khung mở ra ở tin mới nhất và bám theo tin mới mà không cần JS; .ds-tin giữ thứ tự thường. */
+/* column-reverse: khung mở ra ở tin mới nhất và tự bám theo tin mới khi đang ở đáy (lúc gửi câu hỏi, trang gọi JS cuộn
+   hẳn xuống); .ds-tin giữ thứ tự thường. */
 .cuon-chat {
     display: flex;
     flex: 1;
@@ -248,6 +249,11 @@ h1 {
     background: var(--nen-canh-bao);
     border: 1px solid var(--mau-nhan);
     border-radius: 4px;
+}
+
+/* Xanh của Bootstrap trên nền vàng chỉ đạt 4,1:1. */
+.dinh-kem .btn-link:not(:disabled) {
+    color: var(--mau-nhan-chu);
 }
 
 .ten-dinh-kem {

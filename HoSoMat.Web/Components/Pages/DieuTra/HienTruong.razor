@@ -103,7 +103,7 @@
                         <li @key="diaDiem.MaDiaDiem">
                             <button type="button" class="dia-diem"
                                     aria-current="@(diaDiem.MaDiaDiem == _maDiaDiem ? "true" : null)"
-                                    @onclick="() => ChonDiaDiem(diaDiem.MaDiaDiem)">
+                                    @onclick="() => ChonDiaDiemAsync(diaDiem.MaDiaDiem)">
                                 <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
                                     <path d="M8 15s5-4.6 5-8.5a5 5 0 0 0-10 0C3 10.4 8 15 8 15z" fill="none"
                                           stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" />
@@ -296,7 +296,9 @@ else
             Task<bool> viec;
             if (_maLuotDaTai != MaLuotChoi)
                 viec = TaiLuotChoiAsync();
-            else if (DiaDiemCanXem() is { } diaDiem && diaDiem.MaDiaDiem != _maDiaDiem)
+            // Địa điểm đã chọn mà _vatThes còn null là lần tải trước lỗi (KhamPhaAsync đặt _maDiaDiem trước khi gọi):
+            // tải lại. Không lặp mãi: tải được thì _vatThes khác null, lỗi thì dừng ngay dưới.
+            else if (DiaDiemCanXem() is { } diaDiem && (diaDiem.MaDiaDiem != _maDiaDiem || _vatThes is null))
                 viec = ChayAsync(ct => KhamPhaAsync(diaDiem.MaDiaDiem, ct));
             else
                 return;
@@ -333,10 +335,14 @@ else
         return theoUrl ?? diaDiems.FirstOrDefault();
     }
 
-    private void ChonDiaDiem(int maDiaDiem)
+    private async Task ChonDiaDiemAsync(int maDiaDiem)
     {
         if (maDiaDiem == DiaDiemCanXem()?.MaDiaDiem)
+        {
+            // Đã là địa điểm cần xem: lần tải trước lỗi thì bấm lại để tải lại (tải xong rồi thì không làm gì).
+            await DongBoAsync();
             return;
+        }
         _tieuDiemVe = maDiaDiem;
         // Thay mục lịch sử: Back rời hiện trường chứ không lùi qua từng địa điểm đã xem.
         Nav.NavigateTo(Nav.GetUriWithQueryParameter("dia-diem", maDiaDiem), replace: true);

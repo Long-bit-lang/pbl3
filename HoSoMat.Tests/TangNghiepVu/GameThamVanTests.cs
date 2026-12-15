@@ -5,6 +5,7 @@ using HoSoMat.BLL.Exceptions;
 using HoSoMat.BLL.Services;
 using HoSoMat.DTO;
 using HoSoMat.Tests.HoTroKiemThu;
+using Microsoft.Extensions.Logging;
 using Moq;
 
 namespace HoSoMat.Tests.TangNghiepVu;
@@ -139,9 +140,30 @@ public sealed class GameThamVanTests : IDisposable
 
         Assert.True(kq.LaDuPhong);
         Assert.StartsWith(CauMatKetNoi, kq.NoiDung);
-        Assert.Equal("Không gọi được AI (Connection refused) – nhân vật trả lời bằng câu có sẵn.", kq.ThongBao);
+        Assert.Equal("AI tạm thời không trả lời được – nhân vật trả lời bằng câu có sẵn.", kq.ThongBao);
+        Assert.DoesNotContain("Connection refused", kq.ThongBao);
         tienTrinh.Verify(t => t.Report(kq.NoiDung), Times.Once);
         Assert.Equal(new[] { NguoiGuiTinNhan.NguoiChoi, NguoiGuiTinNhan.NPC }, NguoiGui());
+    }
+
+    [Fact]
+    public async Task TC12_AgentLoi_ChiTietLoiChiGhiVaoNhatKyMayChu()
+    {
+        var luot = await BatDau();
+        // Lỗi thật của tầng AI mang chi tiết máy chủ: người chơi trên web không được thấy.
+        var loi = new LlmException(
+            "Không kết nối được tới Ollama tại http://10.0.0.5:11434. Hãy cài Ollama và chạy 'ollama serve'");
+        _mt.Npc.Loi = loi;
+        var nhatKyMayChu = new Mock<ILogger<GameService>>();
+        var game = new GameService(_mt.Csdl.UowFactory, _mt.Phien, _mt.DieuTra, _mt.NhatKy, _mt.Npc, _mt.TroLy,
+            _mt.ThamPhan, _mt.GioiHanAI, nhatKyMayChu.Object);
+
+        var kq = await game.ThamVanAsync(luot, Ma.Quan, "Tối qua anh ở đâu?", null);
+
+        Assert.Equal("AI tạm thời không trả lời được – nhân vật trả lời bằng câu có sẵn.", kq.ThongBao);
+        Assert.DoesNotContain("10.0.0.5", kq.ThongBao);
+        nhatKyMayChu.Verify(l => l.Log(LogLevel.Warning, It.IsAny<EventId>(), It.IsAny<It.IsAnyType>(), loi,
+            It.IsAny<Func<It.IsAnyType, Exception?, string>>()), Times.Once);
     }
 
     [Fact]
@@ -196,11 +218,17 @@ public sealed class GameThamVanTests : IDisposable
         Assert.All(biMat, noiDung => Assert.DoesNotContain(noiDung, toanBo));
     }
 
-    [Fact]
-    public async Task ThamVan_AgentQuaThoiGian_ThongBaoQuaGio()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ThamVan_AgentQuaThoiGian_ThongBaoQuaGio(bool quaGioCuaAgent)
     {
         var luot = await BatDau();
-        _mt.Npc.Loi = new OperationCanceledException();
+        // Quá giờ thật của agent đến dưới dạng AgentException bọc OperationCanceledException.
+        _mt.Npc.Loi = quaGioCuaAgent
+            ? new AgentException("Mô hình không trả lời kịp trong 60 giây (thời gian chờ của agent NPC).",
+                new OperationCanceledException())
+            : new OperationCanceledException();
 
         var kq = await _mt.Game.ThamVanAsync(luot, Ma.Quan, "Anh đang ở đâu?", null);
 
@@ -259,6 +287,21 @@ public sealed class GameThamVanTests : IDisposable
         // Đối chất đúng: manh mối lời khai (M3) do hệ thống tự ghi cũng không bị bỏ.
         int[] manhMoiMoi = kemBangChungDung ? [Ma.M3] : [];
         Assert.Equal(manhMoiMoi, kq.ManhMoiMoi.Select(m => m.MaManhMoi));
+    }
+
+    [Fact]
+    public async Task DoiChat_TuGhiManhMoiLoiKhaiBiLoi_VanLuuVaTraCauTraLoi()
+    {
+        var luot = await BatDau(Ma.M1);
+        // Hệ thống tự ghi M3 thì lỗi, như khi thẻ khác vừa thu cùng manh mối (trùng khóa chính) hoặc CSDL chập chờn.
+        _mt.Csdl.ChayLenh("CREATE TRIGGER chan BEFORE INSERT ON ManhMoiDaThu " +
+                          "BEGIN SELECT RAISE(ABORT, 'loi gia lap'); END");
+
+        var kq = await _mt.Game.ThamVanAsync(luot, Ma.Trang, "Tách trà này ai mang lên?", Ma.M1);
+
+        Assert.Equal(("Câu trả lời của AI giả.", false), (kq.NoiDung, kq.LaDuPhong));
+        Assert.Empty(kq.ManhMoiMoi);
+        Assert.Equal(new[] { NguoiGuiTinNhan.NguoiChoi, NguoiGuiTinNhan.NPC }, NguoiGui());
     }
 
     [Fact]

@@ -50,12 +50,4 @@ public class XuLyChuoiTests
     [InlineData("Tôi hi vọng anh nói thật.")]
     public void LaLoiChao_CauHoiThat_KhongPhaiLoiChao(string cau)
         => Assert.False(XuLyChuoi.LaLoiChao(cau));
-
-    [Theory]
-    [InlineData("abcdef", 10, "abcdef")]
-    [InlineData("abcdef", 4, "abc…")]
-    [InlineData("abcdef", 1, "…")]
-    [InlineData("abcdef", 0, "")]
-    public void CatNgan_KhongVuotDoDaiToiDa(string vanBan, int toiDa, string mongDoi)
-        => Assert.Equal(mongDoi, XuLyChuoi.CatNgan(vanBan, toiDa));
 }

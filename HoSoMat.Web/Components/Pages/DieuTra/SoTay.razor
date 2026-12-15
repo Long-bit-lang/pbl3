@@ -133,13 +133,16 @@ else
                         }
                     </div>
                 }
-                @if (_dangChoGoiY)
-                {
-                    <div class="cho-goi-y" role="status">
-                        <span class="chu-phu">Trợ lý đang xem lại hồ sơ…</span>
-                        <div class="thanh-cho" aria-hidden="true"></div>
-                    </div>
-                }
+                @* Vùng role="status" luôn có sẵn để dòng chờ được đọc khi hiện ra (xem ThongDiep). *@
+                <div role="status">
+                    @if (_dangChoGoiY)
+                    {
+                        <div class="cho-goi-y">
+                            <span class="chu-phu">Trợ lý đang xem lại hồ sơ…</span>
+                            <div class="thanh-cho" aria-hidden="true"></div>
+                        </div>
+                    }
+                </div>
             </section>
 
             <section class="the ghi-chu">

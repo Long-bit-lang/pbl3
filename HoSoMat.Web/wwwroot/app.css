@@ -4,13 +4,13 @@
     --mau-the: #fffdf8;
     --mau-the-trong: #f8f4ea;
     --mau-chu: #1f2328;
-    --mau-phu: #6c757d;
+    --mau-phu: #5c636a; /* chữ phụ: đủ 4.5:1 trên mọi nền giấy, kể cả bong bóng chat (#6c757d thì không) */
     --mau-dau-moc: #7a1f1f;
     --mau-nhan: #9c7a12;
     --mau-nhan-chu: #7a5f0e; /* chữ màu nhấn: đủ tương phản 4.5:1 trên nền sáng */
     --mau-thanh-tren: #1d2433;
     --mau-vien: #d8d2c4;
-    --mau-thanh-cong: #2e7d4f;
+    --mau-thanh-cong: #256b42; /* chữ xanh (huy hiệu cỡ nhỏ) đủ 4.5:1 cả trên nền xanh nhạt lẫn nền giấy */
     --nen-thanh-cong: #e3f1e8;
     --mau-loi: #b3261e;
     --nen-loi: #fbe9e7;
@@ -277,6 +277,16 @@ h1:focus {
     border-radius: .375rem;
     background: var(--nen-canh-bao);
     font-weight: 600;
+}
+
+/* Xanh #0d6efd của .btn-link chỉ đạt ~4.1:1 trên nền vàng nhạt: dùng màu chữ nhấn (5.5:1). Nút bị khóa giữ màu
+   xám của Bootstrap; rê chuột vẫn đổi màu như .btn-link gốc. */
+.bao-manh-moi .btn-link:not(:disabled) {
+    color: var(--mau-nhan-chu);
+}
+
+.bao-manh-moi .btn-link:not(:disabled):hover {
+    color: var(--mau-chu);
 }
 
 .da-ghi-so-tay {

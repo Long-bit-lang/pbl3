@@ -1,10 +1,10 @@
-using System.Diagnostics;
 using System.Text;
 using HoSoMat.BLL.Abstractions;
 using HoSoMat.BLL.Exceptions;
 using HoSoMat.DAL.Entities;
 using HoSoMat.DAL.Repositories;
 using HoSoMat.DTO;
+using Microsoft.Extensions.Logging;
 
 namespace HoSoMat.BLL.Services;
 
@@ -41,7 +41,8 @@ public partial class GameService
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[GameService] Không soạn được gợi ý đã trừ lượt: {ex}");
+            _nhatKyMayChu.LogWarning(ex, "Không soạn được gợi ý đã trừ lượt ở lượt chơi {MaLuotChoi}; trả gợi ý chung",
+                maLuotChoi);
             (noiDung, laDuPhong) = (GoiYChungKhiLoi, true);
         }
 
@@ -127,7 +128,8 @@ public partial class GameService
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"[GameService] Agent trợ lý lỗi, dùng gợi ý dự phòng: {ex}");
+                _nhatKyMayChu.LogWarning(ex, "Agent trợ lý lỗi ở lượt chơi {MaLuotChoi}; dùng gợi ý dự phòng",
+                    maLuotChoi);
             }
         }
 
@@ -271,7 +273,8 @@ public partial class GameService
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"[GameService] Agent thẩm phán lỗi, dùng điểm dự phòng: {ex}");
+                _nhatKyMayChu.LogWarning(ex, "Agent thẩm phán lỗi ở lượt chơi {MaLuotChoi}; dùng điểm dự phòng",
+                    maLuotChoi);
             }
         }
 
@@ -344,7 +347,12 @@ public partial class GameService
         CancellationToken ct)
     {
         var vuAn = await DieuTraService.TaiVuAnAsync(uow, luot, ct);
-        var daThu = await uow.LuotChoi.LayMaManhMoiDaThuAsync(luot.MaLuotChoi, ct);
+        // Đủ manh mối tính theo sổ tay lúc nộp kết luận, như khi chấm điểm: manh mối thu ở thẻ khác trong lúc chờ
+        // thẩm phán (lượt vẫn DangChoi) không được làm trang kết quả hiện +200 mà tổng điểm đã lưu không có.
+        var daThu = (await uow.LuotChoi.LayManhMoiDaThuAsync(luot.MaLuotChoi, ct))
+                    .Where(m => m.ThoiGian <= ketLuan.ThoiGian)
+                    .Select(m => m.MaManhMoi)
+                    .ToHashSet();
         var batBuoc = (await uow.VuAn.LayManhMoiTheoVuAnAsync(vuAn.MaVuAn, ct)).Where(m => m.LaBatBuoc).ToList();
         var nghiPham = ketLuan.NhanVatBiBuocToi ?? await uow.VuAn.LayNhanVatAsync(ketLuan.MaNhanVatBiBuocToi, ct);
         var hungThu = vuAn.MaHungThu is int maHungThu ? await uow.VuAn.LayNhanVatAsync(maHungThu, ct) : null;

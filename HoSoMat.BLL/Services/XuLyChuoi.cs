@@ -174,12 +174,4 @@ public static class XuLyChuoi
         var tuKhoa = LocTuDung(tus);
         return tuKhoa.Count > 0 && tuKhoa.All(t => t == "hi");
     }
-
-    /// <summary>Cắt ngắn chuỗi, thêm "…" ở cuối nếu dài hơn <paramref name="doDaiToiDa"/>.</summary>
-    public static string CatNgan(string? vanBan, int doDaiToiDa)
-    {
-        if (string.IsNullOrEmpty(vanBan) || doDaiToiDa <= 0) return "";
-        if (vanBan.Length <= doDaiToiDa) return vanBan;
-        return doDaiToiDa == 1 ? "…" : string.Concat(vanBan.AsSpan(0, doDaiToiDa - 1), "…");
-    }
 }

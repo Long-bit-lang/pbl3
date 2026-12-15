@@ -37,7 +37,7 @@ else
                     <span class="huy-hieu @LopTrangThai(vuAn.TrangThaiCuaToi)">@HienThi.Chu(vuAn.TrangThaiCuaToi)</span>
                 </div>
                 <div class="hang">
-                    <span class="sao" title="Độ khó @vuAn.DoKho/5" aria-label="Độ khó @vuAn.DoKho trên 5">@HienThi.Sao(vuAn.DoKho)</span>
+                    <span class="sao" role="img" title="Độ khó @vuAn.DoKho/5" aria-label="Độ khó @vuAn.DoKho trên 5">@HienThi.Sao(vuAn.DoKho)</span>
                     <span class="chu-phu">@(vuAn.DiemCaoNhat is int diem ? $"Điểm cao nhất: {diem}" : "Chưa có điểm")</span>
                 </div>
                 <p class="tom-tat" title="@vuAn.TomTat">@vuAn.TomTat</p>

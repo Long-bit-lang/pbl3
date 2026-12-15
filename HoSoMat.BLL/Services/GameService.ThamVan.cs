@@ -1,8 +1,8 @@
-using System.Diagnostics;
 using HoSoMat.BLL.Abstractions;
 using HoSoMat.BLL.Exceptions;
 using HoSoMat.DAL.Entities;
 using HoSoMat.DTO;
+using Microsoft.Extensions.Logging;
 
 namespace HoSoMat.BLL.Services;
 
@@ -116,7 +116,9 @@ public partial class GameService
             catch (Exception ex)
             {
                 // Mất kết nối, quá thời gian chờ, mô hình từ chối...: game vẫn tiếp tục bằng câu dự phòng.
-                Debug.WriteLine($"[GameService] Agent nghi phạm lỗi: {ex}");
+                _nhatKyMayChu.LogWarning(ex,
+                    "Agent nghi phạm lỗi ở lượt chơi {MaLuotChoi}, nhân vật {MaNhanVat}; dùng câu dự phòng",
+                    maLuotChoi, maNhanVat);
                 tinhHuongLoi = TinhHuongDuPhong.MatKetNoi;
                 thongBao = TaoThongBaoLoiAI(ex, "nhân vật trả lời bằng câu có sẵn");
             }
@@ -129,8 +131,22 @@ public partial class GameService
 
         // Bước 5: bằng chứng đúng → hệ thống tự ghi manh mối lời khai đủ điều kiện vào sổ tay
         // (kể cả khi mô hình quên gọi tiet_lo_manh_moi hoặc đang ở chế độ dự phòng).
+        // Bước này lỗi (vd thẻ khác vừa thu cùng manh mối → trùng khóa chính, CSDL chập chờn) thì bỏ qua: không được
+        // làm mất câu trả lời đã tốn lượt AI. Mỗi lệnh của DieuTraService dùng UoW riêng, nên bản ghi lỗi không còn bị
+        // theo dõi khi bước 6 lưu bằng UoW mới.
         if (luotHoi.BangChungLienQuan)
-            await TuDongTietLoManhMoiAsync(nguCanh, khongHuy);
+        {
+            try
+            {
+                await TuDongTietLoManhMoiAsync(nguCanh, khongHuy);
+            }
+            catch (Exception ex)
+            {
+                _nhatKyMayChu.LogWarning(ex,
+                    "Không tự ghi được manh mối lời khai ở lượt chơi {MaLuotChoi}, nhân vật {MaNhanVat}",
+                    maLuotChoi, maNhanVat);
+            }
+        }
 
         bool laDuPhong = traLoi is null;
         if (traLoi is null)
@@ -285,12 +301,17 @@ public partial class GameService
         _ => "Tôi không biết gì về chuyện đó cả, thưa thám tử."
     };
 
-    /// <summary>Thông báo ngắn cho người chơi khi agent lỗi (không lộ chi tiết kỹ thuật quá dài).</summary>
+    /// <summary>
+    /// Thông báo ngắn cho người chơi khi agent lỗi. Không kèm ex.Message: trên web mọi người chơi sẽ thấy địa chỉ
+    /// máy chủ AI, đường dẫn tệp prompt hay lỗi SQL. Chi tiết đã được ghi vào nhật ký máy chủ (và AgentLog).
+    /// </summary>
     private static string TaoThongBaoLoiAI(Exception ex, string hauQua)
     {
-        string lyDo = ex is OperationCanceledException or TimeoutException
-            ? "AI phản hồi quá thời gian chờ"
-            : $"Không gọi được AI ({XuLyChuoi.CatNgan(ex.Message.Trim(), 200).TrimEnd('.')})";
+        // Quá giờ thật đến từ tầng AI đã được bọc: AgentException / LlmException với InnerException là
+        // OperationCanceledException.
+        bool quaGio = ex is OperationCanceledException or TimeoutException
+                      || ex.InnerException is OperationCanceledException or TimeoutException;
+        string lyDo = quaGio ? "AI phản hồi quá thời gian chờ" : "AI tạm thời không trả lời được";
         return $"{lyDo} – {hauQua}.";
     }
 }

@@ -10,13 +10,17 @@
         <button type="button" class="btn-close" aria-label="Đóng" @onclick="KhiDong"></button>
     </div>
 }
-@if (!string.IsNullOrEmpty(ThongBao))
-{
-    <div class="alert alert-success thong-diep" role="status">
-        <span>@ThongBao</span>
-        <button type="button" class="btn-close" aria-label="Đóng" @onclick="KhiDong"></button>
-    </div>
-}
+@* Vùng role="status" luôn có sẵn, chỉ dòng xanh bên trong đổi: vùng chèn vào cùng lúc với chữ thì trình đọc màn hình
+   thường không đọc (dòng đỏ role="alert" thì vẫn được đọc). *@
+<div role="status">
+    @if (!string.IsNullOrEmpty(ThongBao))
+    {
+        <div class="alert alert-success thong-diep">
+            <span>@ThongBao</span>
+            <button type="button" class="btn-close" aria-label="Đóng" @onclick="KhiDong"></button>
+        </div>
+    }
+</div>
 
 @code {
     [Parameter] public bool DangBan { get; set; }

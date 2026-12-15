@@ -3,6 +3,7 @@
 @inherits TrangCoBan
 @inject GameService Game
 @inject HopThoai HopThoai
+@inject IJSRuntime JS
 
 <PageTitle>@TieuDe – Hồ Sơ Mật</PageTitle>
 <NavigationLock OnBeforeInternalNavigation="KhiSapRoiAsync" ConfirmExternalNavigation="@DangHoi" />
@@ -49,7 +50,7 @@
 
         <div class="cot-chat">
             <div class="khung-chat">
-                <div class="cuon-chat" role="log" aria-label="Cuộc trò chuyện" tabindex="0"
+                <div class="cuon-chat" role="log" aria-label="Cuộc trò chuyện" tabindex="0" @ref="_khungCuon"
                      aria-busy="@(DangHoi ? "true" : "false")">
                     <div class="ds-tin">
                         @foreach (var tin in _tinNhans)
@@ -137,7 +138,7 @@
                         <span aria-hidden="true">📎</span>
                         <span class="ten-dinh-kem" title="@bangChung.TenManhMoi">Sẽ đưa ra: @bangChung.TenManhMoi</span>
                         <button type="button" class="btn btn-link p-0" disabled="@(!CoTheNhap)"
-                                @onclick="() => _bangChung = null">Bỏ</button>
+                                @onclick="BoBangChung">Bỏ</button>
                     </div>
                 }
                 <form class="hang-nhap" @onsubmit="GuiAsync" @onsubmit:preventDefault>
@@ -214,12 +215,15 @@ else
     private readonly HashSet<int> _manhMoiDaBiet = [];
     private readonly List<ManhMoiDaThuDTO> _manhMoiMoi = [];
     private string _cauHoi = "";
+    private string? _cauHoiDienSan; // câu tự điền khi chọn bằng chứng: ô còn nguyên câu này thì coi như chưa gõ gì
     private ManhMoiDaThuDTO? _bangChung;
     private CancellationTokenSource? _huyHoi; // khác null khi nhân vật đang trả lời
     private List<ManhMoiDaThuDTO>? _dsChon; // khác null khi hộp chọn bằng chứng đang mở
     private bool _daKetThuc;
     private bool _canDatTieuDiem;
+    private bool _canCuonXuongCuoi;
     private ElementReference _oCauHoi;
+    private ElementReference _khungCuon;
 
     private string TieuDe => _nhanVat is null ? "Thẩm vấn" : $"Thẩm vấn – {_nhanVat.HoTen}";
     private bool DangHoi => _huyHoi is not null;
@@ -250,6 +254,7 @@ else
         _manhMoiDaBiet.Clear();
         _manhMoiMoi.Clear();
         _cauHoi = "";
+        _cauHoiDienSan = null;
         _bangChung = null;
         _dsChon = null;
         _daKetThuc = _canDatTieuDiem = false;
@@ -308,6 +313,7 @@ else
         var (maLuot, maNhanVat, maCuoi) = (MaLuotChoi, MaNhanVat, _maTinNhanCuoi);
         var cauHoi = _cauHoi.Trim();
         var bangChung = _bangChung;
+        var cauHoiDienSan = _cauHoiDienSan;
         var huy = CancellationTokenSource.CreateLinkedTokenSource(KhiRoiTrang);
         var token = huy.Token;
         _huyHoi = huy;
@@ -315,6 +321,7 @@ else
         XoaThongDiep();
         _canhBao = _thayDoiTinTuong = _thayDoiCangThang = null;
         _cauHoi = "";
+        _cauHoiDienSan = null;
         _bangChung = null;
         var cauHoiCuaToi = new BongChat
         {
@@ -324,6 +331,7 @@ else
         var traLoi = new BongChat { Khoa = --_khoaTam, DangCho = true, ThoiGian = DateTime.Now };
         _tinNhans.Add(cauHoiCuaToi);
         _tinNhans.Add(traLoi);
+        _canCuonXuongCuoi = true;
         var tienTrinh = new TienTrinhTraLoi(this, traLoi, token);
         try
         {
@@ -360,6 +368,7 @@ else
                                                 && t.NoiDung == cauHoi
                                                 && t.MaManhMoiDinhKem == bangChung?.MaManhMoi);
                 ApDungPhien(phien);
+                _canCuonXuongCuoi = true;
                 CapNhatThaiDo(phien.NhanVat.DoTinTuong, phien.NhanVat.DoCangThang);
                 ThemManhMoiMoi(soTay.ManhMois);
             }
@@ -377,6 +386,7 @@ else
             {
                 _cauHoi = cauHoi;
                 _bangChung = bangChung;
+                _cauHoiDienSan = cauHoiDienSan;
             }
             _daKetThuc |= LaLuotDaKetThuc(ex);
             BaoLoi(ex);
@@ -420,29 +430,66 @@ else
         if (chon is null)
             return;
         _bangChung = chon;
-        if (string.IsNullOrWhiteSpace(_cauHoi))
-            _cauHoi = $"Anh/chị giải thích thế nào về \"{chon.TenManhMoi}\"?";
+        // Ô còn nguyên câu tự điền cho bằng chứng trước thì cũng điền lại, để câu hỏi nói đúng bằng chứng đang kèm.
+        if (string.IsNullOrWhiteSpace(_cauHoi) || _cauHoi == _cauHoiDienSan)
+            _cauHoiDienSan = _cauHoi = $"Anh/chị giải thích thế nào về \"{chon.TenManhMoi}\"?";
     }
 
+    // Bỏ cả câu hỏi đã tự điền theo bằng chứng nếu người chơi chưa sửa: gửi câu đó mà không kèm bằng chứng thì nhân vật
+    // không bị đối chất, người chơi dễ tưởng manh mối vô dụng. Nút Bỏ biến mất cùng thẻ nên đưa con trỏ về ô câu hỏi.
+    private void BoBangChung()
+    {
+        if (!CoTheNhap)
+            return;
+        _bangChung = null;
+        if (_cauHoi == _cauHoiDienSan)
+            _cauHoi = "";
+        _cauHoiDienSan = null;
+        _canDatTieuDiem = true;
+    }
+
+    // Không đè lên câu người chơi đang gõ: chỉ thay ô trống, câu tự điền theo bằng chứng hoặc một câu gợi ý khác.
     private void ChonCauGoiY(string cau)
     {
         if (!CoTheNhap)
             return;
-        _cauHoi = cau;
+        if (string.IsNullOrWhiteSpace(_cauHoi) || _cauHoi == _cauHoiDienSan || CauHoiGoiY.Contains(_cauHoi))
+            _cauHoi = cau;
         _canDatTieuDiem = true;
     }
 
+    // Hỏi kiểu nguy hiểm (tiêu điểm ở Hủy, lỡ nhấn Enter vẫn ở lại) như KetLuan lúc đang chấm: rời trang là mất câu trả
+    // lời mà các lượt gọi mô hình đã tính vào hạn mức ngày.
     private async Task KhiSapRoiAsync(LocationChangingContext ctx)
     {
         if (DangHoi && !await HopThoai.XacNhanAsync(
-                "Nhân vật đang trả lời. Rời trang sẽ hủy câu hỏi này.\nVẫn rời đi?", "Đang thẩm vấn", "Rời đi"))
+                "Nhân vật đang trả lời. Rời trang sẽ hủy câu hỏi này.\nVẫn rời đi?", "Đang thẩm vấn", "Rời đi",
+                nguyHiem: true))
             ctx.PreventNavigation();
     }
 
-    // Đặt con trỏ vào ô câu hỏi khi ô đã bật lại (ô đang khóa thì không nhận tiêu điểm).
+    // Sau lần vẽ thêm câu vừa gửi: cuộn xuống tin mới nhất, vì column-reverse chỉ tự bám đáy khi khung đang ở đáy.
+    // Không cuộn theo từng đoạn trả lời, để người đang kéo lên đọc lại tin cũ không bị giật xuống.
+    // Đặt con trỏ vào ô câu hỏi khi ô đã bật lại (ô đang khóa thì không nhận tiêu điểm) và trang chưa bị bỏ lúc cuộn.
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!_canDatTieuDiem || !CoTheNhap)
+        if (_canCuonXuongCuoi)
+        {
+            _canCuonXuongCuoi = false;
+            try
+            {
+                await JS.InvokeVoidAsync("hoSoMat.cuonXuongCuoi", _khungCuon);
+            }
+            catch (Exception ex) when (ex is JSDisconnectedException or JSException or TaskCanceledException)
+            {
+                // chỉ là cuộn khung chat: mạch đã ngắt hay lời gọi JS lỗi thì bỏ qua
+            }
+        }
+        // Hộp thoại đang mở (vd hỏi rời trang lúc nhân vật đang trả lời): không kéo tiêu điểm ra khỏi hộp, hộp đóng tự
+        // trả tiêu điểm về chỗ cũ.
+        if (HopThoai.CauHoi is not null)
+            _canDatTieuDiem = false;
+        if (!_canDatTieuDiem || !CoTheNhap || DaRoi)
             return;
         _canDatTieuDiem = false;
         try

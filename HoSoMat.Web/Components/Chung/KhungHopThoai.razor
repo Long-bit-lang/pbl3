@@ -2,10 +2,14 @@
 @implements IDisposable
 @inject HopThoai HopThoai
 @inject NavigationManager Nav
+@inject IJSRuntime JS
 
 @if (HopThoai.CauHoi is { } cauHoi)
 {
     <div class="nen-hop-thoai">
+        @* aria-modal không chặn được Tab: Tab ra khỏi hộp sẽ chạm hai span này và bị đưa vòng về nút ở đầu kia. Span đầu
+           cũng là lối Tab từ trang đi vào hộp, nên với hộp nguy hiểm nó dẫn tới Hủy chứ không tới nút nguy hiểm. *@
+        <span tabindex="0" @onfocus="() => DatTieuDiemAsync(cauHoi.NguyHiem ? _nutHuy : _nutDongY)"></span>
         <div class="hop-thoai" role="alertdialog" aria-modal="true" aria-labelledby="hop-thoai-tieu-de"
              aria-describedby="hop-thoai-noi-dung" @onkeydown="KhiBamPhim">
             <h2 id="hop-thoai-tieu-de">@cauHoi.TieuDe</h2>
@@ -17,6 +21,7 @@
                         @onclick="() => HopThoai.TraLoi(true)">@cauHoi.NutDongY</button>
             </div>
         </div>
+        <span tabindex="0" @onfocus="() => DatTieuDiemAsync(_nutHuy)"></span>
     </div>
 }
 
@@ -24,6 +29,7 @@
     private ElementReference _nutHuy;
     private ElementReference _nutDongY;
     private bool _canDatTieuDiem;
+    private bool _canTraTieuDiem; // đã kéo tiêu điểm vào hộp: trả lại khi hộp đóng
 
     protected override void OnInitialized()
     {
@@ -37,11 +43,14 @@
         _ = InvokeAsync(StateHasChanged);
     }
 
-    // Rời trang khi hộp thoại còn mở: coi như Hủy để trang cũ không chạy tiếp thao tác.
+    // Rời trang khi hộp thoại còn mở: coi như Hủy để trang cũ không chạy tiếp thao tác. Không trả tiêu điểm vì trang
+    // đang đổi (FocusOnNavigate đặt tiêu điểm cho trang mới).
     private void KhiChuyenTrang(object? sender, LocationChangedEventArgs e)
     {
-        if (HopThoai.CauHoi is not null)
-            HopThoai.TraLoi(false);
+        if (HopThoai.CauHoi is null)
+            return;
+        _canTraTieuDiem = false;
+        HopThoai.TraLoi(false);
     }
 
     private void KhiBamPhim(KeyboardEventArgs e)
@@ -52,10 +61,37 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!_canDatTieuDiem || HopThoai.CauHoi is not { } cauHoi)
-            return;
-        _canDatTieuDiem = false;
-        await (cauHoi.NguyHiem ? _nutHuy : _nutDongY).FocusAsync();
+        if (HopThoai.CauHoi is { } cauHoi)
+        {
+            if (!_canDatTieuDiem)
+                return;
+            _canDatTieuDiem = false;
+            _canTraTieuDiem = true; // trước khi chờ JS: hộp có thể đóng ngay trong lúc chờ
+            await ThuAsync(() => JS.InvokeVoidAsync("hoSoMat.nhoTieuDiem"));
+            // Cố ý khác đặc tả (Enter = Đồng ý): hộp nguy hiểm đặt tiêu điểm ở Hủy để lỡ nhấn Enter thì chỉ là hủy.
+            await DatTieuDiemAsync(cauHoi.NguyHiem ? _nutHuy : _nutDongY);
+        }
+        else if (_canTraTieuDiem)
+        {
+            // Hộp đóng gỡ luôn nút có tiêu điểm: không trả lại thì tiêu điểm rơi về <body>, Tab chạy lại từ đầu trang.
+            _canTraTieuDiem = false;
+            await ThuAsync(() => JS.InvokeVoidAsync("hoSoMat.traTieuDiem"));
+        }
+    }
+
+    private Task DatTieuDiemAsync(ElementReference nut) => ThuAsync(() => nut.FocusAsync());
+
+    // Đặt hay trả tiêu điểm chỉ là tiện ích: khung nằm ngoài ErrorBoundary của trang, ngoại lệ lọt ra làm sập cả mạch.
+    private static async Task ThuAsync(Func<ValueTask> lenh)
+    {
+        try
+        {
+            await lenh();
+        }
+        catch (Exception ex) when (ex is JSDisconnectedException or JSException or TaskCanceledException)
+        {
+            // Mạch đã ngắt, trình duyệt không trả lời, nút vừa bị gỡ (hộp đã đóng) hay hosomat.js chưa tải.
+        }
     }
 
     public void Dispose()

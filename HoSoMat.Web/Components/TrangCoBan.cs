@@ -1,3 +1,4 @@
+using System.Data.Common;
 using HoSoMat.BLL.Exceptions;
 using Microsoft.AspNetCore.Components;
 using Microsoft.EntityFrameworkCore;
@@ -53,9 +54,14 @@ public abstract class TrangCoBan : ComponentBase, IDisposable
                 ThongBao = thongBaoThanhCong;
             return true;
         }
-        catch (OperationCanceledException) when (DaRoi)
+        catch (Exception ex) when (DaRoi && (ex is OperationCanceledException or DbException
+                                             || ex.InnerException is DbException))
         {
-            // Người dùng đã rời trang: không còn ai để báo.
+            // Người dùng đã rời trang: không còn ai để báo. Hủy giữa lúc truy vấn chạy thì SqlClient ném SqlException
+            // ("Operation cancelled by user") chứ không phải OperationCanceledException, lần lưu bị hủy còn bị EF bọc
+            // trong DbUpdateException: ghi Debug để chuyển trang không thành lỗi giả trong nhật ký. Lỗi khác vẫn qua
+            // BaoLoi để lỗi thật không bị giấu.
+            NhatKy.CreateLogger(GetType()).LogDebug(ex, "Bỏ dở thao tác vì đã rời trang {Trang}", GetType().Name);
         }
         catch (Exception ex)
         {

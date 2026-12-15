@@ -3,6 +3,8 @@ using HoSoMat.BLL.Exceptions;
 using HoSoMat.DAL.Entities;
 using HoSoMat.DAL.Repositories;
 using HoSoMat.DTO;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace HoSoMat.BLL.Services;
 
@@ -24,6 +26,9 @@ public partial class GameService
     private readonly IAssistantAgent _troLyAgent;
     private readonly IJudgeAgent _thamPhanAgent;
     private readonly GioiHanYeuCauAI _gioiHanAI;
+    // Nhật ký của máy chủ: chi tiết lỗi AI/CSDL ghi ở đây chứ không đưa vào thông báo cho người chơi
+    // (khác _nhatKy là nhật ký gọi agent và cấu hình AI trong CSDL).
+    private readonly ILogger<GameService> _nhatKyMayChu;
 
     public GameService(
         IUnitOfWorkFactory uowFactory,
@@ -33,7 +38,8 @@ public partial class GameService
         INpcAgent npcAgent,
         IAssistantAgent troLyAgent,
         IJudgeAgent thamPhanAgent,
-        GioiHanYeuCauAI gioiHanAI)
+        GioiHanYeuCauAI gioiHanAI,
+        ILogger<GameService>? nhatKyMayChu = null)
     {
         _uowFactory = uowFactory ?? throw new ArgumentNullException(nameof(uowFactory));
         _phien = phien ?? throw new ArgumentNullException(nameof(phien));
@@ -43,6 +49,8 @@ public partial class GameService
         _troLyAgent = troLyAgent ?? throw new ArgumentNullException(nameof(troLyAgent));
         _thamPhanAgent = thamPhanAgent ?? throw new ArgumentNullException(nameof(thamPhanAgent));
         _gioiHanAI = gioiHanAI ?? throw new ArgumentNullException(nameof(gioiHanAI));
+        // Tùy chọn: desktop không đăng ký logging (DI dùng giá trị mặc định null), kiểm thử tạo service trực tiếp.
+        _nhatKyMayChu = nhatKyMayChu ?? NullLogger<GameService>.Instance;
     }
 
     // =====================================================================

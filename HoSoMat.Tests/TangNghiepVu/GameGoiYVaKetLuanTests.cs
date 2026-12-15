@@ -209,6 +209,21 @@ public sealed class GameGoiYVaKetLuanTests : IDisposable
     }
 
     [Fact]
+    public async Task KetQua_ManhMoiThuOTheKhacLucChoThamPhan_KhongTinhVaoDuManhMoi()
+    {
+        var luot = await BatDau(Ma.M1, Ma.M3);   // còn thiếu M2, tìm được ở hiện trường
+        // Thẻ khác xem xét M2 khi thẩm phán đang chấm (lượt vẫn DangChoi): điểm đã tính theo sổ tay lúc nộp.
+        _mt.ThamPhan.KhiGoi = () => _mt.Csdl.ThemManhMoiDaThu(luot, Ma.M2);
+
+        var kq = await _mt.Game.KetLuanAsync(luot, Ma.Loc, LapLuanNgan);
+        var xemLai = await _mt.Game.LayKetQuaAsync(luot);
+
+        Assert.Equal(3, _mt.Csdl.Doc(db => db.ManhMoiDaThus.Count()));
+        Assert.Equal((false, 500 + 3 * 80), (kq.DuManhMoi, kq.Diem));
+        Assert.Equal((false, kq.Diem), (xemLai.DuManhMoi, xemLai.Diem));
+    }
+
+    [Fact]
     public async Task KetThuc_LuotDaKetThuc_KhongGhiDeKetQua()
     {
         var luot = await BatDauDuManhMoi();
