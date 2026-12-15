@@ -297,7 +297,7 @@
     private (int? Ma, string Loc)? _daDongBo; // bản nháp và bộ lọc trên URL mà trang đã áp dụng
     private string? _locChon;                 // bộ lọc vừa chọn trong lúc hỏi về JSON và chờ URL đổi theo
     private CancellationTokenSource? _huySinh; // khác null khi agent đang viết
-    private Task<bool>? _hoiRoi;              // hộp "Đang sinh bản nháp" (hỏi khi rời trang) đang mở
+    private Task<bool>? _hoiRoi;              // hộp "Đang sinh bản nháp" của lần sinh này, kể cả đã trả lời
     private string? _ketQuaSinh;              // lỗi hay "Đã hủy thao tác." của lần sinh vừa rồi
     private bool _loiBoiCanh;                 // vừa bấm Sinh khi chưa nhập bối cảnh
     private string? _loiJson;                 // lỗi của lần Lưu & kiểm tra lại vừa rồi
@@ -355,30 +355,33 @@
     /// </summary>
     private async Task DongBoAsync()
     {
+        var lanDau = _daDongBo is null;
+        var dangXem = MaDangXem;
         while (!DangBan && !DaRoi && _daDongBo != (MaBanNhap, LocHopLe))
         {
             var truoc = _daDongBo;
             (int? Ma, string Loc) canDen = (MaBanNhap, LocHopLe);
             _daDongBo = canDen;
-            var dangXem = MaDangXem;
             if (canDen.Ma is null && _dsBanNhap is not null && _locDaTai == canDen.Loc)
                 HienBanNhap(null); // chỉ đóng chi tiết: danh sách đã đúng bộ lọc, không cần hỏi máy chủ
             else
             {
                 // Chỉ đổi bộ lọc thì giữ bản đang xem nếu nó còn trong danh sách mới, như bản desktop.
-                var chiDoiLoc = canDen.Ma is not null && truoc?.Ma == canDen.Ma && dangXem == canDen.Ma;
+                var chiDoiLoc = canDen.Ma is not null && truoc?.Ma == canDen.Ma && MaDangXem == canDen.Ma;
                 await ChayVaVeAsync(ct => MoTheoUrlAsync(canDen.Ma, canDen.Loc, chiDoiLoc, ct));
             }
-            // Người dùng chuyển sang khung khác (lần mở đầu tiên thì để tiêu điểm ở h1).
-            if (truoc is not null && MaDangXem != dangXem)
-                _canTieuDiemPhai = true;
-            // Đã bỏ lọc hay đóng chi tiết: sửa URL theo, thay mục lịch sử để Back không về trạng thái sai.
-            if (_daDongBo != canDen && _daDongBo is { } daSua && !DaRoi)
+            // Đã bỏ lọc hay đóng chi tiết: sửa URL theo, thay mục lịch sử để Back không về trạng thái sai. URL đã đổi
+            // trong lúc tải (vd chọn lại bộ lọc) thì không sửa đè lên lựa chọn mới: vòng sau áp dụng URL đó.
+            if (_daDongBo != canDen && _daDongBo is { } daSua && !DaRoi && canDen == (MaBanNhap, LocHopLe))
             {
                 DiToi(DiaChi(daSua.Ma, daSua.Loc), thayThe: true);
-                return;
+                break;
             }
         }
+        // Người dùng chuyển sang khung khác (lần mở đầu tiên thì để tiêu điểm ở h1). So với lúc bắt đầu: qua nhiều vòng
+        // mà về lại đúng khung cũ thì tiêu điểm trở lại chỗ vừa bấm.
+        if (!lanDau && MaDangXem != dangXem)
+            _canTieuDiemPhai = true;
     }
 
     /// <summary>
@@ -440,20 +443,20 @@
         _daDongBo = (banNhap?.MaBanNhap, loc);
     }
 
-    // Hiện một bản nháp (null: đóng chi tiết, hiện form). Sang bản khác thì về thẻ Tổng quan, bỏ lỗi lưu JSON của bản cũ;
-    // ô JSON lấy lại nội dung đã lưu, trừ khi được giữ chỗ đang sửa (lưu lỗi) mà bản nháp vẫn sửa được.
+    // Hiện một bản nháp (null: đóng chi tiết, hiện form). Sang bản khác thì về thẻ Tổng quan. Ô JSON lấy lại nội dung
+    // đã lưu, bỏ cả lỗi lưu của chỗ đã sửa, trừ khi được giữ chỗ đang sửa (lưu lỗi) mà bản nháp vẫn sửa được.
     private void HienBanNhap(BanNhapVuAnDTO? banNhap, bool giuJson = false)
     {
         var cungBan = banNhap is not null && banNhap.MaBanNhap == MaDangXem;
         if (!cungBan)
-        {
             _the = The.TongQuan;
-            _loiJson = null;
-        }
         _chiTiet = banNhap is null ? null : XuongBienKichChiTiet.Tu(banNhap);
         _jsonDaLuu = ChuanHoa(banNhap?.NoiDungJson);
         if (!(giuJson && cungBan && _chiTiet is { ChoDuyet: true }))
+        {
             _jsonSua = _jsonDaLuu;
+            _loiJson = null;
+        }
         // Dòng trong danh sách theo cùng dữ liệu với chi tiết (tên, kết quả kiểm tra vừa đổi).
         if (banNhap is not null && _dsBanNhap?.FindIndex(b => b.MaBanNhap == banNhap.MaBanNhap) is int i and >= 0)
             _dsBanNhap[i] = banNhap;
@@ -504,14 +507,11 @@
         {
             if (DangSinh)
             {
-                // SinhAsync chờ câu trả lời của hộp này trước khi tự chuyển sang bản nháp mới.
+                // SinhAsync đọc câu trả lời của hộp này (chờ nếu hộp còn mở) trước khi tự chuyển sang bản nháp mới.
                 var hoi = HopThoai.XacNhanAsync("Đang sinh bản nháp, rời màn hình sẽ hủy việc này. Vẫn rời đi?",
                     "Đang sinh bản nháp", nguyHiem: true);
                 _hoiRoi = hoi;
-                var roi = await hoi;
-                if (_hoiRoi == hoi)
-                    _hoiRoi = null;
-                if (roi)
+                if (await hoi)
                     _huySinh?.Cancel(); // đọc lại trường: việc sinh có thể đã xong trong lúc hộp thoại mở
                 else
                     ctx.PreventNavigation();
@@ -592,6 +592,7 @@
             GhiChuThem = string.IsNullOrWhiteSpace(_ghiChuThem) ? null : _ghiChuThem.Trim(),
         };
         var truoc = _daDongBo;
+        _hoiRoi = null;
         var moi = await ChoAgentVietAsync(yeuCau);
         if (moi is null || DaRoi)
         {
@@ -604,11 +605,13 @@
         await TaiLaiSauKhiXongAsync(moi.MaBanNhap, moi.KiemTra.HopLe
             ? "Đã sinh bản nháp. Hãy đọc kỹ trước khi duyệt."
             : "Đã sinh bản nháp nhưng còn lỗi nhất quán: hãy sửa ở tab JSON hoặc sinh lại.");
-        // Hộp hỏi rời trang còn mở: chuyển sang bản nháp mới lúc này sẽ đóng nó như Hủy và bỏ lần chuyển trang của
-        // người dùng. Chờ họ trả lời; Đồng ý thì để lần chuyển trang đó đi tiếp (bản nháp đã được lưu).
+        // Người dùng định rời trang lúc đang sinh: hộp hỏi còn mở thì chờ (chuyển sang bản nháp mới lúc này sẽ đóng nó
+        // như Hủy). Đồng ý thì không tự chuyển trang, kẻo đè lên lần chuyển trang họ vừa cho đi (có thể chưa tới máy
+        // chủ), chỉ đưa trang về URL đang đứng: bấm lại chính Xưởng thì URL không đổi, không gì khác làm việc này.
         if (_hoiRoi is { } hoi && await hoi)
-            return;
-        await SauThaoTacAsync(truoc);
+            await DongBoAsync();
+        else
+            await SauThaoTacAsync(truoc);
     });
 
     // Chờ agent viết (nút Hủy và việc rời trang dừng được); null khi lỗi hay bị hủy, dòng thông báo đã được đặt.
