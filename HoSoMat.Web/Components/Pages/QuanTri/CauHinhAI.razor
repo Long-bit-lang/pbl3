@@ -7,8 +7,8 @@
 
 <PageTitle>Cấu hình AI – Hồ Sơ Mật</PageTitle>
 
-@* Rời trang (menu, Back, Đăng xuất) khi còn thẻ có thay đổi chưa lưu thì hỏi một lần. Đóng thẻ hay tải lại thì trình
-   duyệt chỉ hỏi được bằng câu chung của nó. *@
+@* Rời trang (menu, Back, Đăng xuất) khi còn thẻ có thay đổi chưa lưu, kể cả ô đang gõ dở, thì hỏi một lần. Đóng thẻ hay
+   tải lại thì trình duyệt chỉ hỏi được bằng câu chung của nó. *@
 <NavigationLock OnBeforeInternalNavigation="KhiSapRoiAsync" ConfirmExternalNavigation="@(_theDaSua.Count > 0)" />
 
 <h1 id="tieu-de-trang">Cấu hình AI</h1>
@@ -91,22 +91,24 @@ else
 
     private async Task TaiAsync(CancellationToken ct) => _dsCauHinh = await Admin.LayCauHinhAIAsync(ct);
 
+    // Thẻ báo sau mỗi lần sửa, kể cả mỗi phím gõ: chỉ vẽ lại (bật, tắt câu hỏi của trình duyệt) khi tập này thật sự đổi.
     private void DanhDauDaSua(string loaiAgent, bool daSua)
     {
-        if (daSua)
-            _theDaSua.Add(loaiAgent);
-        else
-            _theDaSua.Remove(loaiAgent);
+        if (daSua ? _theDaSua.Add(loaiAgent) : _theDaSua.Remove(loaiAgent))
+            StateHasChanged();
     }
 
     // Đi tới chính địa chỉ đang đứng (bấm lại "Cấu hình AI" trên menu): Blazor giữ nguyên trang, không mất gì nên không hỏi.
+    // Đồng ý bỏ thì quên các thay đổi ngay: trang đích tải lại toàn trang (Đăng xuất) không bị trình duyệt hỏi lần hai.
     private async Task KhiSapRoiAsync(LocationChangingContext ctx)
     {
         if (_theDaSua.Count == 0 || Nav.ToAbsoluteUri(ctx.TargetLocation) == Nav.ToAbsoluteUri(Nav.Uri))
             return;
         var ten = string.Join(", ", LoaiAgent.TatCa.Where(_theDaSua.Contains).Select(HienThi.Chu));
-        if (!await HopThoai.XacNhanAsync($"Cấu hình {ten} có thay đổi chưa lưu. Bỏ các thay đổi đó?", "Chưa lưu",
+        if (await HopThoai.XacNhanAsync($"Cấu hình {ten} có thay đổi chưa lưu. Bỏ các thay đổi đó?", "Chưa lưu",
                 nguyHiem: true))
+            _theDaSua.Clear();
+        else
             ctx.PreventNavigation();
     }
 }
