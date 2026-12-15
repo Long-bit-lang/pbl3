@@ -6,14 +6,6 @@
     align-items: start;
 }
 
-/* fieldset chỉ để khóa cả vùng lúc bận: bỏ khung, lề và bề rộng tối thiểu mặc định của trình duyệt. */
-fieldset {
-    min-width: 0;
-    margin: 0;
-    padding: 0;
-    border: 0;
-}
-
 /* Màn hình rộng: cột trái đứng yên khi cuộn chi tiết, danh sách tự cuộn khi dài. */
 .cot-trai {
     position: sticky;
@@ -24,6 +16,14 @@ fieldset {
     display: flex;
     flex-direction: column;
     gap: .5rem;
+}
+
+/* Nút viền xám đặt thẳng trên nền giấy: #6c757d của Bootstrap chỉ đạt 4.16:1, chữ phụ đạt 5.4:1. Rê chuột, bấm giữ
+   thì để nền đặc của Bootstrap. */
+.cot-trai .btn-outline-secondary:not(:hover):not(:active),
+.khung-the .btn-outline-secondary:not(:hover):not(:active) {
+    color: var(--mau-phu);
+    border-color: var(--mau-phu);
 }
 
 .ds-ban-nhap {
@@ -55,14 +55,16 @@ fieldset {
     background: var(--mau-the-trong);
 }
 
-.ban-nhap[aria-current] {
-    border-color: var(--mau-nhan);
-    box-shadow: 0 0 0 1px var(--mau-nhan);
-    background: var(--nen-canh-bao);
+/* Khung cuộn cắt mọi thứ vẽ ra ngoài mục: viền tiêu điểm và viền mục đang chọn vẽ vào trong. */
+.ban-nhap:focus-visible {
+    outline: 2px solid var(--mau-chu);
+    outline-offset: -3px;
 }
 
-.ban-nhap:disabled {
-    cursor: default;
+.ban-nhap[aria-current] {
+    border-color: var(--mau-nhan);
+    box-shadow: inset 0 0 0 1px var(--mau-nhan);
+    background: var(--nen-canh-bao);
 }
 
 .ten-ban-nhap {
@@ -79,11 +81,6 @@ fieldset {
 
 .chu-loi {
     color: var(--mau-loi);
-}
-
-.chu-canh-bao {
-    color: var(--mau-canh-bao);
-    font-size: .8125rem;
 }
 
 h2 {
@@ -117,14 +114,6 @@ h2:focus {
     padding: 18px 24px;
 }
 
-.nhan-truong {
-    display: block;
-    margin: 10px 0 .25rem;
-    color: var(--mau-phu);
-    font-size: .875rem;
-    font-weight: 600;
-}
-
 .boi-canh {
     min-height: 110px;
 }
@@ -139,11 +128,6 @@ h2:focus {
     gap: 16px;
 }
 
-.sao {
-    color: var(--mau-nhan-chu);
-    letter-spacing: .1em;
-}
-
 .nut-sinh {
     margin-top: 18px;
 }
@@ -152,11 +136,6 @@ h2:focus {
 .dau-chi-tiet {
     margin-bottom: 1rem;
     padding: 10px 14px;
-}
-
-.trang-thai {
-    color: var(--mau-nhan-chu);
-    font-weight: 600;
 }
 
 .ghi-chu-duyet {
