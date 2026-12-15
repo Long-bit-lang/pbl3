@@ -1,0 +1,206 @@
+using HoSoMat.BLL.Exceptions;
+using HoSoMat.DTO;
+using HoSoMat.Tests.HoTroKiemThu;
+
+namespace HoSoMat.Tests.TangNghiepVu;
+
+public sealed class AuthServiceTests : IDisposable
+{
+    private const string SaiThongTin = "Tên đăng nhập hoặc mật khẩu không đúng.";
+    private const string Ten = "tham_tu";
+    private readonly MoiTruongKiemThu _mt = new();
+
+    public void Dispose() => _mt.Dispose();
+
+    private DAL.Entities.TaiKhoan DocTaiKhoan(string ten = Ten)
+        => _mt.Csdl.Doc(db => db.TaiKhoans.Single(t => t.TenDangNhap == ten));
+
+    private Task<NghiepVuException> DangNhapLoi(string matKhau, string ten = Ten)
+        => Assert.ThrowsAsync<NghiepVuException>(() => _mt.Auth.DangNhapAsync(ten, matKhau));
+
+    private void SuaTaiKhoan(Action<DAL.Entities.TaiKhoan> sua)
+        => _mt.Csdl.Sua(db => sua(db.TaiKhoans.Single(t => t.TenDangNhap == Ten)));
+
+    private static DangKyDTO DangKy(string ten = "nguoi_moi", string? email = "moi@hosomat.vn") => new()
+    {
+        TenDangNhap = ten,
+        MatKhau = "MatKhau@123",
+        XacNhanMatKhau = "MatKhau@123",
+        HoTen = "  Người   Mới ",
+        Email = email
+    };
+
+    // ---------- Đăng nhập ----------
+
+    [Fact]
+    public async Task TC01_DangNhapDung_DatPhienVaDatLaiBoDem()
+    {
+        _mt.Csdl.ThemTaiKhoan(Ten);
+        SuaTaiKhoan(t => t.SoLanSaiMatKhau = 3);
+
+        var tk = await _mt.Auth.DangNhapAsync("  THAM_TU ", CsdlKiemThu.MatKhauThu);
+
+        Assert.Equal(VaiTroTen.NguoiChoi, tk.TenVaiTro);
+        Assert.Equal(tk.MaTaiKhoan, _mt.Phien.NguoiDung!.MaTaiKhoan);
+        var trongCsdl = DocTaiKhoan();
+        Assert.Equal(0, trongCsdl.SoLanSaiMatKhau);
+        Assert.NotNull(trongCsdl.LanDangNhapCuoi);
+
+        _mt.Auth.DangXuat();
+        Assert.False(_mt.Phien.DaDangNhap);
+    }
+
+    [Fact]
+    public async Task TC02_DangNhapSaiMatKhau_TangBoDemVaBaoLoiChung()
+    {
+        _mt.Csdl.ThemTaiKhoan(Ten);
+
+        var loi = await DangNhapLoi("sai-mat-khau");
+
+        Assert.Equal(SaiThongTin, loi.Message);
+        Assert.Equal(1, DocTaiKhoan().SoLanSaiMatKhau);
+        Assert.False(_mt.Phien.DaDangNhap);
+    }
+
+    [Fact]
+    public async Task TC03_DangNhapSai5Lan_KhoaTaiKhoan15Phut()
+    {
+        _mt.Csdl.ThemTaiKhoan(Ten);
+
+        for (var i = 0; i < 4; i++)
+            Assert.Equal(SaiThongTin, (await DangNhapLoi("sai-mat-khau")).Message);
+        var lan5 = await DangNhapLoi("sai-mat-khau");
+
+        Assert.Contains("tạm khóa 15 phút", lan5.Message);
+        var khoa = DocTaiKhoan().KhoaDen!.Value;
+        Assert.InRange(khoa, DateTime.Now.AddMinutes(14), DateTime.Now.AddMinutes(15));
+
+        // Lần 6 dù đúng mật khẩu vẫn bị từ chối, không đổi thời hạn khóa.
+        var lan6 = await DangNhapLoi(CsdlKiemThu.MatKhauThu);
+        Assert.Contains("Thử lại sau 15 phút", lan6.Message);
+        Assert.Equal(khoa, DocTaiKhoan().KhoaDen);
+    }
+
+    [Fact]
+    public async Task DangNhap_HetThoiGianKhoa_VaoDuoc()
+    {
+        _mt.Csdl.ThemTaiKhoan(Ten);
+        SuaTaiKhoan(t => t.KhoaDen = DateTime.Now.AddSeconds(-1));
+
+        await _mt.Auth.DangNhapAsync(Ten, CsdlKiemThu.MatKhauThu);
+
+        Assert.Null(DocTaiKhoan().KhoaDen);
+    }
+
+    [Fact]
+    public async Task DangNhap_TaiKhoanKhongTonTai_CungThongDiepChung()
+        => Assert.Equal(SaiThongTin, (await DangNhapLoi("MatKhau@123", "khong_co")).Message);
+
+    [Fact]
+    public async Task DangNhap_BiQuanTriKhoa_TuChoiDuDungMatKhau()
+    {
+        _mt.Csdl.ThemTaiKhoan(Ten, trangThai: false);
+
+        var loi = await DangNhapLoi(CsdlKiemThu.MatKhauThu);
+
+        Assert.Contains("đã bị khóa", loi.Message);
+    }
+
+    [Fact]
+    public async Task DangNhap_ChuoiBamHong_KhongSapChuongTrinh()
+    {
+        _mt.Csdl.ThemTaiKhoan(Ten);
+        SuaTaiKhoan(t => t.MatKhauHash = "khong-phai-bcrypt");
+
+        Assert.Equal(SaiThongTin, (await DangNhapLoi(CsdlKiemThu.MatKhauThu)).Message);
+    }
+
+    [Theory]
+    [InlineData("", "abc123")]
+    [InlineData("tham_tu", "   ")]
+    public async Task DangNhap_BoTrong_YeuCauNhap(string ten, string matKhau)
+        => Assert.Contains("Vui lòng nhập", (await DangNhapLoi(matKhau, ten)).Message);
+
+    // ---------- Đăng ký ----------
+
+    [Fact]
+    public async Task DangKy_ThanhCong_VaiTroNguoiChoi_BamCost11_KhongTuDangNhap()
+    {
+        var tk = await _mt.Auth.DangKyAsync(DangKy(email: "Moi@HoSoMat.VN"));
+
+        Assert.Equal((VaiTroTen.NguoiChoi, "Người Mới", "moi@hosomat.vn"), (tk.TenVaiTro, tk.HoTen, tk.Email));
+        Assert.StartsWith("$2a$11$", DocTaiKhoan("nguoi_moi").MatKhauHash);
+        Assert.False(_mt.Phien.DaDangNhap);
+    }
+
+    [Fact]
+    public async Task TC05_DangKyTrungTenDangNhap_BaoLoi()
+    {
+        var loi = await Assert.ThrowsAsync<NghiepVuException>(() => _mt.Auth.DangKyAsync(DangKy("NguoiChoi")));
+
+        Assert.Equal("Tên đăng nhập đã tồn tại.", loi.Message);
+        Assert.Equal(3, _mt.Csdl.Doc(db => db.TaiKhoans.Count()));
+    }
+
+    [Fact]
+    public async Task DangKy_TrungEmail_BaoLoi()
+    {
+        _mt.Csdl.ThemTaiKhoan(Ten, email: "trung@hosomat.vn");
+
+        var loi = await Assert.ThrowsAsync<NghiepVuException>(
+            () => _mt.Auth.DangKyAsync(DangKy(email: "TRUNG@hosomat.vn")));
+
+        Assert.Contains("Email đã được sử dụng", loi.Message);
+    }
+
+    [Fact]
+    public async Task DangKy_XacNhanKhongKhop_KhongTaoTaiKhoan()
+    {
+        var dto = DangKy();
+        dto.XacNhanMatKhau = "Khac@123";
+
+        await Assert.ThrowsAsync<NghiepVuException>(() => _mt.Auth.DangKyAsync(dto));
+
+        Assert.Equal(3, _mt.Csdl.Doc(db => db.TaiKhoans.Count()));
+    }
+
+    // ---------- Hồ sơ, đổi mật khẩu ----------
+
+    [Fact]
+    public async Task HoSoVaMatKhau_ChuaDangNhap_KhongDuQuyen()
+    {
+        await Assert.ThrowsAsync<KhongDuQuyenException>(() => _mt.Auth.CapNhatHoSoAsync("A", null));
+        await Assert.ThrowsAsync<KhongDuQuyenException>(
+            () => _mt.Auth.DoiMatKhauAsync("a", "MatKhau@1", "MatKhau@1"));
+    }
+
+    [Fact]
+    public async Task CapNhatHoSo_LuuVaCapNhatPhien_EmailTrungBiTuChoi()
+    {
+        _mt.Csdl.ThemTaiKhoan(Ten, email: "trung@hosomat.vn");
+        _mt.LaNguoiChoi();
+
+        await _mt.Auth.CapNhatHoSoAsync(" Tên  Mới ", "moi@hosomat.vn");
+        await Assert.ThrowsAsync<NghiepVuException>(() => _mt.Auth.CapNhatHoSoAsync("X", "trung@hosomat.vn"));
+        await _mt.Auth.CapNhatHoSoAsync("Tên Mới", "moi@hosomat.vn");   // giữ email của chính mình
+
+        Assert.Equal("Tên Mới", _mt.Phien.NguoiDung!.HoTen);
+        Assert.Equal("moi@hosomat.vn", DocTaiKhoan("nguoichoi").Email);
+    }
+
+    [Fact]
+    public async Task DoiMatKhau_SaiMatKhauCuHoacTrungMatKhauMoi_BaoLoi_DungThiDoiDuoc()
+    {
+        _mt.Csdl.ThemTaiKhoan(Ten);
+        _mt.DangNhapLam(Ten);
+
+        var saiCu = await Assert.ThrowsAsync<NghiepVuException>(
+            () => _mt.Auth.DoiMatKhauAsync("Sai@12345", "Moi@12345", "Moi@12345"));
+        await Assert.ThrowsAsync<NghiepVuException>(() => _mt.Auth.DoiMatKhauAsync(
+            CsdlKiemThu.MatKhauThu, CsdlKiemThu.MatKhauThu, CsdlKiemThu.MatKhauThu));
+        await _mt.Auth.DoiMatKhauAsync(CsdlKiemThu.MatKhauThu, "Moi@12345", "Moi@12345");
+
+        Assert.Equal("Mật khẩu hiện tại không đúng.", saiCu.Message);
+        Assert.True(BCrypt.Net.BCrypt.Verify("Moi@12345", DocTaiKhoan().MatKhauHash));
+    }
+}

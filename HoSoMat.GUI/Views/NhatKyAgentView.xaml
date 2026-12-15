@@ -1,0 +1,264 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl x:Class="HoSoMat.GUI.Views.NhatKyAgentView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <Style x:Key="OSoLieu" TargetType="TextBlock">
+            <Setter Property="HorizontalAlignment" Value="Right"/>
+        </Style>
+        <Style x:Key="SoLon" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="26"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="{StaticResource ChuChinh}"/>
+        </Style>
+    </UserControl.Resources>
+
+    <Grid Margin="24">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <!-- Bộ lọc -->
+        <WrapPanel Margin="0,0,0,6">
+            <StackPanel Width="140" Margin="0,0,8,6">
+                <TextBlock Style="{StaticResource VanBanPhu}" Margin="0,0,0,4" Text="Từ ngày"/>
+                <DatePicker SelectedDate="{Binding TuNgay}"/>
+            </StackPanel>
+            <StackPanel Width="140" Margin="0,0,8,6">
+                <TextBlock Style="{StaticResource VanBanPhu}" Margin="0,0,0,4" Text="Đến ngày"/>
+                <DatePicker SelectedDate="{Binding DenNgay}"/>
+            </StackPanel>
+            <StackPanel Width="150" Margin="0,0,8,6">
+                <TextBlock Style="{StaticResource VanBanPhu}" Margin="0,0,0,4" Text="Loại agent"/>
+                <ComboBox ItemsSource="{Binding DsLoaiAgent}" DisplayMemberPath="Value"
+                          SelectedValuePath="Key" SelectedValue="{Binding LoaiAgentLoc}"/>
+            </StackPanel>
+            <StackPanel Width="190" Margin="0,0,12,6">
+                <TextBlock Style="{StaticResource VanBanPhu}" Margin="0,0,0,4" Text="Từ khóa (công cụ, model, nội dung)"/>
+                <TextBox MaxLength="100" Text="{Binding TuKhoa, UpdateSourceTrigger=PropertyChanged}">
+                    <TextBox.InputBindings>
+                        <KeyBinding Key="Enter" Command="{Binding LocCommand}"/>
+                    </TextBox.InputBindings>
+                </TextBox>
+            </StackPanel>
+            <CheckBox Content="Chỉ lỗi" VerticalAlignment="Bottom" Margin="0,0,16,14" IsChecked="{Binding ChiLoi}"/>
+            <Button Style="{StaticResource NutChinh}" VerticalAlignment="Bottom" Margin="0,0,8,6" Content="Lọc"
+                    Command="{Binding LocCommand}"/>
+            <Button Style="{StaticResource NutPhu}" VerticalAlignment="Bottom" Margin="0,0,0,6" Content="Đặt lại"
+                    Command="{Binding DatLaiCommand}"/>
+        </WrapPanel>
+
+        <TabControl Grid.Row="1">
+            <TabItem Header="Nhật ký chi tiết">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="3*" MinHeight="110"/>
+                        <RowDefinition Height="8"/>
+                        <RowDefinition Height="2*" MinHeight="110"/>
+                    </Grid.RowDefinitions>
+
+                    <TextBlock Style="{StaticResource VanBanPhu}" Margin="0,0,0,6" Text="{Binding TomTatSoDong}"/>
+
+                    <Grid Grid.Row="1">
+                        <DataGrid ItemsSource="{Binding DsNhatKy}" SelectedItem="{Binding Chon}">
+                            <DataGrid.RowStyle>
+                                <Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding CoLoi}" Value="True">
+                                            <Setter Property="Foreground" Value="{StaticResource MauLoi}"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </DataGrid.RowStyle>
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Thời gian" Width="125"
+                                                    Binding="{Binding ThoiDiem, StringFormat={}{0:dd/MM HH:mm:ss}}"/>
+                                <DataGridTextColumn Header="Tài khoản" Width="100" Binding="{Binding TenDangNhap}"/>
+                                <DataGridTextColumn Header="Agent" Width="95"
+                                                    Binding="{Binding LoaiAgent, Converter={StaticResource MaSangChu}}"/>
+                                <DataGridTextColumn Header="Công cụ / mô hình" Width="*" MinWidth="140"
+                                                    Binding="{Binding TenTool, TargetNullValue=gọi mô hình}"/>
+                                <DataGridTextColumn Header="Token vào" Width="90" ElementStyle="{StaticResource OSoLieu}"
+                                                    Binding="{Binding TokenVao, StringFormat={}{0:N0}}"/>
+                                <DataGridTextColumn Header="Token ra" Width="85" ElementStyle="{StaticResource OSoLieu}"
+                                                    Binding="{Binding TokenRa, StringFormat={}{0:N0}}"/>
+                                <DataGridTextColumn Header="ms" Width="70" ElementStyle="{StaticResource OSoLieu}"
+                                                    Binding="{Binding ThoiGianMs, StringFormat={}{0:N0}}"/>
+                                <DataGridTemplateColumn Header="Lỗi" Width="55" SortMemberPath="CoLoi">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="Lỗi" Foreground="{StaticResource MauLoi}" FontWeight="SemiBold"
+                                                       Visibility="{Binding CoLoi, Converter={StaticResource BoolSangHienThi}}"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <TextBlock Style="{StaticResource VanBanPhu}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   Margin="16" Text="Chưa có nhật ký nào khớp với bộ lọc."
+                                   Visibility="{Binding KhongCoNhatKy, Converter={StaticResource BoolSangHienThi}}"/>
+                    </Grid>
+
+                    <GridSplitter Grid.Row="2" Height="8" HorizontalAlignment="Stretch" Background="Transparent"
+                                  ResizeDirection="Rows" ResizeBehavior="PreviousAndNext"/>
+
+                    <!-- Khung chi tiết -->
+                    <Border Grid.Row="3" Style="{StaticResource The}" Padding="12">
+                        <Grid>
+                            <TextBlock Style="{StaticResource VanBanPhu}" HorizontalAlignment="Center"
+                                       VerticalAlignment="Center" Text="Chọn một dòng để xem đầu vào và kết quả."
+                                       Visibility="{Binding Chon, Converter={StaticResource NullSangHienThi}, ConverterParameter=Nguoc}"/>
+                            <Grid Visibility="{Binding Chon, Converter={StaticResource NullSangHienThi}}">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="*"/>
+                                </Grid.RowDefinitions>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="8"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.ColumnSpan="3" TextWrapping="Wrap" FontWeight="SemiBold"
+                                           Text="{Binding TomTatChon, Mode=OneWay}"/>
+                                <TextBlock Grid.Row="1" Style="{StaticResource NhanTruong}" Text="Đầu vào"/>
+                                <TextBlock Grid.Row="1" Grid.Column="2" Style="{StaticResource NhanTruong}" Text="Kết quả"/>
+                                <TextBox Grid.Row="2" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap"
+                                         FontFamily="Consolas" FontSize="12" VerticalScrollBarVisibility="Auto"
+                                         Text="{Binding DauVaoHienThi, Mode=OneWay}"/>
+                                <TextBox Grid.Row="2" Grid.Column="2" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap"
+                                         FontFamily="Consolas" FontSize="12" VerticalScrollBarVisibility="Auto"
+                                         Text="{Binding KetQuaHienThi, Mode=OneWay}"/>
+                            </Grid>
+                        </Grid>
+                    </Border>
+                </Grid>
+            </TabItem>
+
+            <TabItem Header="Thống kê theo ngày">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource VanBanPhu}" Margin="0,0,0,8" Text="{Binding KhoangThongKe}"/>
+                        <TextBlock Style="{StaticResource ChuCanhBao}" Margin="0,0,0,8"
+                                   Text="Chưa có lượt gọi AI nào trong khoảng thời gian này."
+                                   Visibility="{Binding KhongCoThongKe, Converter={StaticResource BoolSangHienThi}}"/>
+
+                        <!-- Số tổng -->
+                        <UniformGrid Columns="4" Margin="0,0,-12,0">
+                            <Border Style="{StaticResource The}" Margin="0,0,12,0" Padding="14,10">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource VanBanPhu}" Text="Lượt gọi mô hình"/>
+                                    <TextBlock Style="{StaticResource SoLon}" Text="{Binding TongLuotMoHinh, StringFormat={}{0:N0}}"/>
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource The}" Margin="0,0,12,0" Padding="14,10">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource VanBanPhu}" Text="Lượt gọi công cụ"/>
+                                    <TextBlock Style="{StaticResource SoLon}" Text="{Binding TongLuotTool, StringFormat={}{0:N0}}"/>
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource The}" Margin="0,0,12,0" Padding="14,10">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource VanBanPhu}" Text="Tổng token"/>
+                                    <TextBlock Style="{StaticResource SoLon}" Text="{Binding TongToken, StringFormat={}{0:N0}}"/>
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource The}" Margin="0,0,12,0" Padding="14,10">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource VanBanPhu}" Text="Số lỗi"/>
+                                    <TextBlock Style="{StaticResource SoLon}" Text="{Binding TongLoi, StringFormat={}{0:N0}}"/>
+                                </StackPanel>
+                            </Border>
+                        </UniformGrid>
+
+                        <!-- Biểu đồ 1: lượt gọi mô hình. Mỗi biểu đồ một đại lượng, một trục. -->
+                        <Border Style="{StaticResource The}" Margin="0,12,0,0">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource TieuDe3}" Margin="0,0,0,8" Text="Lượt gọi mô hình mỗi ngày"/>
+                                <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"
+                                              PreviewMouseWheel="BieuDo_PreviewMouseWheel">
+                                    <ItemsControl ItemsSource="{Binding DsCot}" Focusable="False">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <StackPanel Width="44" Background="Transparent" ToolTip="{Binding GoiYLuot}">
+                                                    <Grid Height="130">
+                                                        <StackPanel VerticalAlignment="Bottom">
+                                                            <TextBlock Style="{StaticResource VanBanPhu}" FontSize="11"
+                                                                       HorizontalAlignment="Center" Text="{Binding NhanLuot}"/>
+                                                            <Border Width="22" Height="{Binding CaoLuot}" CornerRadius="4,4,0,0"
+                                                                    Background="{StaticResource MauNhanDam}"/>
+                                                        </StackPanel>
+                                                    </Grid>
+                                                    <Border Height="1" Background="{StaticResource VienThe}"/>
+                                                    <TextBlock Style="{StaticResource VanBanPhu}" FontSize="11" Margin="0,4,0,4"
+                                                               HorizontalAlignment="Center" Text="{Binding NhanNgay}"/>
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </ScrollViewer>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Biểu đồ 2: token -->
+                        <Border Style="{StaticResource The}" Margin="0,12,0,0">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource TieuDe3}" Margin="0,0,0,8" Text="Tổng token mỗi ngày (vào + ra)"/>
+                                <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"
+                                              PreviewMouseWheel="BieuDo_PreviewMouseWheel">
+                                    <ItemsControl ItemsSource="{Binding DsCot}" Focusable="False">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <StackPanel Width="44" Background="Transparent" ToolTip="{Binding GoiYToken}">
+                                                    <Grid Height="130">
+                                                        <StackPanel VerticalAlignment="Bottom">
+                                                            <TextBlock Style="{StaticResource VanBanPhu}" FontSize="11"
+                                                                       HorizontalAlignment="Center" Text="{Binding NhanToken}"/>
+                                                            <Border Width="22" Height="{Binding CaoToken}" CornerRadius="4,4,0,0"
+                                                                    Background="{StaticResource MauTinTuong}"/>
+                                                        </StackPanel>
+                                                    </Grid>
+                                                    <Border Height="1" Background="{StaticResource VienThe}"/>
+                                                    <TextBlock Style="{StaticResource VanBanPhu}" FontSize="11" Margin="0,4,0,4"
+                                                               HorizontalAlignment="Center" Text="{Binding NhanNgay}"/>
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </ScrollViewer>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Bảng số liệu -->
+                        <DataGrid Margin="0,12,0,0" MaxHeight="300" ItemsSource="{Binding DsThongKe}">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Ngày" Width="*"
+                                                    Binding="{Binding Ngay, StringFormat={}{0:dd/MM/yyyy}}"/>
+                                <DataGridTextColumn Header="Gọi mô hình" Width="*" ElementStyle="{StaticResource OSoLieu}"
+                                                    Binding="{Binding SoLuotGoiMoHinh, StringFormat={}{0:N0}}"/>
+                                <DataGridTextColumn Header="Gọi công cụ" Width="*" ElementStyle="{StaticResource OSoLieu}"
+                                                    Binding="{Binding SoLuotGoiTool, StringFormat={}{0:N0}}"/>
+                                <DataGridTextColumn Header="Token vào" Width="*" ElementStyle="{StaticResource OSoLieu}"
+                                                    Binding="{Binding TongTokenVao, StringFormat={}{0:N0}}"/>
+                                <DataGridTextColumn Header="Token ra" Width="*" ElementStyle="{StaticResource OSoLieu}"
+                                                    Binding="{Binding TongTokenRa, StringFormat={}{0:N0}}"/>
+                                <DataGridTextColumn Header="Lỗi" Width="*" ElementStyle="{StaticResource OSoLieu}"
+                                                    Binding="{Binding SoLoi, StringFormat={}{0:N0}}"/>
+                                <DataGridTextColumn Header="Tỉ lệ lỗi" Width="*" ElementStyle="{StaticResource OSoLieu}"
+                                                    Binding="{Binding TiLeLoi, StringFormat={}{0:P1}}"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+        </TabControl>
+    </Grid>
+</UserControl>

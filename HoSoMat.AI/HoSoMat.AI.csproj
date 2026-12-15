@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>HoSoMat.AI</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Anthropic" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\HoSoMat.DTO\HoSoMat.DTO.csproj" />
+    <ProjectReference Include="..\HoSoMat.BLL\HoSoMat.BLL.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Prompt lưu ngoài mã nguồn: được chép ra thư mục chạy, sửa không cần biên dịch lại -->
+    <None Update="Prompts\*.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="HoSoMat.Tests" />
+  </ItemGroup>
+</Project>

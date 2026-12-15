@@ -1,0 +1,147 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl x:Class="HoSoMat.GUI.Views.KetQuaView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="24" MaxWidth="920">
+            <StackPanel Visibility="{Binding KetQua, Converter={StaticResource NullSangHienThi}}">
+                <!-- Băng kết quả -->
+                <Border CornerRadius="10" BorderThickness="2" Padding="24,18">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Setter Property="Background" Value="{StaticResource NenLoi}"/>
+                            <Setter Property="BorderBrush" Value="{StaticResource MauLoi}"/>
+                            <Setter Property="TextElement.Foreground" Value="{StaticResource MauLoi}"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding KetQua.DungHungThu}" Value="True">
+                                    <Setter Property="Background" Value="{StaticResource NenThanhCong}"/>
+                                    <Setter Property="BorderBrush" Value="{StaticResource MauThanhCong}"/>
+                                    <Setter Property="TextElement.Foreground" Value="{StaticResource MauThanhCong}"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Right" VerticalAlignment="Center" Margin="20,0,0,0">
+                            <TextBlock Style="{StaticResource TieuDe1}" FontSize="46" HorizontalAlignment="Center"
+                                       Text="{Binding KetQua.Diem}"/>
+                            <TextBlock Style="{StaticResource VanBanPhu}" HorizontalAlignment="Center" Text="điểm"/>
+                        </StackPanel>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock FontSize="28" FontWeight="Bold" FontFamily="{StaticResource FontTieuDe}"
+                                       TextWrapping="Wrap" Text="{Binding TieuDeKetQua}"/>
+                            <TextBlock Style="{StaticResource TieuDe3}" Margin="0,4,0,0" Text="{Binding KetQua.TenVuAn}"/>
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+
+                <Grid Margin="0,14,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="14"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <Border Grid.Column="0" Style="{StaticResource The}">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource TieuDe3}" Text="Chi tiết điểm" Margin="0,0,0,8"/>
+                            <ItemsControl ItemsSource="{Binding DsChiTietDiem}" Focusable="False">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <DockPanel Margin="0,3">
+                                            <TextBlock x:Name="GiaTri" DockPanel.Dock="Right" FontWeight="SemiBold"
+                                                       Margin="10,0,0,0" Text="{Binding GiaTri}"/>
+                                            <TextBlock TextWrapping="Wrap" Text="{Binding Ten}"/>
+                                        </DockPanel>
+                                        <DataTemplate.Triggers>
+                                            <DataTrigger Binding="{Binding LaPhat}" Value="True">
+                                                <Setter TargetName="GiaTri" Property="Foreground"
+                                                        Value="{StaticResource MauLoi}"/>
+                                            </DataTrigger>
+                                        </DataTemplate.Triggers>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <Border Height="1" Background="{StaticResource VienThe}" Margin="0,6"/>
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Right" Style="{StaticResource TieuDe3}"
+                                           Foreground="{StaticResource MauNhan}" Text="{Binding KetQua.Diem}"/>
+                                <TextBlock Style="{StaticResource TieuDe3}" Text="Tổng điểm"/>
+                            </DockPanel>
+                            <TextBlock Style="{StaticResource VanBanPhu}" FontSize="12" Margin="0,6,0,0"
+                                       Text="{Binding GhiChuDiem}"
+                                       Visibility="{Binding GhiChuDiem, Converter={StaticResource ChuoiRongSangAn}}"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Grid.Column="2" Style="{StaticResource The}">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource TieuDe3}" Text="Sự thật"/>
+                            <TextBlock Style="{StaticResource NhanTruong}" Text="Bạn buộc tội"/>
+                            <TextBlock FontSize="16" TextWrapping="Wrap" Text="{Binding KetQua.TenNghiPhamBiBuocToi}"/>
+                            <TextBlock Style="{StaticResource NhanTruong}" Text="Hung thủ thật sự"/>
+                            <TextBlock FontSize="18" FontWeight="Bold" TextWrapping="Wrap"
+                                       Foreground="{StaticResource MauNhan}" Text="{Binding KetQua.TenHungThu}"/>
+                            <TextBlock Style="{StaticResource NhanTruong}" Text="Thời gian điều tra"/>
+                            <TextBlock Text="{Binding KetQua.SoPhutChoi, StringFormat='{}{0:0.#} phút'}"/>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+
+                <Border Style="{StaticResource The}" Margin="0,14,0,0">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource TieuDe3}" Text="Nhận xét của thẩm phán" Margin="0,0,0,8"/>
+                        <TextBlock TextWrapping="Wrap" Text="{Binding NhanXet}"/>
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource The}" Margin="0,14,0,0" Background="{StaticResource NenBongNPC}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource TieuDe3}" Text="Lời thú tội" Margin="0,0,0,8"/>
+                        <TextBlock TextWrapping="Wrap" FontStyle="Italic" FontSize="15"
+                                   FontFamily="{StaticResource FontTieuDe}" Text="{Binding KetQua.LoiThuToi}"/>
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource The}" Margin="0,14,0,0">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource TieuDe3}" Text="Dòng thời gian thật" Margin="0,0,0,8"/>
+                        <TextBlock Style="{StaticResource VanBanPhu}" Text="Vụ án chưa có dòng thời gian."
+                                   Visibility="{Binding KhongCoDongThoiGian, Converter={StaticResource BoolSangHienThi}}"/>
+                        <ItemsControl ItemsSource="{Binding KetQua.DongThoiGianThat}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border BorderBrush="{StaticResource VienThe}" BorderThickness="0,0,0,1" Padding="0,8">
+                                        <DockPanel>
+                                            <TextBlock DockPanel.Dock="Left" Width="64" FontWeight="Bold"
+                                                       Foreground="{StaticResource MauNhan}"
+                                                       Text="{Binding ThoiDiem, StringFormat={}{0:HH:mm}}"/>
+                                            <StackPanel>
+                                                <TextBlock TextWrapping="Wrap" Text="{Binding MoTa}"/>
+                                                <WrapPanel>
+                                                    <TextBlock Style="{StaticResource VanBanPhu}" FontSize="12"
+                                                               Margin="0,0,8,0" Text="{Binding TenNhanVat}"
+                                                               Visibility="{Binding TenNhanVat, Converter={StaticResource ChuoiRongSangAn}}"/>
+                                                    <TextBlock Style="{StaticResource VanBanPhu}" FontSize="12"
+                                                               Text="{Binding TenDiaDiem, StringFormat='tại {0}'}"
+                                                               Visibility="{Binding TenDiaDiem, Converter={StaticResource ChuoiRongSangAn}}"/>
+                                                </WrapPanel>
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+                <Button Style="{StaticResource NutPhu}" Content="Lịch sử &amp; xếp hạng" Margin="0,0,8,0"
+                        Command="{Binding XemLichSuCommand}"/>
+                <Button Style="{StaticResource NutChinh}" Content="Về sảnh" MinWidth="110"
+                        Command="{Binding VeSanhCommand}"/>
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

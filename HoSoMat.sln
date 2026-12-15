@@ -1,0 +1,52 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "HoSoMat.DTO", "HoSoMat.DTO\HoSoMat.DTO.csproj", "{727C7CD9-3ED4-48A7-99F2-72D5BA200833}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "HoSoMat.DAL", "HoSoMat.DAL\HoSoMat.DAL.csproj", "{16A2F924-3260-4109-9D9F-F71466CF1FB1}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "HoSoMat.BLL", "HoSoMat.BLL\HoSoMat.BLL.csproj", "{CD91FBF4-619F-4F09-A4B5-B4D04662EE56}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "HoSoMat.AI", "HoSoMat.AI\HoSoMat.AI.csproj", "{485D219E-F0C7-4246-9AD4-7F81ACDB4BD1}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "HoSoMat.GUI", "HoSoMat.GUI\HoSoMat.GUI.csproj", "{FD9B3140-7702-493B-9D92-4ED267D080C9}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "HoSoMat.Tests", "HoSoMat.Tests\HoSoMat.Tests.csproj", "{4B92903B-A82A-46FE-9B06-2ED0B5BD8C87}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{727C7CD9-3ED4-48A7-99F2-72D5BA200833}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{727C7CD9-3ED4-48A7-99F2-72D5BA200833}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{727C7CD9-3ED4-48A7-99F2-72D5BA200833}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{727C7CD9-3ED4-48A7-99F2-72D5BA200833}.Release|Any CPU.Build.0 = Release|Any CPU
+		{16A2F924-3260-4109-9D9F-F71466CF1FB1}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{16A2F924-3260-4109-9D9F-F71466CF1FB1}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{16A2F924-3260-4109-9D9F-F71466CF1FB1}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{16A2F924-3260-4109-9D9F-F71466CF1FB1}.Release|Any CPU.Build.0 = Release|Any CPU
+		{CD91FBF4-619F-4F09-A4B5-B4D04662EE56}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{CD91FBF4-619F-4F09-A4B5-B4D04662EE56}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{CD91FBF4-619F-4F09-A4B5-B4D04662EE56}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{CD91FBF4-619F-4F09-A4B5-B4D04662EE56}.Release|Any CPU.Build.0 = Release|Any CPU
+		{485D219E-F0C7-4246-9AD4-7F81ACDB4BD1}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{485D219E-F0C7-4246-9AD4-7F81ACDB4BD1}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{485D219E-F0C7-4246-9AD4-7F81ACDB4BD1}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{485D219E-F0C7-4246-9AD4-7F81ACDB4BD1}.Release|Any CPU.Build.0 = Release|Any CPU
+		{FD9B3140-7702-493B-9D92-4ED267D080C9}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{FD9B3140-7702-493B-9D92-4ED267D080C9}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{FD9B3140-7702-493B-9D92-4ED267D080C9}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{FD9B3140-7702-493B-9D92-4ED267D080C9}.Release|Any CPU.Build.0 = Release|Any CPU
+		{4B92903B-A82A-46FE-9B06-2ED0B5BD8C87}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{4B92903B-A82A-46FE-9B06-2ED0B5BD8C87}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{4B92903B-A82A-46FE-9B06-2ED0B5BD8C87}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{4B92903B-A82A-46FE-9B06-2ED0B5BD8C87}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+EndGlobal

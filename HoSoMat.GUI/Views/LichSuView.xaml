@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl x:Class="HoSoMat.GUI.Views.LichSuView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:dto="clr-namespace:HoSoMat.DTO;assembly=HoSoMat.DTO">
+    <Grid Margin="24">
+        <TabControl>
+            <TabItem Header="Lịch sử của tôi">
+                <Grid>
+                    <DataGrid ItemsSource="{Binding DsLuot}">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Vụ án" Width="*" MinWidth="160"
+                                                Binding="{Binding Luot.TenVuAn, Mode=OneWay}"/>
+                            <DataGridTextColumn Header="Bắt đầu" Width="Auto"
+                                                Binding="{Binding Luot.BatDau, Mode=OneWay, StringFormat={}{0:dd/MM/yyyy HH:mm}}"/>
+                            <DataGridTextColumn Header="Kết thúc" Width="Auto"
+                                                Binding="{Binding Luot.KetThuc, Mode=OneWay, StringFormat={}{0:dd/MM/yyyy HH:mm}}"/>
+                            <DataGridTextColumn Header="Trạng thái" Width="Auto"
+                                                Binding="{Binding Luot.TrangThai, Mode=OneWay, Converter={StaticResource MaSangChu}}">
+                                <DataGridTextColumn.ElementStyle>
+                                    <Style TargetType="TextBlock">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Luot.TrangThai}"
+                                                         Value="{x:Static dto:TrangThaiLuotChoi.Thang}">
+                                                <Setter Property="Foreground" Value="{StaticResource MauThanhCong}"/>
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Luot.TrangThai}"
+                                                         Value="{x:Static dto:TrangThaiLuotChoi.Thua}">
+                                                <Setter Property="Foreground" Value="{StaticResource MauLoi}"/>
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Luot.TrangThai}"
+                                                         Value="{x:Static dto:TrangThaiLuotChoi.DangChoi}">
+                                                <Setter Property="Foreground" Value="{StaticResource MauCanhBao}"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </DataGridTextColumn.ElementStyle>
+                            </DataGridTextColumn>
+                            <DataGridTextColumn Header="Điểm" Width="Auto"
+                                                Binding="{Binding DiemHienThi, Mode=OneWay}"/>
+                            <DataGridTemplateColumn Header="" Width="130">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <Grid>
+                                            <Button Style="{StaticResource NutLienKet}" Content="Xem kết quả"
+                                                    CommandParameter="{Binding}"
+                                                    Command="{Binding DataContext.XemKetQuaCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    Visibility="{Binding CoKetQua, Converter={StaticResource BoolSangHienThi}}"/>
+                                            <Button Style="{StaticResource NutLienKet}" Content="Tiếp tục"
+                                                    CommandParameter="{Binding}"
+                                                    Command="{Binding DataContext.TiepTucCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    Visibility="{Binding DangChoi, Converter={StaticResource BoolSangHienThi}}"/>
+                                        </Grid>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                    <TextBlock Style="{StaticResource VanBanPhu}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                               Text="Chưa có lượt điều tra nào. Hãy chọn một vụ án ở sảnh."
+                               Visibility="{Binding KhongCoLuot, Converter={StaticResource BoolSangHienThi}}"/>
+                </Grid>
+            </TabItem>
+
+            <TabItem Header="Bảng xếp hạng">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Style="{StaticResource VanBanPhu}" Margin="0,0,0,8"
+                               Text="Tổng điểm và số vụ đã phá chỉ tính lượt kết luận đầu tiên của mỗi vụ án (chơi lại không cộng thêm); lượt chơi thử của tác giả không được tính."/>
+                    <Grid>
+                        <DataGrid ItemsSource="{Binding DsHang}">
+                            <DataGrid.RowStyle>
+                                <Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding LaToi}" Value="True">
+                                            <Setter Property="Foreground" Value="{StaticResource MauNhan}"/>
+                                            <Setter Property="FontWeight" Value="Bold"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </DataGrid.RowStyle>
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Hạng" Width="70" Binding="{Binding Dong.Hang, Mode=OneWay}"/>
+                                <DataGridTextColumn Header="Thám tử" Width="*" MinWidth="200"
+                                                    Binding="{Binding Dong.HoTen, Mode=OneWay}"/>
+                                <DataGridTextColumn Header="Số vụ đã phá" Width="Auto"
+                                                    Binding="{Binding Dong.SoVuDaPha, Mode=OneWay}"/>
+                                <DataGridTextColumn Header="Số lượt chơi" Width="Auto"
+                                                    Binding="{Binding Dong.SoLuotChoi, Mode=OneWay}"/>
+                                <DataGridTextColumn Header="Tổng điểm" Width="120"
+                                                    Binding="{Binding Dong.TongDiem, Mode=OneWay}"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <TextBlock Style="{StaticResource VanBanPhu}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   Text="Chưa có dữ liệu xếp hạng."
+                                   Visibility="{Binding KhongCoHang, Converter={StaticResource BoolSangHienThi}}"/>
+                    </Grid>
+                </DockPanel>
+            </TabItem>
+        </TabControl>
+        <Button Style="{StaticResource NutPhu}" Content="Tải lại" HorizontalAlignment="Right" VerticalAlignment="Top"
+                Command="{Binding TaiLaiCommand}"/>
+    </Grid>
+</UserControl>

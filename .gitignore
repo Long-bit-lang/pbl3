@@ -1,0 +1,21 @@
+# --- Kết quả build ---
+bin/
+obj/
+publish/
+TestResults/
+*.trx
+*.nupkg
+
+# --- IDE ---
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.swp
+
+# --- Cấu hình chứa bí mật (chuỗi kết nối) ---
+# Sao chép HoSoMat.GUI/appsettings.example.json thành appsettings.json rồi sửa; KHÔNG đưa lên Git.
+**/appsettings.json
+**/appsettings.*.local.json
+.env

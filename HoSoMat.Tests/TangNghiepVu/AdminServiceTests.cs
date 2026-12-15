@@ -1,0 +1,283 @@
+using HoSoMat.BLL.Exceptions;
+using HoSoMat.DTO;
+using HoSoMat.Tests.HoTroKiemThu;
+
+namespace HoSoMat.Tests.TangNghiepVu;
+
+public sealed class AdminServiceTests : IDisposable
+{
+    private readonly MoiTruongKiemThu _mt = new();
+    private MaMau Ma => _mt.Ma;
+
+    public void Dispose() => _mt.Dispose();
+
+    private static CauHinhAIDTO CauHinh(Action<CauHinhAIDTO>? sua = null)
+    {
+        var dto = new CauHinhAIDTO
+        {
+            LoaiAgent = LoaiAgent.NPC,
+            NhaCungCap = NhaCungCapAI.Ollama,
+            Model = "qwen3:8b",
+            MaxTokens = 1024,
+            SoLuotToiDaMoiNgay = 10,
+            ThoiGianChoGiay = 60,
+            BatAI = true
+        };
+        sua?.Invoke(dto);
+        return dto;
+    }
+
+    // ---------- Phân quyền ----------
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("nguoichoi")]
+    [InlineData("bienkich")]
+    public async Task PhanQuyen_KhongPhaiQuanTri_MoiChucNangDeuTuChoi(string? tenDangNhap)
+    {
+        if (tenDangNhap is not null) _mt.DangNhapLam(tenDangNhap);
+        var admin = _mt.Admin;
+        var cacThaoTac = new Func<Task>[]
+        {
+            () => admin.TimTaiKhoanAsync(null, null),
+            () => admin.TaoTaiKhoanAsync(new TaoTaiKhoanDTO()),
+            () => admin.KhoaTaiKhoanAsync(Ma.NguoiChoi),
+            () => admin.MoKhoaTaiKhoanAsync(Ma.NguoiChoi),
+            () => admin.DatLaiMatKhauAsync(Ma.QuanTri, "Moi@12345"),
+            () => admin.DoiVaiTroAsync(Ma.NguoiChoi, VaiTroTen.QuanTri),
+            () => admin.LayVaiTroAsync(),
+            () => admin.LayCauHinhAIAsync(),
+            () => admin.CapNhatCauHinhAIAsync(CauHinh()),
+            () => admin.KiemTraKetNoiAsync("Ollama", "qwen3:8b"),
+            () => admin.LayNhatKyAsync(null),
+            () => admin.ThongKeTheoNgayAsync(DateTime.Today, DateTime.Today)
+        };
+
+        foreach (var thaoTac in cacThaoTac)
+            await Assert.ThrowsAsync<KhongDuQuyenException>(thaoTac);
+
+        Assert.Empty(_mt.KetNoi.CacLanGoi);
+        Assert.All(_mt.Csdl.Doc(db => db.TaiKhoans.ToList()), t => Assert.True(t.TrangThai));
+    }
+
+    // ---------- Tài khoản ----------
+
+    [Fact]
+    public async Task TaoTaiKhoan_VaiTroBatKy_TimDuoc_TrungTenBaoLoi()
+    {
+        _mt.LaQuanTri();
+        var dto = new TaoTaiKhoanDTO
+        {
+            TenDangNhap = "bk2",
+            MatKhau = "MatKhau@123",
+            HoTen = "Biên kịch 2",
+            TenVaiTro = "bienkich"
+        };
+
+        var tk = await _mt.Admin.TaoTaiKhoanAsync(dto);
+
+        Assert.Equal(VaiTroTen.BienKich, tk.TenVaiTro);
+        Assert.Equal(2, (await _mt.Admin.TimTaiKhoanAsync(null, "BienKich")).Count);
+        Assert.Equal("bk2", Assert.Single(await _mt.Admin.TimTaiKhoanAsync("BK2", null)).TenDangNhap);
+        await Assert.ThrowsAsync<NghiepVuException>(() => _mt.Admin.TaoTaiKhoanAsync(dto));
+        Assert.Equal(3, (await _mt.Admin.LayVaiTroAsync()).Count);
+    }
+
+    [Fact]
+    public async Task KhoaVaMoKhoa_MoKhoaXoaLuonKhoaTam()
+    {
+        _mt.LaQuanTri();
+
+        Assert.False((await _mt.Admin.KhoaTaiKhoanAsync(Ma.NguoiChoi)).TrangThai);
+        Assert.False((await _mt.Admin.KhoaTaiKhoanAsync(Ma.NguoiChoi)).TrangThai);   // khóa lại: không đổi
+        _mt.Csdl.Sua(db =>
+        {
+            var t = db.TaiKhoans.Single(x => x.MaTaiKhoan == Ma.NguoiChoi);
+            t.KhoaDen = DateTime.Now.AddMinutes(10);
+            t.SoLanSaiMatKhau = 4;
+        });
+        var mo = await _mt.Admin.MoKhoaTaiKhoanAsync(Ma.NguoiChoi);
+
+        Assert.True(mo.TrangThai);
+        Assert.Null(mo.KhoaDen);
+        Assert.Equal(0, mo.SoLanSaiMatKhau);
+    }
+
+    [Fact]
+    public async Task KhongTuKhoaVaKhongTuHaQuyen()
+    {
+        _mt.LaQuanTri();
+
+        await Assert.ThrowsAsync<NghiepVuException>(() => _mt.Admin.KhoaTaiKhoanAsync(Ma.QuanTri));
+        await Assert.ThrowsAsync<NghiepVuException>(
+            () => _mt.Admin.DoiVaiTroAsync(Ma.QuanTri, VaiTroTen.NguoiChoi));
+        Assert.Equal(VaiTroTen.QuanTri, (await _mt.Admin.DoiVaiTroAsync(Ma.QuanTri, "quantri")).TenVaiTro);
+    }
+
+    [Fact]
+    public async Task KhongLamMatQuanTriVienHoatDongCuoiCung()
+    {
+        var quanTri2 = _mt.Csdl.ThemTaiKhoan("quantri2", VaiTroTen.QuanTri);
+        _mt.DangNhapLam("quantri2");
+        // quantri2 bị người khác khóa nhưng phiên vẫn còn: quantri là quản trị viên hoạt động duy nhất.
+        _mt.Csdl.Sua(db => db.TaiKhoans.Single(t => t.MaTaiKhoan == quanTri2).TrangThai = false);
+
+        await Assert.ThrowsAsync<NghiepVuException>(() => _mt.Admin.KhoaTaiKhoanAsync(Ma.QuanTri));
+        await Assert.ThrowsAsync<NghiepVuException>(
+            () => _mt.Admin.DoiVaiTroAsync(Ma.QuanTri, VaiTroTen.BienKich));
+    }
+
+    [Fact]
+    public async Task DoiVaiTro_NguoiKhac_ThanhCong_VaiTroLa_BaoLoi()
+    {
+        _mt.LaQuanTri();
+
+        Assert.Equal(VaiTroTen.BienKich, (await _mt.Admin.DoiVaiTroAsync(Ma.NguoiChoi, "BienKich")).TenVaiTro);
+        await Assert.ThrowsAsync<NghiepVuException>(() => _mt.Admin.DoiVaiTroAsync(Ma.NguoiChoi, "Sep"));
+        await Assert.ThrowsAsync<KhongTimThayException>(() => _mt.Admin.DoiVaiTroAsync(999, "BienKich"));
+    }
+
+    [Fact]
+    public async Task DatLaiMatKhau_GoKhoaTam_GiuKhoaCuaQuanTri()
+    {
+        var ma = _mt.Csdl.ThemTaiKhoan("quen_mk", trangThai: false);
+        _mt.Csdl.Sua(db => db.TaiKhoans.Single(t => t.MaTaiKhoan == ma).KhoaDen = DateTime.Now.AddMinutes(9));
+        _mt.LaQuanTri();
+
+        var tk = await _mt.Admin.DatLaiMatKhauAsync(ma, "Moi@12345");
+
+        Assert.Null(tk.KhoaDen);
+        Assert.False(tk.TrangThai);
+        Assert.True(BCrypt.Net.BCrypt.Verify("Moi@12345",
+            _mt.Csdl.Doc(db => db.TaiKhoans.Single(t => t.MaTaiKhoan == ma)).MatKhauHash));
+        await Assert.ThrowsAsync<NghiepVuException>(() => _mt.Admin.DatLaiMatKhauAsync(ma, "123"));
+    }
+
+    // ---------- Cấu hình AI ----------
+
+    [Fact]
+    public async Task LayCauHinhAI_LuonDu4Loai_LoaiThieuLayMacDinh_CapNhatTaoDongMoi()
+    {
+        _mt.LaQuanTri();
+        _mt.Csdl.ChayLenh("DELETE FROM CauHinhAI WHERE LoaiAgent = 'TroLy'");
+
+        var ds = await _mt.Admin.LayCauHinhAIAsync();
+        var moi = await _mt.Admin.CapNhatCauHinhAIAsync(CauHinh(c => c.LoaiAgent = "troly"));
+
+        Assert.Equal(LoaiAgent.TatCa, ds.Select(c => c.LoaiAgent));
+        Assert.Equal(0, ds[1].MaCauHinh);
+        Assert.True(moi.MaCauHinh > 0);
+        Assert.Equal(4, _mt.Csdl.Doc(db => db.CauHinhAIs.Count()));
+    }
+
+    [Theory]
+    [InlineData(64, 0, 5)]
+    [InlineData(128_000, 100_000, 600)]
+    public async Task CapNhatCauHinhAI_GiaTriBien_ChapNhan(int maxTokens, int soLuot, int thoiGianCho)
+    {
+        _mt.LaQuanTri();
+
+        var kq = await _mt.Admin.CapNhatCauHinhAIAsync(CauHinh(c =>
+        {
+            c.NhaCungCap = "claude";
+            c.Model = " claude-haiku-5-5 ";
+            c.MaxTokens = maxTokens;
+            c.SoLuotToiDaMoiNgay = soLuot;
+            c.ThoiGianChoGiay = thoiGianCho;
+            c.BatAI = false;
+        }));
+
+        var dong = _mt.Csdl.Doc(db => db.CauHinhAIs.Single(c => c.LoaiAgent == LoaiAgent.NPC));
+        Assert.Equal((NhaCungCapAI.Claude, "claude-haiku-5-5", maxTokens, soLuot, thoiGianCho, false),
+            (dong.NhaCungCap, dong.Model, dong.MaxTokens, dong.SoLuotToiDaMoiNgay, dong.ThoiGianChoGiay, dong.BatAI));
+        Assert.Equal(dong.MaCauHinh, kq.MaCauHinh);
+    }
+
+    [Theory]
+    [InlineData("MaxTokens63")]
+    [InlineData("MaxTokens128001")]
+    [InlineData("ThoiGian4")]
+    [InlineData("ThoiGian601")]
+    [InlineData("SoLuotAm")]
+    [InlineData("NhaCungCapSai")]
+    [InlineData("LoaiAgentSai")]
+    [InlineData("ModelRong")]
+    [InlineData("ModelDai51")]
+    [InlineData("ModelCoKhoangTrang")]
+    public async Task CapNhatCauHinhAI_GiaTriSai_BaoLoi(string truongHop)
+    {
+        _mt.LaQuanTri();
+        var dto = CauHinh(c =>
+        {
+            switch (truongHop)
+            {
+                case "MaxTokens63": c.MaxTokens = 63; break;
+                case "MaxTokens128001": c.MaxTokens = 128_001; break;
+                case "ThoiGian4": c.ThoiGianChoGiay = 4; break;
+                case "ThoiGian601": c.ThoiGianChoGiay = 601; break;
+                case "SoLuotAm": c.SoLuotToiDaMoiNgay = -1; break;
+                case "NhaCungCapSai": c.NhaCungCap = "OpenAI"; break;
+                case "LoaiAgentSai": c.LoaiAgent = "Khac"; break;
+                case "ModelRong": c.Model = "  "; break;
+                case "ModelDai51": c.Model = new string('a', 51); break;
+                case "ModelCoKhoangTrang": c.Model = "qwen 3"; break;
+            }
+        });
+
+        await Assert.ThrowsAsync<NghiepVuException>(() => _mt.Admin.CapNhatCauHinhAIAsync(dto));
+
+        Assert.Equal(1024, _mt.Csdl.Doc(db => db.CauHinhAIs.Single(c => c.LoaiAgent == LoaiAgent.NPC)).MaxTokens);
+    }
+
+    [Fact]
+    public async Task KiemTraKetNoi_TruyenTenChuan_NgoaiLeThanhKetQuaThatBai()
+    {
+        _mt.LaQuanTri();
+
+        Assert.True((await _mt.Admin.KiemTraKetNoiAsync("ollama", " qwen3:8b ")).ThanhCong);
+        _mt.KetNoi.Loi = new HttpRequestException("từ chối kết nối");
+        var loi = await _mt.Admin.KiemTraKetNoiAsync("CLAUDE", "claude-opus-5-5");
+
+        Assert.Equal(("Ollama", "qwen3:8b"), _mt.KetNoi.CacLanGoi[0]);
+        Assert.False(loi.ThanhCong);
+        Assert.Contains("từ chối kết nối", loi.ThongDiep);
+    }
+
+    // ---------- Nhật ký, thống kê ----------
+
+    [Fact]
+    public async Task LayNhatKy_MoiNhatTruoc_KemTenDangNhap_NgayNguocBaoLoi()
+    {
+        _mt.Csdl.ThemAgentLog(Ma.NguoiChoi, LoaiAgent.NPC, thoiDiem: DateTime.Today.AddDays(-1));
+        _mt.Csdl.ThemAgentLog(Ma.NguoiChoi, LoaiAgent.TroLy);
+        _mt.LaQuanTri();
+        var boLoc = new BoLocAgentLogDTO { DenNgay = DateTime.Today, SoDongToiDa = -1, LoaiAgent = "npc" };
+
+        var ds = await _mt.Admin.LayNhatKyAsync(null);
+        var npc = await _mt.Admin.LayNhatKyAsync(boLoc);
+
+        Assert.Equal(new[] { LoaiAgent.TroLy, LoaiAgent.NPC }, ds.Select(d => d.LoaiAgent));
+        Assert.Equal("nguoichoi", ds[0].TenDangNhap);
+        Assert.Single(npc);
+        Assert.Equal(-1, boLoc.SoDongToiDa);   // không sửa đối tượng của giao diện
+        await Assert.ThrowsAsync<NghiepVuException>(() => _mt.Admin.LayNhatKyAsync(
+            new BoLocAgentLogDTO { TuNgay = DateTime.Today, DenNgay = DateTime.Today.AddDays(-1) }));
+    }
+
+    [Fact]
+    public async Task ThongKeTheoNgay_DienNgayTrong_GioiHan366Ngay()
+    {
+        _mt.Csdl.ThemAgentLog(Ma.NguoiChoi, LoaiAgent.NPC, 2);
+        _mt.LaQuanTri();
+        var homNay = DateTime.Today;
+
+        var ds = await _mt.Admin.ThongKeTheoNgayAsync(homNay.AddDays(-2).AddHours(5), homNay);
+
+        Assert.Equal(new[] { 0, 0, 2 }, ds.Select(d => d.SoLuotGoiMoHinh));
+        Assert.Equal(366, (await _mt.Admin.ThongKeTheoNgayAsync(homNay.AddDays(-365), homNay)).Count);
+        await Assert.ThrowsAsync<NghiepVuException>(
+            () => _mt.Admin.ThongKeTheoNgayAsync(homNay.AddDays(-366), homNay));
+        await Assert.ThrowsAsync<NghiepVuException>(
+            () => _mt.Admin.ThongKeTheoNgayAsync(homNay, homNay.AddDays(-1)));
+    }
+}

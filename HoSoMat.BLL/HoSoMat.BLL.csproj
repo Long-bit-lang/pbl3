@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>HoSoMat.BLL</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="BCrypt.Net-Next" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\HoSoMat.DTO\HoSoMat.DTO.csproj" />
+    <ProjectReference Include="..\HoSoMat.DAL\HoSoMat.DAL.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="HoSoMat.Tests" />
+  </ItemGroup>
+</Project>

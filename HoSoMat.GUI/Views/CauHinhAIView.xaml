@@ -1,0 +1,147 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl x:Class="HoSoMat.GUI.Views.CauHinhAIView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <!-- Một thẻ cấu hình; DataContext là CauHinhAITheViewModel -->
+        <DataTemplate x:Key="MauTheAgent">
+            <Border Style="{StaticResource The}" Margin="0,0,16,16">
+                <StackPanel>
+                    <StackPanel IsEnabled="{Binding DangBan, Converter={StaticResource NguocBool}}">
+                        <DockPanel>
+                            <CheckBox DockPanel.Dock="Right" Content="Bật AI" IsChecked="{Binding BatAI}"/>
+                            <TextBlock Style="{StaticResource TieuDe3}" Foreground="{StaticResource MauNhan}"
+                                       Text="{Binding TenAgent, Mode=OneWay}"/>
+                        </DockPanel>
+                        <TextBlock Style="{StaticResource VanBanPhu}" Margin="0,2,0,0" Text="{Binding MoTaAgent, Mode=OneWay}"/>
+
+                        <TextBlock Style="{StaticResource NhanTruong}" Text="Nhà cung cấp"/>
+                        <ComboBox ItemsSource="{Binding DsNhaCungCap}" SelectedItem="{Binding NhaCungCap}"/>
+
+                        <TextBlock Style="{StaticResource NhanTruong}" Text="Model"/>
+                        <ComboBox IsEditable="True" IsTextSearchEnabled="False" ItemsSource="{Binding DsModel}"
+                                  Text="{Binding Model, UpdateSourceTrigger=PropertyChanged}"/>
+
+                        <Grid Margin="0,0,-8,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Margin="0,0,8,0">
+                                <TextBlock Style="{StaticResource NhanTruong}" Text="Token tối đa"
+                                           ToolTip="MaxTokens: từ 64 đến 128000"/>
+                                <TextBox MaxLength="6" Text="{Binding MaxTokens, UpdateSourceTrigger=PropertyChanged}"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Margin="0,0,8,0">
+                                <TextBlock Style="{StaticResource NhanTruong}" Text="Lượt/ngày"
+                                           ToolTip="Số lượt gọi mô hình tối đa mỗi ngày"/>
+                                <TextBox MaxLength="7" Text="{Binding SoLuotToiDa, UpdateSourceTrigger=PropertyChanged}"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="2" Margin="0,0,8,0">
+                                <TextBlock Style="{StaticResource NhanTruong}" Text="Chờ (giây)"
+                                           ToolTip="Thời gian chờ tối đa một lần chạy agent: từ 5 đến 600 giây"/>
+                                <TextBox MaxLength="3" Text="{Binding ThoiGianCho, UpdateSourceTrigger=PropertyChanged}"/>
+                            </StackPanel>
+                        </Grid>
+
+                        <TextBlock Style="{StaticResource ChuCanhBao}" Margin="0,10,0,0"
+                                   Text="Claude tính phí theo token; token tối đa dưới 4096 sẽ được tự nâng lên 4096."
+                                   Visibility="{Binding LaClaude, Converter={StaticResource BoolSangHienThi}}"/>
+                    </StackPanel>
+
+                    <WrapPanel Margin="0,14,0,0">
+                        <Button Style="{StaticResource NutChinh}" Margin="0,0,8,0" Content="Lưu"
+                                Command="{Binding LuuCommand}"
+                                IsEnabled="{Binding DangBan, Converter={StaticResource NguocBool}}"/>
+                        <Button Style="{StaticResource NutPhu}" Content="Kiểm tra kết nối"
+                                Command="{Binding KiemTraCommand}"
+                                IsEnabled="{Binding DangBan, Converter={StaticResource NguocBool}}"/>
+                    </WrapPanel>
+                    <ProgressBar Margin="0,10,0,0" IsIndeterminate="True"
+                                 Visibility="{Binding DangBan, Converter={StaticResource BoolSangHienThi}}"/>
+
+                    <TextBlock Style="{StaticResource ChuLoi}" Margin="0,10,0,0" Text="{Binding ThongBaoLoi}"
+                               Visibility="{Binding ThongBaoLoi, Converter={StaticResource ChuoiRongSangAn}}"/>
+                    <TextBlock Style="{StaticResource ChuThanhCong}" Margin="0,10,0,0" Text="{Binding ThongBao}"
+                               Visibility="{Binding ThongBao, Converter={StaticResource ChuoiRongSangAn}}"/>
+
+                    <!-- Kết quả kiểm tra kết nối -->
+                    <StackPanel Margin="0,10,0,0" Visibility="{Binding KetQua, Converter={StaticResource NullSangHienThi}}">
+                        <TextBlock TextWrapping="Wrap" FontSize="13" Text="{Binding KetQua.ThongDiep}">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Foreground" Value="{StaticResource MauLoi}"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding KetQua.ThanhCong}" Value="True">
+                                            <Setter Property="Foreground" Value="{StaticResource MauThanhCong}"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <TextBlock Style="{StaticResource VanBanPhu}" Margin="0,8,0,4"
+                                   Text="Model có sẵn (bấm để chọn, rồi bấm Lưu):"
+                                   Visibility="{Binding KetQua.DanhSachModel.Count, Converter={StaticResource SoSangHienThi}, FallbackValue=Collapsed}"/>
+                        <ItemsControl ItemsSource="{Binding KetQua.DanhSachModel}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Button Margin="0,0,6,6" Padding="10,4" CommandParameter="{Binding}"
+                                            Command="{Binding DataContext.ChonModelCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}">
+                                        <TextBlock Text="{Binding}"/>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+
+                    <TextBlock Style="{StaticResource VanBanPhu}" FontSize="11" Margin="0,10,0,0"
+                               Text="{Binding NgayCapNhat, StringFormat='Cập nhật lần cuối: {0:dd/MM/yyyy HH:mm}', TargetNullValue='Đang hiện giá trị mặc định (chưa lưu)'}"/>
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="24">
+            <TextBlock Style="{StaticResource VanBanPhu}"
+                       Text="Mỗi loại agent chọn mô hình riêng. Thay đổi chỉ có hiệu lực sau khi bấm Lưu; nút Kiểm tra kết nối dùng giá trị đang nhập."/>
+
+            <!-- Hướng dẫn -->
+            <Border Style="{StaticResource The}" Margin="0,12,0,16">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Margin="0,0,12,0">
+                        <TextBlock Style="{StaticResource TieuDe3}" Text="Ollama – mặc định, chạy trên máy, miễn phí"/>
+                        <TextBlock Style="{StaticResource VanBanPhu}" Margin="0,6,0,0"
+                                   Text="1. Cài Ollama (ollama.com).&#x0a;2. Chạy dịch vụ: ollama serve&#x0a;3. Tải model: ollama pull qwen3:8b&#x0a;Máy yếu có thể dùng qwen3:4b và tăng thời gian chờ."/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Margin="12,0,0,0">
+                        <TextBlock Style="{StaticResource TieuDe3}" Text="Claude API – tùy chọn, tính phí"/>
+                        <TextBlock Style="{StaticResource VanBanPhu}" Margin="0,6,0,0"
+                                   Text="Tính tiền theo số token vào và ra; một câu hỏi có thể tốn nhiều lượt gọi. Đặt biến môi trường ANTHROPIC_API_KEY trước khi mở ứng dụng (ứng dụng không lưu khóa). Gợi ý: claude-haiku-5-5 cho nghi phạm và trợ lý, claude-opus-5-5 cho thẩm phán và biên kịch."/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <StackPanel Visibility="{Binding ChuaCoDuLieu, Converter={StaticResource BoolSangHienThi}}">
+                <TextBlock Style="{StaticResource VanBanPhu}" Margin="0,0,0,8" Text="Chưa tải được cấu hình AI."/>
+                <Button Style="{StaticResource NutPhu}" HorizontalAlignment="Left" Content="Thử lại"
+                        Command="{Binding TaiCommand}"/>
+            </StackPanel>
+
+            <ItemsControl Margin="0,0,-16,0" ItemsSource="{Binding DsThe}" Focusable="False"
+                          ItemTemplate="{StaticResource MauTheAgent}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+            </ItemsControl>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

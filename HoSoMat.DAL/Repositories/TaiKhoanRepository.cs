@@ -1,0 +1,64 @@
+using HoSoMat.DAL.Entities;
+using Microsoft.EntityFrameworkCore;
+
+namespace HoSoMat.DAL.Repositories;
+
+/// <summary>Hiện thực <see cref="ITaiKhoanRepository"/> bằng EF Core (thực thể trả về được theo dõi thay đổi).</summary>
+public class TaiKhoanRepository : ITaiKhoanRepository
+{
+    private readonly HoSoMatDbContext _db;
+
+    public TaiKhoanRepository(HoSoMatDbContext db) => _db = db;
+
+    public Task<TaiKhoan?> LayTheoIdAsync(int maTaiKhoan, CancellationToken ct = default)
+        => _db.TaiKhoans
+            .Include(t => t.VaiTro)
+            .FirstOrDefaultAsync(t => t.MaTaiKhoan == maTaiKhoan, ct);
+
+    public Task<TaiKhoan?> LayTheoTenDangNhapAsync(string tenDangNhap, CancellationToken ct = default)
+    {
+        // Không phân biệt hoa thường: hạ chữ thường cả hai vế (SQLite mặc định phân biệt hoa thường).
+        var ten = tenDangNhap.ToLowerInvariant();
+        return _db.TaiKhoans
+            .Include(t => t.VaiTro)
+            .FirstOrDefaultAsync(t => t.TenDangNhap.ToLower() == ten, ct);
+    }
+
+    public Task<bool> TonTaiTenDangNhapAsync(string tenDangNhap, CancellationToken ct = default)
+    {
+        var ten = tenDangNhap.ToLowerInvariant();
+        return _db.TaiKhoans.AnyAsync(t => t.TenDangNhap.ToLower() == ten, ct);
+    }
+
+    public Task<bool> TonTaiEmailAsync(string email, int? boQuaMaTaiKhoan = null, CancellationToken ct = default)
+    {
+        var emailThuong = email.ToLowerInvariant();
+        return _db.TaiKhoans.AnyAsync(t =>
+                t.Email != null
+                && t.Email.ToLower() == emailThuong
+                && (boQuaMaTaiKhoan == null || t.MaTaiKhoan != boQuaMaTaiKhoan),
+            ct);
+    }
+
+    public Task<List<TaiKhoan>> TimKiemAsync(string? tuKhoa, string? tenVaiTro, CancellationToken ct = default)
+    {
+        IQueryable<TaiKhoan> truyVan = _db.TaiKhoans.Include(t => t.VaiTro);
+
+        if (!string.IsNullOrWhiteSpace(tuKhoa))
+        {
+            var k = tuKhoa.Trim().ToLowerInvariant();
+            truyVan = truyVan.Where(t =>
+                t.TenDangNhap.ToLower().Contains(k)
+                || t.HoTen.ToLower().Contains(k)
+                || (t.Email != null && t.Email.ToLower().Contains(k)));
+        }
+
+        if (!string.IsNullOrWhiteSpace(tenVaiTro))
+            truyVan = truyVan.Where(t => t.VaiTro.TenVaiTro == tenVaiTro);
+
+        return truyVan.OrderBy(t => t.MaTaiKhoan).ToListAsync(ct);
+    }
+
+    public Task<int> DemTheoVaiTroAsync(string tenVaiTro, CancellationToken ct = default)
+        => _db.TaiKhoans.CountAsync(t => t.TrangThai && t.VaiTro.TenVaiTro == tenVaiTro, ct);
+}

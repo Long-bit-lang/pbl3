@@ -1,0 +1,180 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl x:Class="HoSoMat.GUI.Views.SoTayView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid Margin="24">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <DockPanel Grid.Row="0" Margin="0,0,0,14">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button Style="{StaticResource NutPhu}" Content="{Binding NhanNutGoiY}" Margin="0,0,8,0"
+                        Command="{Binding XinGoiYCommand}"/>
+                <Button Style="{StaticResource NutChinh}" Content="Kết luận" Command="{Binding KetLuanCommand}"/>
+            </StackPanel>
+            <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                <TextBlock Style="{StaticResource TieuDe2}" Text="{Binding TenVuAn}"/>
+                <TextBlock Style="{StaticResource VanBanPhu}">
+                    <Run Text="Manh mối:"/>
+                    <Run Text="{Binding SoManhMoi, Mode=OneWay}"/>
+                    <Run Text=" ·  Câu hỏi đã hỏi:"/>
+                    <Run Text="{Binding SoCauHoi, Mode=OneWay}"/>
+                    <Run Text=" ·  Gợi ý đã dùng:"/>
+                    <Run Text="{Binding SoGoiYDaDung, Mode=OneWay}"/>
+                </TextBlock>
+            </StackPanel>
+        </DockPanel>
+
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="14"/>
+                <ColumnDefinition Width="330"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- Nghi phạm và manh mối -->
+            <Border Grid.Column="0" Style="{StaticResource The}" Padding="14">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="0,0,6,0">
+                        <TextBlock Style="{StaticResource TieuDe3}" Text="Nghi phạm" Margin="0,0,0,8"/>
+                        <ItemsControl ItemsSource="{Binding DsNhanVat}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Background="{StaticResource NenPhu}" BorderBrush="{StaticResource VienThe}"
+                                            BorderThickness="1" CornerRadius="6" Padding="10,8" Margin="0,0,0,6">
+                                        <DockPanel>
+                                            <Border DockPanel.Dock="Left" Width="34" Height="34" CornerRadius="17"
+                                                    Margin="0,0,10,0"
+                                                    Background="{Binding HoTen, Converter={StaticResource TenSangMau}}">
+                                                <TextBlock Foreground="White" FontSize="12" FontWeight="SemiBold"
+                                                           HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                           Text="{Binding HoTen, Converter={StaticResource ChuCaiDau}}"/>
+                                            </Border>
+                                            <Button DockPanel.Dock="Right" Style="{StaticResource NutPhu}" Content="Thẩm vấn"
+                                                    Padding="12,4" Margin="8,0,0,0" VerticalAlignment="Center"
+                                                    CommandParameter="{Binding}"
+                                                    Command="{Binding DataContext.ThamVanNhanVatCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    IsEnabled="{Binding DataContext.DangDieuTra, RelativeSource={RelativeSource AncestorType=UserControl}}"/>
+                                            <Grid DockPanel.Dock="Right" VerticalAlignment="Center">
+                                                <TextBlock Style="{StaticResource ChuThanhCong}" FontSize="12" Text="✔ Đã thẩm vấn"
+                                                           Visibility="{Binding DaThamVan, Converter={StaticResource BoolSangHienThi}}"/>
+                                                <TextBlock Style="{StaticResource VanBanPhu}" FontSize="12" Text="Chưa thẩm vấn"
+                                                           Visibility="{Binding DaThamVan, Converter={StaticResource NguocBoolSangHienThi}}"/>
+                                            </Grid>
+                                            <StackPanel VerticalAlignment="Center" Margin="0,0,8,0">
+                                                <TextBlock FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding HoTen}"/>
+                                                <TextBlock Style="{StaticResource VanBanPhu}" FontSize="12"
+                                                           Text="{Binding NgheNghiep}"/>
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <Border Height="1" Background="{StaticResource VienThe}" Margin="0,10,0,12"/>
+                        <TextBlock Style="{StaticResource TieuDe3}" Text="Manh mối đã thu" Margin="0,0,0,8"/>
+                        <TextBlock Style="{StaticResource VanBanPhu}"
+                                   Text="Chưa có manh mối nào. Hãy xem xét hiện trường và thẩm vấn các nhân vật."
+                                   Visibility="{Binding KhongCoManhMoi, Converter={StaticResource BoolSangHienThi}}"/>
+                        <ItemsControl ItemsSource="{Binding DsNhom}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Margin="0,0,0,8">
+                                        <TextBlock Foreground="{StaticResource MauNhan}" FontWeight="SemiBold"
+                                                   Text="{Binding TenNhom}" Margin="0,0,0,6"/>
+                                        <ItemsControl ItemsSource="{Binding DsManhMoi}" Focusable="False">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Border Background="{StaticResource NenPhu}"
+                                                            BorderBrush="{StaticResource VienThe}" BorderThickness="1"
+                                                            CornerRadius="6" Padding="12,8" Margin="0,0,0,6">
+                                                        <StackPanel>
+                                                            <TextBlock FontWeight="SemiBold" TextWrapping="Wrap"
+                                                                       Text="{Binding TenManhMoi}"/>
+                                                            <TextBlock TextWrapping="Wrap" Margin="0,4,0,0"
+                                                                       Text="{Binding MoTa}"/>
+                                                            <TextBlock Style="{StaticResource VanBanPhu}" FontSize="12"
+                                                                       Margin="0,6,0,0">
+                                                                <Run Text="{Binding NguonThu, Mode=OneWay, Converter={StaticResource MaSangChu}}"/>
+                                                                <Run Text="·"/>
+                                                                <Run Text="{Binding TenNguon, Mode=OneWay}"/>
+                                                                <Run Text="·"/>
+                                                                <Run Text="{Binding ThoiGian, Mode=OneWay, StringFormat={}{0:dd/MM HH:mm}}"/>
+                                                            </TextBlock>
+                                                        </StackPanel>
+                                                    </Border>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </ScrollViewer>
+            </Border>
+
+            <!-- Gợi ý và ghi chú -->
+            <Grid Grid.Column="2">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*" MinHeight="180"/>
+                </Grid.RowDefinitions>
+
+                <Border Grid.Row="0" Style="{StaticResource The}" Padding="14" Margin="0,0,0,14">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource TieuDe3}" Text="Gợi ý của trợ lý" Margin="0,0,0,6"/>
+                        <TextBlock Style="{StaticResource VanBanPhu}"
+                                   Text="Chưa có gợi ý nào. Mỗi lượt gợi ý bị trừ 50 điểm."
+                                   Visibility="{Binding ChuaCoGoiY, Converter={StaticResource BoolSangHienThi}}"/>
+                        <ScrollViewer MaxHeight="200" VerticalScrollBarVisibility="Auto">
+                            <ItemsControl ItemsSource="{Binding DsGoiY}" Focusable="False">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Background="{StaticResource NenCanhBao}" CornerRadius="6" Padding="10,8"
+                                                Margin="0,0,6,6">
+                                            <StackPanel>
+                                                <TextBlock FontSize="12" FontWeight="SemiBold"
+                                                           Foreground="{StaticResource MauNhan}"
+                                                           Text="{Binding SoThuTu, StringFormat='Gợi ý số {0}'}"/>
+                                                <TextBlock TextWrapping="Wrap" Margin="0,3,0,0" Text="{Binding NoiDung}"/>
+                                                <TextBlock Style="{StaticResource ChuCanhBao}" FontSize="11"
+                                                           Text="(gợi ý có sẵn – AI không khả dụng)"
+                                                           Visibility="{Binding LaDuPhong, Converter={StaticResource BoolSangHienThi}}"/>
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                        <StackPanel Margin="0,8,0,0"
+                                    Visibility="{Binding DangChoGoiY, Converter={StaticResource BoolSangHienThi}}">
+                            <TextBlock Style="{StaticResource VanBanPhu}" Text="Trợ lý đang xem lại hồ sơ…"
+                                       Margin="0,0,0,6"/>
+                            <ProgressBar IsIndeterminate="True" Height="4"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <Border Grid.Row="1" Style="{StaticResource The}" Padding="14">
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Top" Style="{StaticResource TieuDe3}" Text="Ghi chú của tôi"
+                                   Margin="0,0,0,8"/>
+                        <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+                            <Button DockPanel.Dock="Right" Style="{StaticResource NutPhu}" Content="Lưu ghi chú"
+                                    Command="{Binding LuuGhiChuCommand}"/>
+                            <TextBlock Style="{StaticResource VanBanPhu}" VerticalAlignment="Center"
+                                       Text="{Binding TrangThaiGhiChu}"/>
+                        </DockPanel>
+                        <TextBox AcceptsReturn="True" MaxLength="10000"
+                                 Text="{Binding GhiChu, UpdateSourceTrigger=PropertyChanged}"
+                                 ToolTip="Chỉ lưu trên máy này; tự lưu khi rời sổ tay."/>
+                    </DockPanel>
+                </Border>
+            </Grid>
+        </Grid>
+    </Grid>
+</UserControl>

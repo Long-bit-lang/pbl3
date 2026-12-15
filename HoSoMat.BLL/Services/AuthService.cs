@@ -1,0 +1,232 @@
+using HoSoMat.BLL.Exceptions;
+using HoSoMat.BLL.Validators;
+using HoSoMat.DAL.Entities;
+using HoSoMat.DAL.Repositories;
+using HoSoMat.DTO;
+
+namespace HoSoMat.BLL.Services;
+
+/// <summary>
+/// Đăng ký (UC01), đăng nhập (UC02), đăng xuất, cập nhật hồ sơ và đổi mật khẩu (UC12).
+/// Mật khẩu chỉ lưu dạng băm BCrypt; đăng nhập sai 5 lần liên tiếp thì tài khoản bị tạm khóa 15 phút.
+/// </summary>
+public class AuthService
+{
+    /// <summary>Hệ số chi phí BCrypt (2^11 vòng lặp).</summary>
+    private const int DoKhoBCrypt = 11;
+
+    /// <summary>Thông điệp chung khi sai tên đăng nhập hoặc mật khẩu – không nói rõ sai trường nào.</summary>
+    private const string ThongDiepSaiThongTin = "Tên đăng nhập hoặc mật khẩu không đúng.";
+
+    private readonly IUnitOfWorkFactory _uowFactory;
+    private readonly PhienLamViec _phien;
+
+    public AuthService(IUnitOfWorkFactory uowFactory, PhienLamViec phien)
+    {
+        _uowFactory = uowFactory ?? throw new ArgumentNullException(nameof(uowFactory));
+        _phien = phien ?? throw new ArgumentNullException(nameof(phien));
+    }
+
+    /// <summary>
+    /// UC01 – Khách tự đăng ký tài khoản vai trò Người chơi. Không tự đăng nhập sau khi đăng ký.
+    /// </summary>
+    public async Task<TaiKhoanDTO> DangKyAsync(DangKyDTO dto, CancellationToken ct = default)
+    {
+        // Thao tác của Khách: không yêu cầu đăng nhập.
+        ArgumentNullException.ThrowIfNull(dto);
+
+        // 1. Kiểm tra dữ liệu nhập trước khi truy cập CSDL.
+        string tenDangNhap = KiemTraTaiKhoan.ChuanHoaTenDangNhap(dto.TenDangNhap);
+        KiemTraTaiKhoan.KiemTraMatKhau(dto.MatKhau);
+        KiemTraTaiKhoan.KiemTraXacNhanMatKhau(dto.MatKhau, dto.XacNhanMatKhau);
+        string hoTen = KiemTraTaiKhoan.ChuanHoaHoTen(dto.HoTen);
+        string? email = KiemTraTaiKhoan.ChuanHoaEmail(dto.Email);
+
+        await using var uow = _uowFactory.Tao();
+
+        // 2. Kiểm tra trùng (TC05).
+        if (await uow.TaiKhoan.TonTaiTenDangNhapAsync(tenDangNhap, ct))
+            throw new NghiepVuException("Tên đăng nhập đã tồn tại.");
+        if (email is not null && await uow.TaiKhoan.TonTaiEmailAsync(email, null, ct))
+            throw new NghiepVuException("Email đã được sử dụng bởi tài khoản khác.");
+
+        var vaiTro = await uow.VaiTro.LayTheoTenAsync(VaiTroTen.NguoiChoi, ct)
+                     ?? throw new NghiepVuException(
+                         "Hệ thống chưa có vai trò Người chơi. Vui lòng liên hệ quản trị viên.");
+
+        // 3. Tạo tài khoản với mật khẩu đã băm.
+        var taiKhoan = new TaiKhoan
+        {
+            TenDangNhap = tenDangNhap,
+            MatKhauHash = await BamMatKhauAsync(dto.MatKhau),
+            HoTen = hoTen,
+            Email = email,
+            MaVaiTro = vaiTro.MaVaiTro,
+            VaiTro = vaiTro,
+            TrangThai = true,
+            SoLanSaiMatKhau = 0,
+            NgayTao = DateTime.Now
+        };
+        uow.Them(taiKhoan);
+        await uow.SaveChangesAsync(ct);
+
+        return MapTaiKhoan(taiKhoan);
+    }
+
+    /// <summary>
+    /// UC02 – Đăng nhập. Thành công: đặt lại bộ đếm sai, lưu thời điểm đăng nhập và ghi vào phiên làm việc.
+    /// Sai mật khẩu: tăng bộ đếm; đủ 5 lần thì khóa tạm 15 phút (TC02, TC03).
+    /// </summary>
+    public async Task<TaiKhoanDTO> DangNhapAsync(string tenDangNhap, string matKhau, CancellationToken ct = default)
+    {
+        // Thao tác của Khách: không yêu cầu đăng nhập.
+        // 1. Dữ liệu không rỗng.
+        if (string.IsNullOrWhiteSpace(tenDangNhap) || string.IsNullOrWhiteSpace(matKhau))
+            throw new NghiepVuException("Vui lòng nhập tên đăng nhập và mật khẩu.");
+
+        await using var uow = _uowFactory.Tao();
+
+        // 2. Tìm tài khoản (không phân biệt hoa thường). Không tồn tại → thông điệp chung.
+        var taiKhoan = await uow.TaiKhoan.LayTheoTenDangNhapAsync(tenDangNhap.Trim(), ct)
+                       ?? throw new NghiepVuException(ThongDiepSaiThongTin);
+
+        // 3c. Bị quản trị viên khóa.
+        if (!taiKhoan.TrangThai)
+            throw new NghiepVuException("Tài khoản đã bị khóa. Vui lòng liên hệ quản trị viên.");
+
+        // 3b. Đang trong thời gian khóa tạm: không kiểm tra mật khẩu để chặn dò mật khẩu.
+        DateTime bayGio = DateTime.Now;
+        if (taiKhoan.KhoaDen is { } khoaDen && khoaDen > bayGio)
+        {
+            int soPhutConLai = Math.Max(1, (int)Math.Ceiling((khoaDen - bayGio).TotalMinutes));
+            throw new NghiepVuException(
+                $"Tài khoản đang bị tạm khóa do đăng nhập sai nhiều lần. Thử lại sau {soPhutConLai} phút.");
+        }
+
+        // 3a. Sai mật khẩu: tăng bộ đếm, đủ 5 lần thì khóa tạm 15 phút và đặt lại bộ đếm.
+        if (!await KhopMatKhauAsync(matKhau, taiKhoan.MatKhauHash))
+        {
+            taiKhoan.KhoaDen = null; // thời hạn khóa cũ (nếu có) đã hết
+            taiKhoan.SoLanSaiMatKhau++;
+
+            if (taiKhoan.SoLanSaiMatKhau >= LuatChoi.SoLanSaiMatKhauToiDa)
+            {
+                taiKhoan.KhoaDen = bayGio.AddMinutes(LuatChoi.SoPhutKhoaTaiKhoan);
+                taiKhoan.SoLanSaiMatKhau = 0;
+                await uow.SaveChangesAsync(ct);
+                throw new NghiepVuException(
+                    $"Bạn đã nhập sai mật khẩu {LuatChoi.SoLanSaiMatKhauToiDa} lần liên tiếp. " +
+                    $"Tài khoản bị tạm khóa {LuatChoi.SoPhutKhoaTaiKhoan} phút.");
+            }
+
+            await uow.SaveChangesAsync(ct);
+            throw new NghiepVuException(ThongDiepSaiThongTin);
+        }
+
+        // 4. Thành công: đặt lại bộ đếm, cập nhật lần đăng nhập cuối, lưu phiên làm việc.
+        taiKhoan.SoLanSaiMatKhau = 0;
+        taiKhoan.KhoaDen = null;
+        taiKhoan.LanDangNhapCuoi = bayGio;
+        await uow.SaveChangesAsync(ct);
+
+        var nguoiDung = MapTaiKhoan(taiKhoan);
+        _phien.DatNguoiDung(nguoiDung);
+        return nguoiDung;
+    }
+
+    /// <summary>Kết thúc phiên làm việc hiện tại (không lỗi nếu chưa đăng nhập).</summary>
+    public void DangXuat()
+    {
+        _phien.DangXuat();
+    }
+
+    /// <summary>UC12 – Người dùng đang đăng nhập cập nhật họ tên và email của chính mình.</summary>
+    public async Task<TaiKhoanDTO> CapNhatHoSoAsync(string hoTen, string? email, CancellationToken ct = default)
+    {
+        var nguoiDung = _phien.YeuCauDangNhap();
+
+        string hoTenMoi = KiemTraTaiKhoan.ChuanHoaHoTen(hoTen);
+        string? emailMoi = KiemTraTaiKhoan.ChuanHoaEmail(email);
+
+        await using var uow = _uowFactory.Tao();
+        var taiKhoan = await uow.TaiKhoan.LayTheoIdAsync(nguoiDung.MaTaiKhoan, ct)
+                       ?? throw new KhongTimThayException("Không tìm thấy tài khoản của bạn.");
+
+        if (emailMoi is not null && await uow.TaiKhoan.TonTaiEmailAsync(emailMoi, taiKhoan.MaTaiKhoan, ct))
+            throw new NghiepVuException("Email đã được sử dụng bởi tài khoản khác.");
+
+        taiKhoan.HoTen = hoTenMoi;
+        taiKhoan.Email = emailMoi;
+        await uow.SaveChangesAsync(ct);
+
+        // Cập nhật phiên để giao diện hiển thị ngay họ tên mới.
+        var dto = MapTaiKhoan(taiKhoan);
+        _phien.DatNguoiDung(dto);
+        return dto;
+    }
+
+    /// <summary>UC12 – Đổi mật khẩu: phải nhập đúng mật khẩu hiện tại; mật khẩu mới hợp lệ và khớp xác nhận.</summary>
+    public async Task DoiMatKhauAsync(string matKhauCu, string matKhauMoi, string xacNhan,
+        CancellationToken ct = default)
+    {
+        var nguoiDung = _phien.YeuCauDangNhap();
+
+        if (string.IsNullOrEmpty(matKhauCu))
+            throw new NghiepVuException("Vui lòng nhập mật khẩu hiện tại.");
+        KiemTraTaiKhoan.KiemTraMatKhau(matKhauMoi);
+        KiemTraTaiKhoan.KiemTraXacNhanMatKhau(matKhauMoi, xacNhan);
+        if (string.Equals(matKhauMoi, matKhauCu, StringComparison.Ordinal))
+            throw new NghiepVuException("Mật khẩu mới phải khác mật khẩu hiện tại.");
+
+        await using var uow = _uowFactory.Tao();
+        var taiKhoan = await uow.TaiKhoan.LayTheoIdAsync(nguoiDung.MaTaiKhoan, ct)
+                       ?? throw new KhongTimThayException("Không tìm thấy tài khoản của bạn.");
+
+        if (!await KhopMatKhauAsync(matKhauCu, taiKhoan.MatKhauHash))
+            throw new NghiepVuException("Mật khẩu hiện tại không đúng.");
+
+        taiKhoan.MatKhauHash = await BamMatKhauAsync(matKhauMoi);
+        await uow.SaveChangesAsync(ct);
+    }
+
+    // ----------------------------------------------------------------------------------
+    // Hàm hỗ trợ
+    // ----------------------------------------------------------------------------------
+
+    // BCrypt tốn khoảng 0,1–0,3 giây CPU: chạy trên thread pool để giao diện WPF không bị đứng.
+    private static Task<string> BamMatKhauAsync(string matKhau)
+        => Task.Run(() => BCrypt.Net.BCrypt.HashPassword(matKhau, DoKhoBCrypt));
+
+    /// <summary>So khớp mật khẩu với chuỗi băm; chuỗi băm hỏng được coi là không khớp.</summary>
+    private static Task<bool> KhopMatKhauAsync(string matKhau, string matKhauHash)
+        => Task.Run(() =>
+        {
+            try
+            {
+                return BCrypt.Net.BCrypt.Verify(matKhau, matKhauHash);
+            }
+            catch (BCrypt.Net.SaltParseException)
+            {
+                return false;
+            }
+            catch (ArgumentException)
+            {
+                return false;
+            }
+        });
+
+    private static TaiKhoanDTO MapTaiKhoan(TaiKhoan tk) => new()
+    {
+        MaTaiKhoan = tk.MaTaiKhoan,
+        TenDangNhap = tk.TenDangNhap,
+        HoTen = tk.HoTen,
+        Email = tk.Email,
+        MaVaiTro = tk.MaVaiTro,
+        TenVaiTro = tk.VaiTro?.TenVaiTro ?? "",
+        TrangThai = tk.TrangThai,
+        SoLanSaiMatKhau = tk.SoLanSaiMatKhau,
+        KhoaDen = tk.KhoaDen,
+        NgayTao = tk.NgayTao,
+        LanDangNhapCuoi = tk.LanDangNhapCuoi
+    };
+}
