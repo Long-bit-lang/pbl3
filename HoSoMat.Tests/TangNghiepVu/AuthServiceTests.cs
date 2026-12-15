@@ -2,6 +2,8 @@ using HoSoMat.BLL.Exceptions;
 using HoSoMat.BLL.Services;
 using HoSoMat.DTO;
 using HoSoMat.Tests.HoTroKiemThu;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 
 namespace HoSoMat.Tests.TangNghiepVu;
 
@@ -288,5 +290,61 @@ public sealed class AuthServiceTests : IDisposable
 
         Assert.Equal("Mật khẩu hiện tại không đúng.", saiCu.Message);
         Assert.True(BCrypt.Net.BCrypt.Verify("Moi@12345", DocTaiKhoan().MatKhauHash));
+    }
+
+    // ---------- Yêu cầu khác ghi trùng sau bước kiểm tra, trước lúc lưu ----------
+
+    [Fact]
+    public async Task DangKy_YeuCauKhacVuaGhiTrungTenSauBuocKiemTra_BaoTenDaTonTai()
+    {
+        var auth = AuthGhiChen(() => _mt.Csdl.ThemTaiKhoan("nguoi_moi"));
+
+        var loi = await Assert.ThrowsAsync<NghiepVuException>(() => auth.DangKyAsync(DangKy(email: null)));
+
+        Assert.Equal("Tên đăng nhập đã tồn tại.", loi.Message);
+    }
+
+    [Fact]
+    public async Task CapNhatHoSo_YeuCauKhacVuaGhiTrungEmailSauBuocKiemTra_BaoEmailDaDung()
+    {
+        _mt.Csdl.ThemTaiKhoan(Ten);
+        _mt.DangNhapLam(Ten);
+        var auth = AuthGhiChen(() => _mt.Csdl.ThemTaiKhoan("nguoi_khac", email: "trung@hosomat.vn"));
+
+        var loi = await Assert.ThrowsAsync<NghiepVuException>(
+            () => auth.CapNhatHoSoAsync("Thám Tử", "Trung@HoSoMat.vn"));
+
+        Assert.Equal("Email đã được sử dụng bởi tài khoản khác.", loi.Message);
+        Assert.Null(DocTaiKhoan().Email);
+    }
+
+    [Fact]
+    public async Task CapNhatHoSo_LoiGhiKhongPhaiTrung_GiuNguyenNgoaiLe()
+    {
+        _mt.Csdl.ThemTaiKhoan(Ten);
+        _mt.DangNhapLam(Ten);
+        var auth = AuthGhiChen(() => _mt.Csdl.Sua(db => db.TaiKhoans.Remove(db.TaiKhoans.Single(t => t.TenDangNhap == Ten))));
+
+        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => auth.CapNhatHoSoAsync("Thám Tử", "moi@hosomat.vn"));
+    }
+
+    /// <summary>AuthService mà ngay trước lần lưu đầu tiên, <paramref name="ghiChen"/> ghi vào CSDL như một yêu cầu khác.</summary>
+    private AuthService AuthGhiChen(Action ghiChen)
+        => new(_mt.Csdl.TaoUowFactory(new GhiChenTruocKhiLuu(ghiChen)), _mt.Phien, _mt.GioiHanDangNhap);
+
+    private sealed class GhiChenTruocKhiLuu(Action ghiChen) : SaveChangesInterceptor
+    {
+        private bool _daChay;
+
+        public override ValueTask<InterceptionResult<int>> SavingChangesAsync(DbContextEventData eventData,
+            InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            if (!_daChay)
+            {
+                _daChay = true;
+                ghiChen();
+            }
+            return base.SavingChangesAsync(eventData, result, cancellationToken);
+        }
     }
 }

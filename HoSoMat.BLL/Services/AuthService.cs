@@ -49,10 +49,7 @@ public class AuthService
         await using var uow = _uowFactory.Tao();
 
         // 2. Kiểm tra trùng (TC05).
-        if (await uow.TaiKhoan.TonTaiTenDangNhapAsync(tenDangNhap, ct))
-            throw new NghiepVuException("Tên đăng nhập đã tồn tại.");
-        if (email is not null && await uow.TaiKhoan.TonTaiEmailAsync(email, null, ct))
-            throw new NghiepVuException("Email đã được sử dụng bởi tài khoản khác.");
+        await TrungTaiKhoan.KiemTraAsync(uow, tenDangNhap, email, null, ct);
 
         var vaiTro = await uow.VaiTro.LayTheoTenAsync(VaiTroTen.NguoiChoi, ct)
                      ?? throw new NghiepVuException(
@@ -72,7 +69,7 @@ public class AuthService
             NgayTao = DateTime.Now
         };
         uow.Them(taiKhoan);
-        await uow.SaveChangesAsync(ct);
+        await TrungTaiKhoan.LuuAsync(uow, tenDangNhap, email, null, ct);
 
         return MapTaiKhoan(taiKhoan);
     }
@@ -188,12 +185,11 @@ public class AuthService
         var taiKhoan = await uow.TaiKhoan.LayTheoIdAsync(nguoiDung.MaTaiKhoan, ct)
                        ?? throw new KhongTimThayException("Không tìm thấy tài khoản của bạn.");
 
-        if (emailMoi is not null && await uow.TaiKhoan.TonTaiEmailAsync(emailMoi, taiKhoan.MaTaiKhoan, ct))
-            throw new NghiepVuException("Email đã được sử dụng bởi tài khoản khác.");
+        await TrungTaiKhoan.KiemTraAsync(uow, null, emailMoi, taiKhoan.MaTaiKhoan, ct);
 
         taiKhoan.HoTen = hoTenMoi;
         taiKhoan.Email = emailMoi;
-        await uow.SaveChangesAsync(ct);
+        await TrungTaiKhoan.LuuAsync(uow, null, emailMoi, taiKhoan.MaTaiKhoan, ct);
 
         // Cập nhật phiên để giao diện hiển thị ngay họ tên mới.
         var dto = MapTaiKhoan(taiKhoan);

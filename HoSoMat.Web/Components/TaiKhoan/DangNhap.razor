@@ -39,14 +39,27 @@
     [SupplyParameterFromForm] private DuLieuDangNhap NhapLieu { get; set; } = new();
     [SupplyParameterFromQuery] private string? ReturnUrl { get; set; }
     [SupplyParameterFromQuery(Name = "da-dang-ky")] private bool DaDangKy { get; set; }
+    [SupplyParameterFromQuery(Name = "ten")] private string? TenVuaDangKy { get; set; }
 
     private string? _loi;
     private string? _thongBao;
 
     protected override void OnInitialized()
     {
+        if (!HttpMethods.IsGet(HttpContext.Request.Method))
+            return;
+        // Cookie còn hiệu lực thì vào thẳng: vd thẻ khác vừa đổi mật khẩu và được cấp cookie mới, còn mạch cũ hết phiên nên
+        // chuyển về đây. Gửi biểu mẫu (POST) vẫn đăng nhập như thường, để đổi sang tài khoản khác.
+        if (HttpContext.User.Identity?.IsAuthenticated == true)
+        {
+            Nav.NavigateTo(DuongDan.NoiBo(ReturnUrl), forceLoad: true);
+            return;
+        }
         if (DaDangKy)
+        {
             _thongBao = "Đăng ký thành công. Hãy đăng nhập.";
+            NhapLieu.TenDangNhap = TenVuaDangKy; // điền sẵn tên, con trỏ vào ô mật khẩu
+        }
     }
 
     private async Task DangNhapAsync()

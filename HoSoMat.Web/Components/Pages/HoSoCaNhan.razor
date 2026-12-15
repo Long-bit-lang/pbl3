@@ -1,0 +1,106 @@
+@page "/ho-so"
+@attribute [Authorize]
+@inherits TrangCoBan
+@inject AuthService Auth
+@inject PhienLamViec Phien
+
+<PageTitle>Hồ sơ cá nhân – Hồ Sơ Mật</PageTitle>
+
+<div class="ho-so">
+    <h1>Hồ sơ cá nhân</h1>
+
+    <ThongDiep DangBan="DangBan" Loi="@Loi" ThongBao="@ThongBao" KhiDong="XoaThongDiep" />
+
+    @if (_taiKhoan is not { } taiKhoan)
+    {
+        <p class="the trong">Chưa có thông tin tài khoản.</p>
+    }
+    else
+    {
+        <section class="the tai-khoan" aria-label="Tài khoản">
+            <AnhDaiDien HoTen="@taiKhoan.HoTen" Co="64" />
+            <div>
+                <h2>@taiKhoan.HoTen</h2>
+                <p class="chu-phu">Tên đăng nhập: @taiKhoan.TenDangNhap &nbsp;•&nbsp; @HienThi.Chu(taiKhoan.TenVaiTro)</p>
+                <p class="chu-phu">
+                    Tạo ngày @taiKhoan.NgayTao.ToString("dd/MM/yyyy") &nbsp;•&nbsp;
+                    Đăng nhập gần nhất: @(taiKhoan.LanDangNhapCuoi?.ToString("dd/MM/yyyy HH:mm") ?? "chưa có")
+                </p>
+            </div>
+        </section>
+
+        <div class="hai-cot">
+            <EditForm Model="_nhapLieu" OnSubmit="LuuAsync" class="the">
+                <h2>Thông tin cá nhân</h2>
+                <fieldset disabled="@DangBan">
+                    <label class="form-label" for="ho-ten">Họ tên</label>
+                    <InputText id="ho-ten" class="form-control mb-3" @bind-Value="_nhapLieu.HoTen" maxlength="100"
+                               autocomplete="name" />
+                    <label class="form-label" for="email">Email (không bắt buộc)</label>
+                    @* Ô chữ thường (không type="email") để lỗi định dạng do BLL báo bằng tiếng Việt như mọi lỗi khác. *@
+                    <InputText id="email" class="form-control mb-3" @bind-Value="_nhapLieu.Email" maxlength="100"
+                               autocomplete="email" inputmode="email" />
+                    <button type="submit" class="btn btn-primary">Lưu thay đổi</button>
+                </fieldset>
+            </EditForm>
+
+            <section class="the">
+                <h2>Đổi mật khẩu</h2>
+                <p class="chu-phu">
+                    Mật khẩu mới có hiệu lực ngay. Nơi khác đang đăng nhập tài khoản này sẽ phải đăng nhập lại.
+                </p>
+                @* Trang đổi mật khẩu chạy tĩnh: nó phải cấp lại cookie đăng nhập, việc mạch tương tác không làm được. *@
+                <a class="btn btn-outline-primary" href="@DuongDan.DoiMatKhau">Đổi mật khẩu</a>
+            </section>
+        </div>
+    }
+</div>
+
+@code {
+    [SupplyParameterFromQuery(Name = "da-doi-mat-khau")] private bool DaDoiMatKhau { get; set; }
+
+    private readonly DuLieuHoSo _nhapLieu = new();
+    private TaiKhoanDTO? _taiKhoan;
+
+    protected override void OnInitialized()
+    {
+        _taiKhoan = Phien.NguoiDung;
+        // Ô nhập chỉ điền một lần: phiên được làm mới mỗi phút, không được ghi đè thứ người dùng đang gõ.
+        _nhapLieu.HoTen = _taiKhoan?.HoTen;
+        _nhapLieu.Email = _taiKhoan?.Email;
+        Phien.NguoiDungThayDoi += KhiPhienDoi;
+
+        if (DaDoiMatKhau)
+        {
+            ThongBao = "Đổi mật khẩu thành công.";
+            DiToi(DuongDan.HoSo, thayThe: true); // bỏ cờ khỏi địa chỉ: tải lại trang không hiện lại thông báo
+        }
+    }
+
+    // Phiên được dựng lại mỗi phút trên luồng nền: chỉ làm mới thẻ tài khoản (chỉ đọc).
+    private void KhiPhienDoi(object? sender, EventArgs e) => _ = InvokeAsync(() =>
+    {
+        if (DaRoi)
+            return;
+        _taiKhoan = Phien.NguoiDung;
+        StateHasChanged();
+    });
+
+    private Task LuuAsync() => ChayAsync(async ct =>
+    {
+        var taiKhoan = await Auth.CapNhatHoSoAsync(_nhapLieu.HoTen ?? "",
+            string.IsNullOrWhiteSpace(_nhapLieu.Email) ? null : _nhapLieu.Email, ct);
+        // Hiện lại giá trị đã chuẩn hóa (bỏ khoảng trắng thừa, email chữ thường).
+        _taiKhoan = taiKhoan;
+        _nhapLieu.HoTen = taiKhoan.HoTen;
+        _nhapLieu.Email = taiKhoan.Email;
+    }, "Đã cập nhật hồ sơ.");
+
+    protected override void KhiRoi() => Phien.NguoiDungThayDoi -= KhiPhienDoi;
+
+    private sealed class DuLieuHoSo
+    {
+        public string? HoTen { get; set; }
+        public string? Email { get; set; }
+    }
+}

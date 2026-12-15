@@ -74,10 +74,7 @@ public class AdminService
         string tenVaiTro = KiemTraTaiKhoan.ChuanHoaTenVaiTro(dto.TenVaiTro);
 
         await using var uow = _uowFactory.Tao();
-        if (await uow.TaiKhoan.TonTaiTenDangNhapAsync(tenDangNhap, ct))
-            throw new NghiepVuException("Tên đăng nhập đã tồn tại.");
-        if (email is not null && await uow.TaiKhoan.TonTaiEmailAsync(email, null, ct))
-            throw new NghiepVuException("Email đã được sử dụng bởi tài khoản khác.");
+        await TrungTaiKhoan.KiemTraAsync(uow, tenDangNhap, email, null, ct);
 
         var vaiTro = await LayVaiTroTheoTenAsync(uow, tenVaiTro, ct);
         var taiKhoan = new TaiKhoan
@@ -93,7 +90,7 @@ public class AdminService
             NgayTao = DateTime.Now
         };
         uow.Them(taiKhoan);
-        await uow.SaveChangesAsync(ct);
+        await TrungTaiKhoan.LuuAsync(uow, tenDangNhap, email, null, ct);
         return MapTaiKhoan(taiKhoan);
     }
 

@@ -7,10 +7,12 @@ public static class DuongDan
     public const string DangNhap = TaiKhoan + "/dang-nhap";
     public const string DangKy = TaiKhoan + "/dang-ky";
     public const string DangXuat = TaiKhoan + "/dang-xuat";
+    public const string DoiMatKhau = TaiKhoan + "/doi-mat-khau";
     public const string Loi = "/loi";
 
     public const string SanhVuAn = "/";
     public const string LichSu = "/lich-su";
+    public const string HoSo = "/ho-so";
 
     public static string LuotChoi(int maLuotChoi) => $"/luot-choi/{maLuotChoi}";
     public static string SoTay(int maLuotChoi) => $"/luot-choi/{maLuotChoi}/so-tay";

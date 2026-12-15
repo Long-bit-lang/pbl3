@@ -18,8 +18,9 @@
     <InputText id="ho-ten" class="form-control mb-3" @bind-Value="NhapLieu.HoTen" autocomplete="name"
                maxlength="100" />
     <label class="form-label" for="email">Email (không bắt buộc)</label>
-    <InputText id="email" type="email" class="form-control mb-3" @bind-Value="NhapLieu.Email" autocomplete="email"
-               maxlength="100" />
+    @* Ô chữ thường (không type="email") để lỗi định dạng do BLL báo bằng tiếng Việt như mọi lỗi khác. *@
+    <InputText id="email" class="form-control mb-3" @bind-Value="NhapLieu.Email" autocomplete="email"
+               inputmode="email" maxlength="100" />
     <label class="form-label" for="mat-khau">Mật khẩu</label>
     <InputText id="mat-khau" type="password" class="form-control mb-3" @bind-Value="NhapLieu.MatKhau"
                autocomplete="new-password" maxlength="72" />
@@ -37,9 +38,10 @@
 
     private async Task DangKyAsync()
     {
+        TaiKhoanDTO taiKhoan;
         try
         {
-            await Auth.DangKyAsync(NhapLieu);
+            taiKhoan = await Auth.DangKyAsync(NhapLieu);
         }
         catch (NghiepVuException ex)
         {
@@ -48,6 +50,7 @@
             return;
         }
 
-        Nav.NavigateTo($"{DuongDan.DangNhap}?da-dang-ky=true", forceLoad: true);
+        Nav.NavigateTo($"{DuongDan.DangNhap}?da-dang-ky=true&ten={Uri.EscapeDataString(taiKhoan.TenDangNhap)}",
+            forceLoad: true);
     }
 }

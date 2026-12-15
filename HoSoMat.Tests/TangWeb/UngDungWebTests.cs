@@ -130,9 +130,11 @@ public class UngDungWebTests
             ("NhapLieu.TenDangNhap", "thamtu_moi"), ("NhapLieu.HoTen", "Thám Tử Mới"),
             ("NhapLieu.MatKhau", "MatKhau@123"), ("NhapLieu.XacNhanMatKhau", "MatKhau@123"));
 
-        Assert.Equal(TrangDangNhap + "?da-dang-ky=true", phanHoi.DichChuyenHuong()?.PathAndQuery);
-        Assert.Contains("Đăng ký thành công",
-            WebUtility.HtmlDecode(await trinhDuyet.GetStringAsync(TrangDangNhap + "?da-dang-ky=true")));
+        const string trangSauDangKy = TrangDangNhap + "?da-dang-ky=true&ten=thamtu_moi";
+        Assert.Equal(trangSauDangKy, phanHoi.DichChuyenHuong()?.PathAndQuery);
+        var html = WebUtility.HtmlDecode(await trinhDuyet.GetStringAsync(trangSauDangKy));
+        Assert.Contains("Đăng ký thành công", html);
+        Assert.Contains("value=\"thamtu_moi\"", html); // điền sẵn tên đăng nhập
         Assert.True((await trinhDuyet.DangNhapAsync("thamtu_moi", "MatKhau@123"))
             .DatCookie(TrinhDuyetThu.CookieDangNhap));
     }
@@ -273,5 +275,83 @@ public class UngDungWebTests
             .DatCookie(TrinhDuyetThu.CookieDangNhap));
         Assert.True((await trinhDuyet.DangNhapAsync(DuLieuMau.TenDangNhapQuanTri, matKhauMoi))
             .DatCookie(TrinhDuyetThu.CookieDangNhap));
+    }
+
+    // ---------- Hồ sơ, đổi mật khẩu ----------
+
+    [Theory]
+    [InlineData("/ho-so")]
+    [InlineData("/tai-khoan/doi-mat-khau")]
+    public async Task ChuaDangNhap_MoHoSoHayDoiMatKhau_ChuyenDenDangNhap(string duongDan)
+    {
+        await using var app = new UngDungWebThu();
+
+        var dich = (await app.TaoTrinhDuyet().GetAsync(duongDan)).DichChuyenHuong();
+
+        Assert.Equal(TrangDangNhap, dich?.AbsolutePath);
+        Assert.Equal("?ReturnUrl=" + Uri.EscapeDataString(duongDan), dich?.Query);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task DoiMatKhau_CapLaiCookieGiuGhiNho_CookieCuHetHieuLuc(bool ghiNho)
+    {
+        await using var app = new UngDungWebThu();
+        var trinhDuyet = app.TaoTrinhDuyet();
+        var cookieCu = CookieDangNhap(await trinhDuyet.GuiBieuMauAsync(TrangDangNhap,
+            ("NhapLieu.TenDangNhap", DuLieuMau.TenDangNhapNguoiChoi), ("NhapLieu.MatKhau", DuLieuMau.MatKhauNguoiChoi),
+            ("NhapLieu.GhiNho", ghiNho ? "true" : "false")));
+
+        var phanHoi = await trinhDuyet.GuiBieuMauAsync(DuongDan.DoiMatKhau, ("NhapLieu.MatKhauCu", DuLieuMau.MatKhauNguoiChoi),
+            ("NhapLieu.MatKhauMoi", "MatKhauMoi@1"), ("NhapLieu.XacNhan", "MatKhauMoi@1"));
+
+        Assert.Equal("/ho-so?da-doi-mat-khau=true", phanHoi.DichChuyenHuong()?.PathAndQuery);
+        Assert.Equal(ghiNho, CookieDangNhap(phanHoi, giuThuocTinh: true).Contains("expires=", StringComparison.OrdinalIgnoreCase));
+        Assert.Equal(HttpStatusCode.OK, (await trinhDuyet.GetAsync("/")).StatusCode); // trình duyệt này vẫn đăng nhập
+
+        var noiKhac = app.CreateClient(new() { AllowAutoRedirect = false, HandleCookies = false });
+        noiKhac.DefaultRequestHeaders.Add("Cookie", cookieCu);
+        Assert.Equal(TrangDangNhap, (await noiKhac.GetAsync("/")).DichChuyenHuong()?.AbsolutePath);
+        Assert.True((await app.TaoTrinhDuyet().DangNhapAsync(DuLieuMau.TenDangNhapNguoiChoi, "MatKhauMoi@1"))
+            .DatCookie(TrinhDuyetThu.CookieDangNhap));
+    }
+
+    [Fact]
+    public async Task DoiMatKhau_SaiMatKhauHienTai_BaoLoiKhongDoiCookieKhongTraLaiMatKhau()
+    {
+        await using var app = new UngDungWebThu();
+        var trinhDuyet = app.TaoTrinhDuyet();
+        await trinhDuyet.DangNhapAsync(DuLieuMau.TenDangNhapNguoiChoi, DuLieuMau.MatKhauNguoiChoi);
+
+        var phanHoi = await trinhDuyet.GuiBieuMauAsync(DuongDan.DoiMatKhau, ("NhapLieu.MatKhauCu", "SaiMatKhau@9"),
+            ("NhapLieu.MatKhauMoi", "MatKhauMoi@1"), ("NhapLieu.XacNhan", "MatKhauMoi@1"));
+
+        var html = WebUtility.HtmlDecode(await phanHoi.Content.ReadAsStringAsync());
+        Assert.Equal(HttpStatusCode.OK, phanHoi.StatusCode);
+        Assert.Contains("Mật khẩu hiện tại không đúng.", html);
+        Assert.DoesNotContain("SaiMatKhau@9", html);
+        Assert.DoesNotContain("MatKhauMoi@1", html);
+        Assert.False(phanHoi.DatCookie(TrinhDuyetThu.CookieDangNhap));
+        Assert.Equal(HttpStatusCode.OK, (await trinhDuyet.GetAsync("/")).StatusCode);
+    }
+
+    [Fact]
+    public async Task DaDangNhap_MoTrangDangNhap_VaoThangDiaChiQuayLai()
+    {
+        await using var app = new UngDungWebThu();
+        var trinhDuyet = app.TaoTrinhDuyet();
+        await trinhDuyet.DangNhapAsync(DuLieuMau.TenDangNhapNguoiChoi, DuLieuMau.MatKhauNguoiChoi);
+
+        Assert.Equal("/lich-su", (await trinhDuyet.GetAsync(TrangDangNhap + "?ReturnUrl=%2Flich-su")).DichChuyenHuong()?.PathAndQuery);
+        Assert.Equal("/", (await trinhDuyet.GetAsync(TrangDangNhap + "?ReturnUrl=%2F%2Fevil.example")).DichChuyenHuong()?.PathAndQuery);
+    }
+
+    /// <summary>Cookie đăng nhập mà phản hồi đặt: "tên=giá trị" (gửi lại được), hoặc cả dòng Set-Cookie.</summary>
+    private static string CookieDangNhap(HttpResponseMessage phanHoi, bool giuThuocTinh = false)
+    {
+        var dong = Assert.Single(phanHoi.Headers.GetValues("Set-Cookie"),
+            c => c.StartsWith(TrinhDuyetThu.CookieDangNhap + "=", StringComparison.Ordinal));
+        return giuThuocTinh ? dong : dong.Split(';')[0];
     }
 }

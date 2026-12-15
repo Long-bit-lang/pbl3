@@ -4,6 +4,7 @@ using HoSoMat.DAL.Repositories;
 using HoSoMat.DTO;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 
 namespace HoSoMat.Tests.HoTroKiemThu;
 
@@ -57,6 +58,9 @@ public sealed class CsdlKiemThu : IDisposable
     public static CsdlKiemThu Trong() => new(MoKetNoi());
 
     public HoSoMatDbContext TaoDb() => Factory.CreateDbContext();
+
+    /// <summary>UoW trên cùng CSDL, mỗi DbContext gắn thêm bộ chặn EF (vd giả lập yêu cầu khác ghi chen vào).</summary>
+    public IUnitOfWorkFactory TaoUowFactory(params IInterceptor[] boChan) => new UnitOfWorkFactory(new FactorySqlite(_ketNoi, boChan));
 
     public void ChayLenh(string sql)
     {
@@ -192,8 +196,8 @@ public sealed class CsdlKiemThu : IDisposable
     {
         private readonly DbContextOptions<HoSoMatDbContext> _tuyChon;
 
-        public FactorySqlite(SqliteConnection ketNoi)
-            => _tuyChon = new DbContextOptionsBuilder<HoSoMatDbContext>().UseSqlite(ketNoi).Options;
+        public FactorySqlite(SqliteConnection ketNoi, params IInterceptor[] boChan)
+            => _tuyChon = new DbContextOptionsBuilder<HoSoMatDbContext>().UseSqlite(ketNoi).AddInterceptors(boChan).Options;
 
         public HoSoMatDbContext CreateDbContext() => new(_tuyChon);
     }
