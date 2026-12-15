@@ -1,15 +1,3 @@
-.nhan-truong {
-    margin-top: 10px;
-    color: var(--mau-phu);
-    font-size: .8125rem;
-    font-weight: 600;
-}
-
-.sao {
-    color: var(--mau-nhan-chu);
-    letter-spacing: .1em;
-}
-
 .hung-thu {
     color: var(--mau-loi);
     font-weight: 600;
