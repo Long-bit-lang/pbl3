@@ -1,0 +1,779 @@
+@page "/quan-ly-vu-an"
+@page "/quan-ly-vu-an/{MaVuAn:int}"
+@attribute [Authorize(Roles = VaiTroTen.BienKich)]
+@inherits TrangCoBan
+@using Microsoft.EntityFrameworkCore
+@inject CaseService Cases
+@inject GameService Game
+@inject HopThoai HopThoai
+@inject IJSRuntime JS
+
+<PageTitle>Quản lý vụ án – Hồ Sơ Mật</PageTitle>
+
+@* Rời trang (menu, Back, đổi vụ án trên URL, Đăng xuất) khi form có thay đổi chưa lưu thì hỏi một lần. Đóng thẻ hay tải
+   lại thì trình duyệt chỉ hỏi được bằng câu chung của nó. *@
+<NavigationLock OnBeforeInternalNavigation="KhiSapRoiAsync" ConfirmExternalNavigation="@(_muc?.DaSua == true)" />
+
+<div class="quan-ly-vu-an" @ref="_khung">
+    <h1>Quản lý vụ án</h1>
+
+    <ThongDiep DangBan="DangBan" Loi="@Loi" ThongBao="@ThongBao" KhiDong="XoaThongDiep" />
+
+    @* Cả màn hình khóa trong lúc chạy thao tác như bản desktop; menu vẫn dùng được (rời trang thì có hỏi). *@
+    <fieldset class="bo-cuc" disabled="@DangBan">
+        <section class="cot-trai" aria-labelledby="tieu-de-ds">
+            <button type="button" class="btn btn-primary w-100" @onclick="TaoVuAnAsync">+ Tạo vụ án</button>
+            <h2 id="tieu-de-ds" class="tieu-de-ds">Vụ án của tôi</h2>
+            @if (_dsVuAn is null)
+            {
+                @if (DangBan)
+                {
+                    <p class="chu-phu">Đang tải…</p>
+                }
+            }
+            else if (_dsVuAn.Count == 0)
+            {
+                <p class="chu-phu">Chưa có vụ án nào. Bấm “Tạo vụ án” hoặc duyệt một bản nháp ở Xưởng biên kịch AI.</p>
+            }
+            else
+            {
+                <ul class="ds-vu-an">
+                    @foreach (var vuAn in _dsVuAn)
+                    {
+                        <li @key="vuAn.MaVuAn">
+                            @* Dòng được chọn theo vụ án đang mở, không theo dòng vừa bấm (mở lỗi thì không đổi). *@
+                            <button type="button" class="muc-vu-an" @onclick="() => ChonVuAnAsync(vuAn.MaVuAn)"
+                                    aria-current="@(vuAn.MaVuAn == _chiTiet?.MaVuAn ? "true" : null)">
+                                <span class="ten">@vuAn.TenVuAn</span>
+                                <span class="phu">@($"{HienThi.Chu(vuAn.TrangThai)} · {HienThi.Sao(vuAn.DoKho)}")</span>
+                            </button>
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+
+        <div class="cot-phai">
+            @if (_chiTiet is { } v)
+            {
+                <section class="the thanh-cong-cu" aria-labelledby="ten-vu-an">
+                    <h2 id="ten-vu-an">@v.TenVuAn</h2>
+                    <p class="chu-phu">Trạng thái: <span class="nhan-trang-thai">@HienThi.Chu(v.TrangThai)</span></p>
+                    @if (v.TrangThai == TrangThaiVuAn.XuatBan)
+                    {
+                        <p class="canh-bao">
+                            Đang xuất bản: thay đổi có hiệu lực ngay với người chơi; thay đổi làm vụ án không hợp lệ sẽ bị
+                            từ chối (chuyển về Nháp để sửa).
+                        </p>
+                    }
+                    <div class="nhom-nut">
+                        <button type="button" class="btn btn-outline-secondary" @onclick="KiemTraAsync">Kiểm tra nhất quán</button>
+                        <select class="form-select chon-trang-thai" aria-label="Trạng thái mới" @bind="_trangThaiMoi">
+                            <option value="@TrangThaiVuAn.Nhap">Bản nháp</option>
+                            <option value="@TrangThaiVuAn.XuatBan">Đã xuất bản</option>
+                            <option value="@TrangThaiVuAn.An">Đã ẩn</option>
+                        </select>
+                        <button type="button" class="btn btn-outline-secondary" @onclick="DoiTrangThaiAsync">Đổi trạng thái</button>
+                        <button type="button" class="btn btn-primary" @onclick="ChoiThuAsync">Chơi thử</button>
+                        <button type="button" class="btn btn-danger" @onclick="XoaVuAnAsync">Xóa vụ án</button>
+                    </div>
+                </section>
+
+                @if (_ketQua is { } kq)
+                {
+                    <section class="the the-kiem-tra">
+                        <button type="button" class="btn btn-link nut-dong" @onclick="DongKetQua">Đóng</button>
+                        <div class="ket-qua" role="region" aria-label="Kết quả kiểm tra nhất quán" tabindex="0">
+                            @if (kq.HopLe)
+                            {
+                                <p class="hop-le">Vụ án hợp lệ: đạt mọi luật nhất quán.</p>
+                            }
+                            @foreach (var loi in kq.Loi)
+                            {
+                                <p class="loi">@($"Lỗi: {loi}")</p>
+                            }
+                            @foreach (var canhBao in kq.CanhBao)
+                            {
+                                <p class="canh-bao">@($"Cảnh báo: {canhBao}")</p>
+                            }
+                            <p class="chu-thich">Kiểm tra trên dữ liệu đã lưu.</p>
+                        </div>
+                    </section>
+                }
+            }
+
+            <div class="khu-sua">
+                <section class="the khung-cay" aria-label="Nội dung vụ án">
+                    @if (_chiTiet is null)
+                    {
+                        <p class="trong">@(DangBan && _maTheoUrl is not null ? "Đang tải…" : "Chưa mở vụ án nào.")</p>
+                    }
+                    else
+                    {
+                        <QuanLyVuAnCay Nuts="_cay" KhoaChon="@_khoaChon" MoRong="_moRong" KhiChon="ChonNutAsync" />
+                    }
+                </section>
+
+                <section class="the the-form" aria-labelledby="@(_muc is null ? null : "tieu-de-form")">
+                    @if (_muc is not { } muc)
+                    {
+                        <p class="trong">Chọn một vụ án ở danh sách bên trái, rồi chọn mục trên cây để xem và sửa.</p>
+                    }
+                    else
+                    {
+                        <h3 id="tieu-de-form">@muc.TieuDe</h3>
+                        @if (muc.LaMoi)
+                        {
+                            <p class="canh-bao">Đang thêm mới: bấm “Lưu” để tạo.</p>
+                        }
+                        @if (_chuaLuuDuoc)
+                        {
+                            <p class="canh-bao">
+                                Chưa lưu được: nội dung bạn vừa nhập chưa có trong dữ liệu đã lưu. Sửa rồi bấm “Lưu” lại,
+                                hoặc bấm “Hủy thay đổi” để bỏ.
+                            </p>
+                        }
+                        @if (muc.DsThem.Count > 0)
+                        {
+                            <div class="nut-them">
+                                @foreach (var them in muc.DsThem)
+                                {
+                                    <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="() => ThemAsync(them)">@them.Nhan</button>
+                                }
+                            </div>
+                        }
+                        @* Mục khác thì dựng lại ô nhập từ đầu (không giữ chữ của form trước); cùng mục sau khi lưu hay hủy
+                           thay đổi thì giữ phần tử, để tiêu điểm (ô vừa Ctrl+S) trở về đúng chỗ. *@
+                        <QuanLyVuAnForm @key="KhoaForm(muc)" Muc="muc" VuAn="_chiTiet" KhiSua="KhiSuaForm" />
+                        @if (muc.CoTheLuu || muc.CoTheHuy || muc.CoTheXoa)
+                        {
+                            <div class="chan-form">
+                                @if (muc.CoTheLuu)
+                                {
+                                    <button type="button" class="btn btn-primary nut-luu" title="Ctrl+S" aria-keyshortcuts="Control+S"
+                                            @onclick="LuuAsync">Lưu</button>
+                                }
+                                @if (muc.CoTheHuy)
+                                {
+                                    <button type="button" class="btn btn-outline-secondary" @onclick="HuyThayDoi">Hủy thay đổi</button>
+                                }
+                                @if (muc.CoTheXoa)
+                                {
+                                    <button type="button" class="btn btn-danger nut-xoa" @onclick="XoaMucAsync">Xóa</button>
+                                }
+                            </div>
+                        }
+                    }
+                </section>
+            </div>
+        </div>
+    </fieldset>
+</div>
+
+@code {
+    // Nút cấp 1 được mở rộng sẵn mỗi khi mở một vụ án.
+    private static readonly string[] NutCap1 = ["g:dd", "g:nv", "g:mm", "g:sk"];
+
+    private const string CauHoiBoThayDoi = "Mục đang mở có thay đổi chưa lưu. Bỏ các thay đổi đó?";
+
+    /// <summary>Vụ án đang mở; không có = chỉ danh sách. URL là nơi duy nhất quyết định vụ án nào đang mở.</summary>
+    [Parameter] public int? MaVuAn { get; set; }
+
+    private ElementReference _khung;
+    private DotNetObjectReference<QuanLyVuAn>? _dotNet;
+
+    private List<VuAnDTO>? _dsVuAn; // null: chưa đọc được danh sách
+    private VuAnDTO? _chiTiet; // vụ án đang mở
+    private KetQuaKiemTraDTO? _ketQua; // thẻ kết quả kiểm tra; null: ẩn
+    private string _trangThaiMoi = TrangThaiVuAn.Nhap; // ô chọn trạng thái
+    private List<QuanLyVuAnNut> _cay = [];
+    private string? _khoaChon;
+    private HashSet<string> _moRong = [];
+    private QuanLyVuAnMuc? _muc; // form đang mở
+    private bool _chuaLuuDuoc;
+    private bool _mucDaMat; // lần đọc lại vừa đóng form đang sửa vì mục của nó không còn
+
+    private bool _dangXuLy; // một luồng thao tác đang chạy, kể cả lúc chờ hộp thoại
+    private bool _boQuaKhoa; // lần chuyển trang kế tiếp đã được hỏi rồi (Chơi thử)
+    private int _lanTai; // tăng mỗi lần mở/đóng vụ án: kết quả đọc cũ hơn bị bỏ
+    private int? _maThamSo; // MaVuAn lần trước Blazor truyền vào
+    private int? _maTheoUrl; // vụ án mà trang đang theo (đổi trước khi chính trang đổi URL)
+    private bool _canMo = true; // cần đưa trang theo _maTheoUrl (lần đầu, URL vừa đổi, hay mở lại sau lỗi)
+
+    // Blazor dùng lại trang khi chỉ mã trên URL đổi, và gọi lại hàm này cả khi tham số không đổi (vd trạng thái đăng nhập
+    // vẽ lại): chỉ phản ứng khi tham số thật sự đổi, không thì form đang sửa bị xóa. URL do chính trang đổi (tạo, xóa vụ
+    // án) thì _maTheoUrl đã đúng sẵn, không phải mở gì.
+    protected override Task OnParametersSetAsync()
+    {
+        if (MaVuAn != _maThamSo)
+        {
+            _maThamSo = MaVuAn;
+            if (MaVuAn != _maTheoUrl)
+            {
+                _maTheoUrl = MaVuAn;
+                _lanTai++; // vụ án đang đọc dở (nếu có) không còn là vụ án cần mở
+                _canMo = true;
+            }
+        }
+        return DongBoAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || DaRoi)
+            return;
+        _dotNet = DotNetObjectReference.Create(this);
+        try
+        {
+            await using var phimTat = await JS.InvokeAsync<IJSObjectReference>("import", KhiRoiTrang,
+                "./Components/Pages/BienKich/QuanLyVuAn.razor.js");
+            await phimTat.InvokeVoidAsync("ganPhimTat", KhiRoiTrang, _khung, _dotNet);
+        }
+        catch (Exception ex) when (ex is JSDisconnectedException or JSException or OperationCanceledException)
+        {
+            // Phím tắt chỉ là tiện ích: mạch đã ngắt, đã rời trang hay tệp JS không tải được thì vẫn còn nút Lưu.
+        }
+    }
+
+    protected override void KhiRoi() => _dotNet?.Dispose();
+
+    /// <summary>
+    /// Đưa trang theo URL: đọc danh sách (lần đầu, hay lần trước lỗi) và mở vụ án trên URL, hoặc đóng vụ án khi URL
+    /// không còn mã. Đang bận hay đang giữa một luồng thì thôi: luồng đó gọi lại hàm này khi xong.
+    /// </summary>
+    private async Task DongBoAsync()
+    {
+        while (_canMo && !DangBan && !_dangXuLy && !DaRoi)
+        {
+            _canMo = false;
+            var ma = _maTheoUrl;
+            var docDanhSach = _dsVuAn is null;
+            if (ma is null)
+                DongVuAn();
+            if (ma is null && !docDanhSach)
+                continue;
+            await ChayVaVeAsync(async ct =>
+            {
+                if (docDanhSach)
+                    _dsVuAn = await Cases.LayVuAnCuaToiAsync(ct);
+                if (ma is int m)
+                    await MoVuAnAsync(m, "tt", ct);
+            });
+        }
+    }
+
+    // Mọi thao tác của người dùng: bỏ qua khi đang bận hay một luồng khác còn dở (kể cả lúc chờ hộp thoại) và giữ cờ
+    // luồng tới khi xong; ngoại lệ lọt ra thành dòng lỗi thay vì làm sập mạch. Xong thì theo kịp URL nếu nó vừa đổi.
+    private async Task LuongAsync(Func<Task> luong)
+    {
+        if (DangBan || _dangXuLy)
+            return;
+        _dangXuLy = true;
+        try
+        {
+            await luong();
+        }
+        catch (Exception ex)
+        {
+            if (!DaRoi)
+                BaoLoi(ex);
+        }
+        finally
+        {
+            _dangXuLy = false;
+        }
+        await DongBoAsync();
+    }
+
+    // ChayAsync bật DangBan ngay (trước lần chờ đầu tiên) nhưng không tự vẽ lại, và giữa một luồng (sau hộp thoại) Blazor
+    // cũng không tự vẽ: vẽ ngay để màn hình khóa trong lúc chờ BLL. Khóa fieldset làm nút vừa bấm mất tiêu điểm: nhớ chỗ
+    // đó rồi trả lại khi xong (hosomat.js chờ nút được bật lại; nút không còn thì đặt vào h1), để người dùng bàn phím không
+    // phải Tab lại từ đầu trang.
+    private async Task<bool> ChayVaVeAsync(Func<CancellationToken, Task> viec, string? thongBao = null)
+    {
+        var dangChay = ChayAsync(viec, thongBao);
+        if (dangChay.IsCompleted)
+            return await dangChay;
+        StateHasChanged();
+        _ = GoiJsAsync("hoSoMat.nhoTieuDiem");
+        var xong = await dangChay;
+        _ = GoiJsAsync("hoSoMat.traTieuDiem");
+        return xong;
+    }
+
+    // Lệnh JS chỉ là tiện ích, không ai chờ kết quả: mạch đã ngắt hay đã rời trang thì thôi, lỗi khác chỉ ghi nhật ký.
+    private async Task GoiJsAsync(string ham)
+    {
+        try
+        {
+            await JS.InvokeVoidAsync(ham, KhiRoiTrang);
+        }
+        catch (Exception ex) when (ex is JSDisconnectedException or OperationCanceledException)
+        {
+        }
+        catch (Exception ex)
+        {
+            _ = MoTaLoi(ex);
+        }
+    }
+
+    /// <summary>
+    /// Chạy thao tác trên vụ án <paramref name="ma"/> (null: vụ án chưa tạo). BLL từ chối (hay ghi đụng thẻ khác) thì
+    /// đọc lại vụ án mà giữ form và chữ đang gõ, để trạng thái và cây không cũ. Làm xong thì chạy
+    /// <paramref name="docLai"/>: lỗi của bước này hiện kèm, không xóa thông báo thành công, vì dữ liệu đã ghi rồi.
+    /// Trả true nếu thao tác chính đã xong.
+    /// </summary>
+    private async Task<bool> ChayTrenVuAnAsync(int? ma, Func<CancellationToken, Task> viec,
+        Func<CancellationToken, Task>? docLai = null, string? thongBao = null)
+    {
+        var xong = false;
+        string? loiDocLai = null;
+        await ChayVaVeAsync(async ct =>
+        {
+            try
+            {
+                await viec(ct);
+            }
+            catch (Exception ex) when (ma is int m && ex is (NghiepVuException or DbUpdateException) && !DaRoi)
+            {
+                await TaiLaiGiuFormAsync(m, ct);
+                throw;
+            }
+            xong = true;
+            if (docLai is null)
+                return;
+            try
+            {
+                await docLai(ct);
+            }
+            catch (Exception ex) when (!DaRoi)
+            {
+                loiDocLai = MoTaLoi(ex);
+            }
+        }, thongBao);
+        if (loiDocLai is not null)
+            Loi = loiDocLai;
+        if (_mucDaMat)
+        {
+            _mucDaMat = false;
+            const string daDong = "Mục đang sửa không còn trong vụ án (có thể đã bị xóa ở nơi khác) nên đã được đóng.";
+            Loi = Loi is null ? daDong : $"{Loi}\n{daDong}";
+        }
+        return xong;
+    }
+
+    /// <summary>Đọc vụ án và hiện nó tại nút <paramref name="khoa"/>; trang đã mở/đóng vụ án khác trong lúc chờ thì bỏ.</summary>
+    private async Task MoVuAnAsync(int ma, string? khoa, CancellationToken ct)
+    {
+        var lan = ++_lanTai;
+        VuAnDTO vuAn;
+        try
+        {
+            vuAn = await Cases.LayChiTietAsync(ma, ct);
+        }
+        catch (Exception ex) when (lan == _lanTai && !DaRoi && (ex is NghiepVuException || ma != _chiTiet?.MaVuAn))
+        {
+            // Không mở được vụ án khác, hay vụ án không còn (bị xóa ở thẻ khác): đóng vụ án đang hiện, để nó không nằm
+            // đó như thể là vụ án vừa chọn. Bị xóa thì đọc lại danh sách cho mất dòng của nó.
+            DongVuAn();
+            if (ex is KhongTimThayException)
+                await DocLaiDanhSachAsync(ct);
+            throw;
+        }
+        if (lan == _lanTai && !DaRoi)
+            ApDung(vuAn, khoa);
+    }
+
+    // Đọc lại danh sách sau một lỗi: lỗi của lần đọc này chỉ ghi nhật ký, lỗi gốc mới là điều cần báo.
+    private async Task DocLaiDanhSachAsync(CancellationToken ct)
+    {
+        try
+        {
+            _dsVuAn = await Cases.LayVuAnCuaToiAsync(ct);
+        }
+        catch (Exception ex) when (!DaRoi)
+        {
+            _ = MoTaLoi(ex);
+        }
+    }
+
+    // Sau khi BLL từ chối một thao tác: đọc lại vụ án (trạng thái, cây, dòng danh sách) mà giữ form đang sửa; vụ án
+    // không còn thì đóng nó. Lỗi của lần đọc lại chỉ ghi nhật ký: người dùng cần thấy lỗi gốc.
+    private async Task TaiLaiGiuFormAsync(int ma, CancellationToken ct)
+    {
+        var lan = _lanTai;
+        try
+        {
+            VuAnDTO? vuAn;
+            try
+            {
+                vuAn = await Cases.LayChiTietAsync(ma, ct);
+            }
+            catch (KhongTimThayException)
+            {
+                vuAn = null;
+            }
+            if (lan != _lanTai || DaRoi)
+                return;
+            if (vuAn is not null)
+            {
+                ApDung(vuAn, _khoaChon, giuForm: true);
+                return;
+            }
+            DongVuAn();
+            _dsVuAn = await Cases.LayVuAnCuaToiAsync(ct);
+        }
+        catch (Exception ex) when (!DaRoi)
+        {
+            _ = MoTaLoi(ex);
+        }
+    }
+
+    /// <summary>
+    /// Hiện vụ án vừa đọc: thay dòng của nó trong danh sách, dựng lại cây và chọn nút <paramref name="khoa"/> (không còn
+    /// thì "Thông tin chung"), rồi mở form của nút. <paramref name="giuForm"/>: giữ thẻ kiểm tra và giữ form đang mở
+    /// nếu nó đang thêm mới hay có thay đổi chưa lưu (mục của nó phải còn trong vụ án).
+    /// </summary>
+    private void ApDung(VuAnDTO vuAn, string? khoa, bool giuForm = false)
+    {
+        if (_chiTiet?.MaVuAn != vuAn.MaVuAn)
+            _moRong = new HashSet<string>(NutCap1); // vụ án khác: không mang trạng thái mở rộng của vụ án trước sang
+        if (!giuForm || _chiTiet?.TrangThai != vuAn.TrangThai)
+            _trangThaiMoi = vuAn.TrangThai;
+        if (!giuForm)
+            _ketQua = null;
+        _chiTiet = vuAn;
+        var dong = _dsVuAn?.FindIndex(d => d.MaVuAn == vuAn.MaVuAn) ?? -1;
+        if (dong >= 0)
+            _dsVuAn![dong] = vuAn;
+        _cay = QuanLyVuAnNut.DungCay(vuAn);
+
+        var giu = giuForm && _muc is { } dangMo && (dangMo.LaMoi || dangMo.DaSua);
+        if (giu && !_muc!.ConTrong(vuAn))
+        {
+            giu = false;
+            khoa = _muc.KhoaCha;
+            _mucDaMat = true;
+        }
+        var chon = TimNut(khoa) ?? _cay[0];
+        _khoaChon = chon.Khoa;
+        for (var cha = chon.Cha; cha is not null; cha = cha.Cha)
+            _moRong.Add(cha.Khoa);
+        if (!giu)
+            DatForm(chon.TaoForm());
+    }
+
+    private void DatForm(QuanLyVuAnMuc muc)
+    {
+        muc.ChupAnh();
+        _muc = muc;
+        _chuaLuuDuoc = false;
+    }
+
+    private void DongVuAn()
+    {
+        _lanTai++;
+        _chiTiet = null;
+        _ketQua = null;
+        _cay = [];
+        _khoaChon = null;
+        _moRong = [];
+        _muc = null;
+        _chuaLuuDuoc = false;
+    }
+
+    private QuanLyVuAnNut? TimNut(string? khoa)
+        => khoa is null ? null : _cay.SelectMany(n => n.VaConChau()).FirstOrDefault(n => n.Khoa == khoa);
+
+    // Cùng vụ án, cùng nút, cùng loại form (thêm mới hay sửa) = cùng một mục. Nút "Thông tin chung" của hai vụ án khác
+    // nhau, hay form "+ Thêm …" mở từ một nút, là mục khác.
+    private object KhoaForm(QuanLyVuAnMuc muc) => (_chiTiet?.MaVuAn, _khoaChon, muc.GetType(), muc.LaMoi);
+
+    // Vẽ trạng thái hiện tại (hết bận, thẻ kiểm tra vừa có) trước khi chờ người dùng trả lời: giữa một luồng Blazor không
+    // tự vẽ lại.
+    private Task<bool> HoiAsync(string noiDung, string tieuDe, bool nguyHiem = false)
+    {
+        StateHasChanged();
+        return HopThoai.XacNhanAsync(noiDung, tieuDe, nguyHiem: nguyHiem);
+    }
+
+    /// <summary>true nếu form không có thay đổi chưa lưu, hoặc người dùng đồng ý bỏ chúng.</summary>
+    private async Task<bool> ChoBoThayDoiAsync()
+        => _muc is not { DaSua: true } || await HoiAsync(CauHoiBoThayDoi, "Chưa lưu", nguyHiem: true);
+
+    private async Task KhiSapRoiAsync(LocationChangingContext ctx)
+    {
+        if (_boQuaKhoa)
+        {
+            _boQuaKhoa = false;
+            return;
+        }
+        if (!await ChoBoThayDoiAsync())
+            ctx.PreventNavigation();
+    }
+
+    // Form con vừa đổi một giá trị: EventCallback vẽ lại trang để nút "Hủy thay đổi" và lời hỏi khi đóng thẻ theo kịp.
+    private void KhiSuaForm()
+    {
+    }
+
+    /// <summary>Ctrl+S (QuanLyVuAn.razor.js): như bấm "Lưu"; bỏ qua khi hộp thoại đang mở.</summary>
+    [JSInvokable]
+    public Task LuuBangPhimTat()
+        => HopThoai.CauHoi is null && !DaRoi
+            ? EventCallback.Factory.Create(this, LuuAsync).InvokeAsync() // như một sự kiện: trang tự vẽ lại
+            : Task.CompletedTask;
+
+    // "+ Tạo vụ án": đóng vụ án đang mở, mở form "Vụ án mới" ở /quan-ly-vu-an.
+    private Task TaoVuAnAsync() => LuongAsync(async () =>
+    {
+        if (!await ChoBoThayDoiAsync())
+            return;
+        XoaThongDiep();
+        DongVuAn();
+        DatForm(new QuanLyVuAnMucThongTin(null));
+        if (_maTheoUrl is not null)
+        {
+            _maTheoUrl = null; // form mới chưa sửa nên NavigationLock không hỏi; tới nơi cũng không phải mở/đóng gì
+            DiToi(DuongDan.QuanLyVuAn);
+        }
+    });
+
+    // Chọn vụ án = đổi URL: NavigationLock hỏi một lần nếu form có thay đổi chưa lưu, rồi OnParametersSetAsync mở nó.
+    private Task ChonVuAnAsync(int ma)
+    {
+        if (DangBan || _dangXuLy || ma == _chiTiet?.MaVuAn)
+            return Task.CompletedTask;
+        if (ma != _maTheoUrl)
+        {
+            DiToi(DuongDan.MoVuAn(ma));
+            return Task.CompletedTask;
+        }
+        // URL đã là vụ án này nhưng lần mở trước lỗi: mở lại (đi tới đúng URL đang đứng thì Blazor không gọi lại trang).
+        _canMo = true;
+        return DongBoAsync();
+    }
+
+    private Task ChonNutAsync(QuanLyVuAnNut nut) => LuongAsync(async () =>
+    {
+        // Bấm lại nút đang chọn thì thôi, trừ khi đang mở form thêm mới từ nút đó: bấm để quay về nút.
+        if (nut.Khoa == _khoaChon && _muc is { LaMoi: false })
+            return;
+        var lan = _lanTai;
+        if (!await ChoBoThayDoiAsync() || lan != _lanTai || TimNut(nut.Khoa) is not { } hienTai)
+            return;
+        _khoaChon = hienTai.Khoa;
+        if (hienTai.Con.Count > 0)
+            _moRong.Add(hienTai.Khoa); // chọn nút có con thì mở luôn: các mục mà form nhóm nhắc tới hiện ra ngay
+        DatForm(hienTai.TaoForm());
+    });
+
+    // Mở form trống; cây vẫn chọn nút cũ, mục mới chỉ có nút trên cây khi đã lưu.
+    private Task ThemAsync(QuanLyVuAnThem them) => LuongAsync(async () =>
+    {
+        var lan = _lanTai;
+        if (_chiTiet is null || !await ChoBoThayDoiAsync() || lan != _lanTai)
+            return;
+        DatForm(them.TaoMoi());
+    });
+
+    private void HuyThayDoi()
+    {
+        if (DangBan || _dangXuLy)
+            return;
+        if (TimNut(_khoaChon) is { } nut)
+        {
+            DatForm(nut.TaoForm());
+            return;
+        }
+        _muc = null; // form "Vụ án mới": đóng
+        _chuaLuuDuoc = false;
+    }
+
+    private Task LuuAsync() => LuongAsync(async () =>
+    {
+        if (_muc is not { CoTheLuu: true } muc)
+            return;
+        // Lỗi nhập thấy được ngay (Tuổi, Thời điểm): báo luôn, không gọi BLL, không đọc lại.
+        if (muc.KiemTra() is { } loiNhap)
+        {
+            XoaThongDiep();
+            Loi = loiNhap;
+            return;
+        }
+        _chuaLuuDuoc = false;
+        var vuAnMoi = _chiTiet is null; // form "Vụ án mới"
+        int? ma = _chiTiet?.MaVuAn;
+        var khoa = "tt";
+        var daLuu = await ChayTrenVuAnAsync(ma, async ct =>
+            {
+                khoa = await muc.LuuAsync(Cases, ct);
+                _muc = null; // đã lưu: bỏ form để không lưu lại lần hai, và rời trang không còn gì phải hỏi
+                if (muc is QuanLyVuAnMucThongTin { MaVuAnDaTao: int maMoi })
+                {
+                    // URL giữ vụ án đang mở: đổi ngay (thay mục lịch sử của form "Vụ án mới"), kể cả khi đọc lại lỗi.
+                    ma = _maTheoUrl = maMoi;
+                    DiToi(DuongDan.MoVuAn(maMoi), thayThe: true);
+                }
+            },
+            docLai: async ct =>
+            {
+                if (vuAnMoi)
+                    _dsVuAn = await Cases.LayVuAnCuaToiAsync(ct);
+                await MoVuAnAsync(ma!.Value, khoa, ct);
+            },
+            thongBao: "Đã lưu.");
+        if (!daLuu && _muc == muc)
+            _chuaLuuDuoc = muc.DaSua;
+    });
+
+    private Task XoaMucAsync() => LuongAsync(async () =>
+    {
+        if (_muc is not { CoTheXoa: true } muc || _chiTiet is not { } v)
+            return;
+        var lan = _lanTai;
+        if (!await HoiAsync(muc.CauHoiXoa!, "Xác nhận xóa", nguyHiem: true) || lan != _lanTai || _muc != muc)
+            return;
+        var khoaCha = muc.KhoaCha;
+        await ChayTrenVuAnAsync(v.MaVuAn, async ct =>
+            {
+                await muc.XoaAsync(Cases, ct);
+                _muc = null;
+            },
+            docLai: ct => MoVuAnAsync(v.MaVuAn, khoaCha, ct),
+            thongBao: "Đã xóa.");
+    });
+
+    // Kiểm tra trên dữ liệu đã lưu (thay đổi chưa lưu ở form không tính).
+    private Task KiemTraAsync() => LuongAsync(async () =>
+    {
+        if (_chiTiet is not { } v)
+            return;
+        var lan = _lanTai;
+        await ChayTrenVuAnAsync(v.MaVuAn, async ct =>
+        {
+            var ketQua = await Cases.KiemTraAsync(v.MaVuAn, ct);
+            if (lan == _lanTai)
+                _ketQua = ketQua;
+        });
+    });
+
+    private void DongKetQua()
+    {
+        if (!DangBan && !_dangXuLy)
+            _ketQua = null;
+    }
+
+    private Task DoiTrangThaiAsync() => LuongAsync(async () =>
+    {
+        if (_chiTiet is not { } v)
+            return;
+        var moi = _trangThaiMoi;
+        if (moi == v.TrangThai)
+        {
+            XoaThongDiep();
+            ThongBao = "Vụ án đang ở trạng thái này rồi.";
+            return;
+        }
+        var lan = _lanTai;
+        try
+        {
+            if (moi == TrangThaiVuAn.XuatBan)
+            {
+                // Xuất bản: kiểm tra trước (thẻ kết quả hiện ra), còn lỗi thì dừng, hợp lệ thì hỏi lại.
+                KetQuaKiemTraDTO? ketQua = null;
+                if (!await ChayTrenVuAnAsync(v.MaVuAn, async ct => ketQua = await Cases.KiemTraAsync(v.MaVuAn, ct))
+                    || lan != _lanTai)
+                    return;
+                _ketQua = ketQua;
+                if (!ketQua!.HopLe)
+                {
+                    Loi = "Vụ án còn lỗi nên chưa thể xuất bản – xem danh sách lỗi bên dưới.";
+                    return;
+                }
+                if (!await HoiAsync($"Xuất bản vụ án \"{v.TenVuAn}\" để người chơi thấy ở sảnh?", "Xuất bản vụ án")
+                    || lan != _lanTai)
+                    return;
+            }
+            await ChayTrenVuAnAsync(v.MaVuAn, async ct =>
+                {
+                    await Cases.DoiTrangThaiAsync(v.MaVuAn, moi, ct);
+                    v.TrangThai = moi; // đã đổi: thanh công cụ đúng ngay cả khi bước đọc lại lỗi
+                },
+                docLai: async ct =>
+                {
+                    var vuAn = await Cases.LayChiTietAsync(v.MaVuAn, ct);
+                    if (lan == _lanTai && !DaRoi)
+                        ApDung(vuAn, _khoaChon, giuForm: true); // nội dung không đổi: giữ cây, form và thẻ kiểm tra
+                },
+                thongBao: $"Đã chuyển vụ án sang trạng thái \"{HienThi.Chu(moi)}\".");
+        }
+        finally
+        {
+            // Ô chọn luôn khớp dòng "Trạng thái:", kể cả khi không đổi được (bản desktop giữ giá trị vừa chọn).
+            if (_chiTiet is { } hienTai)
+                _trangThaiMoi = hienTai.TrangThai;
+        }
+    });
+
+    private Task ChoiThuAsync() => LuongAsync(async () =>
+    {
+        if (_chiTiet is not { } v)
+            return;
+        var lan = _lanTai;
+        if (!await ChoBoThayDoiAsync() || lan != _lanTai)
+            return;
+        KetQuaKiemTraDTO? ketQua = null;
+        var daChoi = false;
+        if (!await ChayTrenVuAnAsync(v.MaVuAn, async ct =>
+            {
+                ketQua = await Cases.KiemTraAsync(v.MaVuAn, ct);
+                daChoi = (await Game.LayLichSuAsync(ct)).Exists(l => l.MaVuAn == v.MaVuAn);
+            }) || lan != _lanTai)
+            return;
+        var canhBao = new List<string>();
+        if (!ketQua!.HopLe)
+        {
+            _ketQua = ketQua;
+            canhBao.Add($"Vụ án còn {ketQua.Loi.Count} lỗi nhất quán nên có thể không chơi trọn vẹn được.");
+        }
+        if (!daChoi)
+            canhBao.Add("Chơi thử tạo một lượt chơi của riêng bạn: lượt này không tính vào bảng xếp hạng, và được xóa " +
+                        "cùng nếu sau này bạn xóa vụ án hoặc một nhân vật của vụ án.");
+        if (canhBao.Count > 0
+            && (!await HoiAsync(string.Join("\n\n", canhBao) + "\n\nTiếp tục chơi thử?", "Chơi thử") || lan != _lanTai))
+            return;
+        LuotChoiDTO? luot = null;
+        if (!await ChayTrenVuAnAsync(v.MaVuAn, async ct => luot = await Game.BatDauHoacTiepTucAsync(v.MaVuAn, ct))
+            || lan != _lanTai || DaRoi)
+            return;
+        // Đã hỏi bỏ thay đổi ở bước đầu: NavigationLock không hỏi lần hai. URL /quan-ly-vu-an/{mã} còn trong lịch sử nên
+        // nút Back của trình duyệt mở lại đúng vụ án này.
+        _boQuaKhoa = true;
+        DiToi(DuongDan.LuotChoi(luot!.MaLuotChoi));
+    });
+
+    private Task XoaVuAnAsync() => LuongAsync(async () =>
+    {
+        if (_chiTiet is not { } v)
+            return;
+        var lan = _lanTai;
+        if (!await HoiAsync($"Xóa vụ án \"{v.TenVuAn}\" cùng toàn bộ nhân vật, manh mối, dòng thời gian và các lượt " +
+                            "chơi thử của bạn?\nThao tác không thể hoàn tác.", "Xóa vụ án", nguyHiem: true)
+            || lan != _lanTai)
+            return;
+        await ChayTrenVuAnAsync(v.MaVuAn, async ct =>
+            {
+                await Cases.XoaVuAnAsync(v.MaVuAn, ct);
+                // Form chưa lưu bỏ theo vụ án (như bản desktop), nên về /quan-ly-vu-an không phải hỏi lại.
+                DongVuAn();
+                if (_maTheoUrl == v.MaVuAn)
+                {
+                    _maTheoUrl = null;
+                    DiToi(DuongDan.QuanLyVuAn, thayThe: true);
+                }
+            },
+            docLai: async ct => _dsVuAn = await Cases.LayVuAnCuaToiAsync(ct),
+            thongBao: "Đã xóa vụ án.");
+    });
+}

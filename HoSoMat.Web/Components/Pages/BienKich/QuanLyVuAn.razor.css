@@ -1,0 +1,233 @@
+/* Hai cột 200px | phần còn lại, cách 20px; dưới ~768px xếp chồng. */
+.bo-cuc {
+    display: grid;
+    grid-template-columns: 200px minmax(0, 1fr);
+    gap: 20px;
+    align-items: start;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.cot-trai,
+.cot-phai {
+    min-width: 0;
+}
+
+.tieu-de-ds {
+    margin: 1rem 0 .5rem;
+    font-size: 1rem;
+    font-weight: 600;
+}
+
+.ds-vu-an {
+    display: grid;
+    gap: 2px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.muc-vu-an {
+    display: block;
+    width: 100%;
+    padding: .4rem .55rem;
+    border: 1px solid transparent;
+    border-radius: .375rem;
+    background: none;
+    color: inherit;
+    text-align: left;
+}
+
+.muc-vu-an:hover:not(:disabled) {
+    background: var(--mau-the-trong);
+}
+
+.muc-vu-an[aria-current="true"] {
+    background: var(--mau-the);
+    border-color: var(--mau-vien);
+    box-shadow: inset 3px 0 0 var(--mau-dau-moc);
+}
+
+.muc-vu-an .ten {
+    display: block;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.muc-vu-an .phu {
+    display: block;
+    font-size: 12px;
+    color: var(--mau-phu);
+}
+
+.muc-vu-an:disabled {
+    cursor: default;
+}
+
+.cot-phai {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.thanh-cong-cu {
+    padding: 10px 14px;
+}
+
+.thanh-cong-cu h2 {
+    margin: 0 0 .2rem;
+    font-size: 20px;
+    overflow-wrap: anywhere;
+}
+
+.thanh-cong-cu p {
+    margin: 0 0 .5rem;
+}
+
+.nhan-trang-thai {
+    color: var(--mau-nhan-chu);
+    font-weight: 600;
+}
+
+.canh-bao {
+    color: var(--mau-canh-bao);
+    font-size: .8125rem;
+}
+
+.chon-trang-thai {
+    width: 140px;
+}
+
+/* Thẻ kết quả kiểm tra: nút Đóng ở góc phải, vùng cuộn cao tối đa 140px. */
+.the-kiem-tra {
+    position: relative;
+    padding: 10px 14px;
+}
+
+.nut-dong {
+    position: absolute;
+    top: 4px;
+    right: 6px;
+    padding: .25rem .5rem;
+}
+
+.ket-qua {
+    max-height: 140px;
+    overflow-y: auto;
+    padding-right: 3.5rem;
+}
+
+.ket-qua p {
+    margin: 0 0 .25rem;
+    font-size: .875rem;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+}
+
+.ket-qua .hop-le {
+    color: var(--mau-thanh-cong);
+}
+
+.ket-qua .loi {
+    color: var(--mau-loi);
+}
+
+.ket-qua .canh-bao {
+    color: var(--mau-canh-bao);
+}
+
+.ket-qua .chu-thich {
+    margin: .35rem 0 0;
+    font-size: 11px;
+    color: var(--mau-phu);
+}
+
+/* Cây 230px bên cạnh thẻ form. Cây dính trên màn hình khi form dài. */
+.khu-sua {
+    display: grid;
+    grid-template-columns: 230px minmax(0, 1fr);
+    gap: 10px;
+    align-items: start;
+}
+
+.khung-cay {
+    position: sticky;
+    top: 1rem;
+    max-height: calc(100vh - 2rem);
+    overflow: auto;
+    padding: 8px 6px;
+}
+
+.the-form {
+    min-width: 0;
+    padding: 14px;
+}
+
+.the-form h3 {
+    margin: 0 0 .35rem;
+    font-size: 1.1rem;
+    overflow-wrap: anywhere;
+}
+
+.the-form > .canh-bao {
+    margin: 0 0 .25rem;
+}
+
+.trong {
+    margin: 0;
+}
+
+.nut-them {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: .4rem 0 .25rem;
+}
+
+.nut-them .btn {
+    min-height: 28px;
+    padding: 3px 10px;
+}
+
+/* Chân form dính đáy màn hình khi form dài hơn màn hình: nút Lưu luôn trong tầm tay. */
+.chan-form {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+    margin: 14px -14px -14px;
+    padding: 10px 14px;
+    border-top: 1px solid var(--mau-vien);
+    border-radius: 0 0 .5rem .5rem;
+    background: var(--mau-the);
+}
+
+.nut-luu {
+    min-width: 80px;
+}
+
+.nut-xoa {
+    min-width: 70px;
+}
+
+@media (max-width: 991.98px) {
+    .khu-sua {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .khung-cay {
+        position: static;
+        max-height: 45vh;
+    }
+}
+
+@media (max-width: 767.98px) {
+    .bo-cuc {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 16px;
+    }
+}

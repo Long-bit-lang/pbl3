@@ -1,0 +1,62 @@
+@* Cây nội dung vụ án: danh sách lồng nhau, mỗi nút là một <button> nên bị khóa cùng fieldset của trang khi bận. Nút có
+   con thêm một nút mở/thu (aria-expanded); nút đang chọn có aria-current. Mở/thu chỉ đổi tập MoRong của trang. *@
+
+<ul class="cay">
+    @foreach (var nut in Nuts)
+    {
+        @VeNut(nut)
+    }
+</ul>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<QuanLyVuAnNut> Nuts { get; set; } = [];
+
+    [Parameter] public string? KhoaChon { get; set; }
+
+    /// <summary>Khóa các nút đang mở rộng. Trang giữ tập này qua các lần dựng lại cây; cây thêm/bớt khi bấm mở/thu.</summary>
+    [Parameter, EditorRequired] public HashSet<string> MoRong { get; set; } = [];
+
+    [Parameter] public EventCallback<QuanLyVuAnNut> KhiChon { get; set; }
+
+    private RenderFragment VeNut(QuanLyVuAnNut nut) =>
+        @<li @key="nut.Khoa">
+            <div class="hang">
+                @if (nut.Con.Count > 0)
+                {
+                    <button type="button" class="mo-thu" aria-expanded="@(MoRong.Contains(nut.Khoa) ? "true" : "false")"
+                            aria-label="@($"Mục con của {nut.Ten}")" @onclick="() => DaoMoRong(nut.Khoa)">
+                        <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false">
+                            <path d="M5.5 3 10.5 8 5.5 13" fill="none" stroke="currentColor" stroke-width="2" />
+                        </svg>
+                    </button>
+                }
+                else
+                {
+                    <span class="mo-thu" aria-hidden="true"></span>
+                }
+                <button type="button" class="chon" aria-current="@(nut.Khoa == KhoaChon ? "true" : null)"
+                        @onclick="() => KhiChon.InvokeAsync(nut)">
+                    @nut.Ten
+                    @if (nut.GhiChu is not null)
+                    {
+                        <span class="ghi-chu">@($" · {nut.GhiChu}")</span>
+                    }
+                </button>
+            </div>
+            @if (nut.Con.Count > 0 && MoRong.Contains(nut.Khoa))
+            {
+                <ul>
+                    @foreach (var con in nut.Con)
+                    {
+                        @VeNut(con)
+                    }
+                </ul>
+            }
+        </li>;
+
+    private void DaoMoRong(string khoa)
+    {
+        if (!MoRong.Remove(khoa))
+            MoRong.Add(khoa);
+    }
+}

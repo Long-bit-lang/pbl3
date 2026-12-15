@@ -1,0 +1,44 @@
+/* Nhãn nhỏ màu phụ phía trên mỗi ô, cách ô trước 10px. */
+.truong {
+    display: block;
+    margin-top: 10px;
+}
+
+.truong > span {
+    display: block;
+    margin-bottom: .2rem;
+    font-size: .8125rem;
+    color: var(--mau-phu);
+}
+
+.o-tuoi {
+    max-width: 8rem;
+}
+
+.o-gio {
+    max-width: 8rem;
+}
+
+.o-chon {
+    margin-top: 12px;
+}
+
+p {
+    margin: 0 0 .35rem;
+    overflow-wrap: anywhere;
+}
+
+.tinh-trang {
+    margin-top: .75rem;
+}
+
+.canh-bao {
+    color: var(--mau-canh-bao);
+    font-size: .8125rem;
+}
+
+.goi-y {
+    margin-top: .35rem;
+    font-size: .8125rem;
+    color: var(--mau-phu);
+}
