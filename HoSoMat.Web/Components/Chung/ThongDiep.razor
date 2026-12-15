@@ -1,0 +1,14 @@
+@* Dòng lỗi (đỏ) và dòng thông báo (xanh) của thao tác gần nhất trên trang. *@
+@if (!string.IsNullOrEmpty(Loi))
+{
+    <div class="alert alert-danger" role="alert">@Loi</div>
+}
+@if (!string.IsNullOrEmpty(ThongBao))
+{
+    <div class="alert alert-success" role="status">@ThongBao</div>
+}
+
+@code {
+    [Parameter] public string? Loi { get; set; }
+    [Parameter] public string? ThongBao { get; set; }
+}

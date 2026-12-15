@@ -138,3 +138,38 @@ h1:focus {
     right: .75rem;
     top: .5rem;
 }
+
+/* --- Hộp thoại xác nhận (KhungHopThoai) --- */
+.nen-hop-thoai {
+    position: fixed;
+    inset: 0;
+    z-index: 1050;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+    background: rgba(0, 0, 0, .45);
+}
+
+.hop-thoai {
+    width: 100%;
+    max-width: 480px;
+    padding: 1.25rem 1.5rem;
+    background: #fff;
+    border-radius: .5rem;
+    box-shadow: 0 .5rem 1.5rem rgba(0, 0, 0, .3);
+}
+
+.hop-thoai h2 {
+    font-size: 1.25rem;
+}
+
+.hop-thoai p {
+    white-space: pre-line;
+}
+
+.nut-hop-thoai {
+    display: flex;
+    justify-content: flex-end;
+    gap: .5rem;
+}

@@ -1,0 +1,66 @@
+@* Vẽ hộp thoại xác nhận của HopThoai (đặt một lần trong layout). *@
+@implements IDisposable
+@inject HopThoai HopThoai
+@inject NavigationManager Nav
+
+@if (HopThoai.CauHoi is { } cauHoi)
+{
+    <div class="nen-hop-thoai">
+        <div class="hop-thoai" role="alertdialog" aria-modal="true" aria-labelledby="hop-thoai-tieu-de"
+             aria-describedby="hop-thoai-noi-dung" @onkeydown="KhiBamPhim">
+            <h2 id="hop-thoai-tieu-de">@cauHoi.TieuDe</h2>
+            <p id="hop-thoai-noi-dung">@cauHoi.NoiDung</p>
+            <div class="nut-hop-thoai">
+                <button type="button" class="btn btn-outline-secondary" @ref="_nutHuy"
+                        @onclick="() => HopThoai.TraLoi(false)">Hủy</button>
+                <button type="button" class="btn @(cauHoi.NguyHiem ? "btn-danger" : "btn-primary")" @ref="_nutDongY"
+                        @onclick="() => HopThoai.TraLoi(true)">@cauHoi.NutDongY</button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private ElementReference _nutHuy;
+    private ElementReference _nutDongY;
+    private bool _canDatTieuDiem;
+
+    protected override void OnInitialized()
+    {
+        HopThoai.ThayDoi += KhiThayDoi;
+        Nav.LocationChanged += KhiChuyenTrang;
+    }
+
+    private void KhiThayDoi()
+    {
+        _canDatTieuDiem = HopThoai.CauHoi is not null;
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    // Rời trang khi hộp thoại còn mở: coi như Hủy để trang cũ không chạy tiếp thao tác.
+    private void KhiChuyenTrang(object? sender, LocationChangedEventArgs e)
+    {
+        if (HopThoai.CauHoi is not null)
+            HopThoai.TraLoi(false);
+    }
+
+    private void KhiBamPhim(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape")
+            HopThoai.TraLoi(false);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_canDatTieuDiem || HopThoai.CauHoi is not { } cauHoi)
+            return;
+        _canDatTieuDiem = false;
+        await (cauHoi.NguyHiem ? _nutHuy : _nutDongY).FocusAsync();
+    }
+
+    public void Dispose()
+    {
+        HopThoai.ThayDoi -= KhiThayDoi;
+        Nav.LocationChanged -= KhiChuyenTrang;
+    }
+}

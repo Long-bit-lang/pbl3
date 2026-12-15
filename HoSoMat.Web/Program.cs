@@ -10,6 +10,7 @@ using HoSoMat.DAL.Seed;
 using HoSoMat.DTO;
 using HoSoMat.Web;
 using HoSoMat.Web.Components;
+using HoSoMat.Web.Components.Chung;
 using HoSoMat.Web.XacThuc;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Components.Authorization;
@@ -59,6 +60,7 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
 builder.Services.AddAuthorization();
 builder.Services.AddCascadingAuthenticationState();
 builder.Services.AddScoped<AuthenticationStateProvider, XacThucMach>();
+builder.Services.AddScoped<HopThoai>();
 
 // Chặn dò mật khẩu và tạo tài khoản hàng loạt: mỗi nguồn (IPv4, khối IPv6 /64) tối đa 10 lần gửi biểu mẫu tài khoản
 // mỗi phút; đăng xuất không tính.
