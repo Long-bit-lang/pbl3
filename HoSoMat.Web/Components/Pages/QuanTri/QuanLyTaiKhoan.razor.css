@@ -1,0 +1,177 @@
+/* Hàng công cụ: tìm kiếm bên trái, "Tạo tài khoản" bên phải; màn hình hẹp thì xếp chồng. */
+.thanh-tim {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: .75rem 1rem;
+    margin-bottom: 1rem;
+}
+
+.tim fieldset {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: .5rem;
+}
+
+.thanh-tim .nhan-truong {
+    margin-top: 0;
+}
+
+.o-tu-khoa {
+    width: 260px;
+}
+
+.o-loc {
+    width: 180px;
+    margin-left: .5rem;
+}
+
+/* Nút viền xám nằm thẳng trên nền giấy: chữ #6c757d của Bootstrap chỉ đạt ~4.2:1, dùng màu chữ phụ (5.4:1). Rê chuột,
+   bấm thì giữ nền xám chữ trắng của Bootstrap. */
+.btn-outline-secondary:not(:hover):not(:active) {
+    color: var(--mau-phu);
+    border-color: var(--mau-phu);
+}
+
+@media (max-width: 575.98px) {
+    .tim,
+    .nut-mo-form {
+        width: 100%;
+    }
+
+    .o-tu-khoa {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .o-loc {
+        width: 100%;
+        margin-left: 0;
+    }
+}
+
+/* --- Form tạo tài khoản: hàng 1 thông tin đăng nhập, hàng 2 thông tin người dùng; hẹp thì một cột. --- */
+.form-tao {
+    margin-bottom: 1rem;
+}
+
+.form-tao h2 {
+    margin: 0;
+    font-size: 1.15rem;
+}
+
+.luoi-tao {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0 1rem;
+}
+
+@media (max-width: 767.98px) {
+    .luoi-tao {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+.loi-tao {
+    margin: .75rem 0 0;
+    color: var(--mau-loi);
+}
+
+.nut-form-tao {
+    display: flex;
+    justify-content: flex-end;
+    gap: .5rem;
+    margin-top: 1rem;
+}
+
+.nut-form-tao .btn {
+    min-width: 96px;
+}
+
+/* --- Bảng: cuộn trong khung của nó (như lưới của bản desktop) để thẻ thao tác luôn ở ngay dưới; tiêu đề cột dính. --- */
+.ket-qua p {
+    margin: 0 0 .5rem;
+}
+
+.khung-bang {
+    max-height: max(18rem, 60vh);
+    padding: 0;
+    overflow: auto;
+}
+
+.khung-bang thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background-color: var(--mau-the);
+    box-shadow: inset 0 -2px 0 var(--mau-vien);
+}
+
+.khung-bang tbody {
+    border-top-width: 0;
+}
+
+.khung-bang th,
+.khung-bang td {
+    padding-left: .6rem;
+    padding-right: .6rem;
+    white-space: nowrap;
+}
+
+/* Tên đăng nhập, họ tên, email dài (tới 100 ký tự) xuống dòng trong cột đủ rộng để đọc. */
+.khung-bang th[scope="row"],
+.khung-bang .chu-dai {
+    min-width: 9rem;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.phan-trang {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: .5rem 1rem;
+    margin-top: .75rem;
+}
+
+/* --- Thẻ thao tác trên tài khoản đang chọn --- */
+.the-thao-tac {
+    margin-top: 1rem;
+}
+
+.the-thao-tac h2 {
+    margin: 0 0 .75rem;
+    font-size: 1.15rem;
+    overflow-wrap: anywhere;
+}
+
+/* Nhận tiêu điểm bằng mã (vừa chọn dòng, nút vừa bấm bị khóa), không cần viền. */
+.the-thao-tac h2:focus,
+.the-thao-tac p:focus {
+    outline: none;
+}
+
+.hang-thao-tac {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem 1.5rem;
+}
+
+.chon-vai-tro {
+    width: 170px;
+}
+
+/* Hẹp: ô vai trò co lại để nút "Đổi vai trò" vẫn đứng cùng hàng với nó. */
+@media (max-width: 575.98px) {
+    .hang-thao-tac > .nhom-nut:last-child {
+        flex: 1 1 100%;
+    }
+
+    .chon-vai-tro {
+        flex: 1 1 8rem;
+        width: auto;
+    }
+}

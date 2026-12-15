@@ -1,0 +1,518 @@
+@page "/quan-tri/tai-khoan"
+@attribute [Authorize(Roles = VaiTroTen.QuanTri)]
+@inherits TrangCoBan
+@using HoSoMat.BLL.Validators
+@inject AdminService Admin
+@inject PhienLamViec Phien
+@inject HopThoai HopThoai
+
+<PageTitle>Quản lý tài khoản – Hồ Sơ Mật</PageTitle>
+
+<h1 id="tieu-de-trang">Quản lý tài khoản</h1>
+
+<ThongDiep DangBan="@(DangBan || DangTai)" Loi="@Loi" ThongBao="@ThongBao" KhiDong="XoaThongDiep" />
+
+<div class="thanh-tim">
+    @* Form tạo đang mở thì không tìm (như bản desktop): tạo xong thì bỏ bộ lọc và đọc lại bảng. *@
+    <form class="tim" role="search" aria-label="Tìm tài khoản" @onsubmit="TimAsync">
+        <fieldset disabled="@(DangBan || _dangTao)">
+            <div class="o-tu-khoa">
+                <label class="nhan-truong" for="tu-khoa">Tên đăng nhập, họ tên hoặc email</label>
+                <input id="tu-khoa" class="form-control" maxlength="100" enterkeyhint="search"
+                       @bind="_tuKhoa" @bind:event="oninput" />
+            </div>
+            <button type="submit" class="btn btn-outline-secondary">Tìm</button>
+            <div class="o-loc">
+                <label class="nhan-truong" for="loc-vai-tro">Vai trò</label>
+                <select id="loc-vai-tro" class="form-select" @bind="_locVaiTro" @bind:after="TimAsync">
+                    <option value="">Tất cả vai trò</option>
+                    @foreach (var vaiTro in VaiTroTen.TatCa)
+                    {
+                        <option value="@vaiTro">@HienThi.Chu(vaiTro)</option>
+                    }
+                </select>
+            </div>
+        </fieldset>
+    </form>
+    <button type="button" class="btn btn-primary nut-mo-form" disabled="@(DangBan || _dangTao)" @ref="_nutTao"
+            @onclick="MoFormTao">Tạo tài khoản</button>
+</div>
+
+@if (_dangTao)
+{
+    <form class="the form-tao" aria-labelledby="tieu-de-tao" @onsubmit="TaoAsync" @onkeydown="KhiBamPhimFormTao">
+        <h2 id="tieu-de-tao">Tạo tài khoản mới</h2>
+        <fieldset disabled="@DangBan">
+            <div class="luoi-tao">
+                <div>
+                    @* autocomplete tắt / new-password: trình duyệt không điền tài khoản của chính quản trị viên vào đây. *@
+                    <label class="nhan-truong" for="tao-ten">Tên đăng nhập</label>
+                    <input id="tao-ten" class="form-control" maxlength="@KiemTraTaiKhoan.TenDangNhapToiDa"
+                           autocomplete="off" autocapitalize="off" spellcheck="false"
+                           @bind="_tao.TenDangNhap" @bind:event="oninput" @ref="_oTenDangNhap" />
+                </div>
+                <div>
+                    <label class="nhan-truong" for="tao-mat-khau">Mật khẩu</label>
+                    <input id="tao-mat-khau" class="form-control" type="password" maxlength="@KiemTraTaiKhoan.MatKhauToiDa"
+                           autocomplete="new-password" @bind="_tao.MatKhau" @bind:event="oninput" />
+                </div>
+                <div>
+                    <label class="nhan-truong" for="tao-nhap-lai">Nhập lại mật khẩu</label>
+                    <input id="tao-nhap-lai" class="form-control" type="password" maxlength="@KiemTraTaiKhoan.MatKhauToiDa"
+                           autocomplete="new-password" @bind="_nhapLai" @bind:event="oninput" />
+                </div>
+                <div>
+                    <label class="nhan-truong" for="tao-ho-ten">Họ tên</label>
+                    <input id="tao-ho-ten" class="form-control" maxlength="@KiemTraTaiKhoan.HoTenToiDa" autocomplete="off"
+                           @bind="_tao.HoTen" @bind:event="oninput" />
+                </div>
+                <div>
+                    @* Ô chữ thường (không type="email"): lỗi định dạng do BLL báo bằng tiếng Việt như mọi lỗi khác. *@
+                    <label class="nhan-truong" for="tao-email">Email (không bắt buộc)</label>
+                    <input id="tao-email" class="form-control" maxlength="@KiemTraTaiKhoan.EmailToiDa" autocomplete="off"
+                           inputmode="email" @bind="_tao.Email" @bind:event="oninput" />
+                </div>
+                <div>
+                    <label class="nhan-truong" for="tao-vai-tro">Vai trò</label>
+                    <select id="tao-vai-tro" class="form-select" @bind="_tao.TenVaiTro">
+                        @foreach (var vaiTro in VaiTroTen.TatCa)
+                        {
+                            <option value="@vaiTro">@HienThi.Chu(vaiTro)</option>
+                        }
+                    </select>
+                </div>
+            </div>
+            @if (_loiTao is not null)
+            {
+                <p class="loi-tao" role="alert">@_loiTao</p>
+            }
+            <div class="nut-form-tao">
+                <button type="button" class="btn btn-outline-secondary" @onclick="HuyTao">Hủy</button>
+                <button type="submit" class="btn btn-primary">Tạo</button>
+            </div>
+        </fieldset>
+    </form>
+}
+
+@* Kết quả tìm kiếm báo cho trình đọc màn hình qua vùng role="status" (luôn có sẵn, chỉ chữ bên trong đổi). *@
+<div class="ket-qua" role="status">
+    @if (_ds is null)
+    {
+        @if (DangTai)
+        {
+            <p class="chu-phu">Đang tải…</p>
+        }
+    }
+    else if (_ds.Count == 0)
+    {
+        @if (!DangTai)
+        {
+            <p class="the trong">Chưa có tài khoản nào khớp với điều kiện tìm kiếm.</p>
+        }
+    }
+    else
+    {
+        <p class="chu-phu">Tìm thấy @_ds.Count.ToString("N0") tài khoản.</p>
+    }
+</div>
+
+@if (_ds is { Count: > 0 } ds)
+{
+    // Trạng thái, khóa tạm và nút Mở khóa tính theo giờ lúc vẽ: khóa tạm hết hạn thì lần vẽ sau không còn hiện.
+    var bayGio = DateTime.Now;
+    var dau = _trang * SoDongMoiTrang;
+    @* Lần tìm khác hay trang khác: dựng lại khung để bảng cuộn về đầu; đọc lại sau thao tác thì giữ chỗ đang xem. *@
+    <div class="the table-responsive khung-bang" @key="(_daTim, _trang)">
+        <table class="table table-sm table-striped align-middle mb-0 bang-chon">
+            <caption class="visually-hidden">Danh sách tài khoản</caption>
+            <thead>
+                <tr>
+                    <th scope="col">Tên đăng nhập</th>
+                    <th scope="col">Họ tên</th>
+                    <th scope="col">Email</th>
+                    <th scope="col">Vai trò</th>
+                    <th scope="col">Trạng thái</th>
+                    <th scope="col">Khóa tạm đến</th>
+                    <th scope="col">Đăng nhập cuối</th>
+                </tr>
+            </thead>
+            <tbody>
+                @for (var j = 0; j < SoDongMoiTrang && dau + j < ds.Count; j++)
+                {
+                    var tk = ds[dau + j];
+                    var chiSo = j;
+                    var khoaTam = KhoaTamDen(tk, bayGio);
+                    var (lop, trangThai) = !tk.TrangThai ? ("loi", "Bị khóa")
+                        : khoaTam is not null ? ("canh-bao", "Khóa tạm") : ("thanh-cong", "Hoạt động");
+                    <tr @key="tk.MaTaiKhoan" aria-current="@(tk.MaTaiKhoan == _chon?.MaTaiKhoan ? "true" : null)"
+                        @onclick="() => ChonDong(tk)">
+                        <th scope="row">
+                            <button type="button" class="nut-chon-dong" @ref="_nutDong[chiSo]">@tk.TenDangNhap</button>
+                        </th>
+                        <td class="chu-dai">@tk.HoTen</td>
+                        <td class="chu-dai">@(tk.Email ?? HienThi.KhongCo)</td>
+                        <td>@HienThi.Chu(tk.TenVaiTro)</td>
+                        <td><span class="huy-hieu @lop">@trangThai</span></td>
+                        <td>@(khoaTam?.ToString(DinhDangNgayGio) ?? HienThi.KhongCo)</td>
+                        <td>@(tk.LanDangNhapCuoi?.ToString(DinhDangNgayGio) ?? "Chưa đăng nhập")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    @if (SoTrang > 1)
+    {
+        <nav class="phan-trang" aria-label="Phân trang danh sách tài khoản">
+            <button type="button" class="btn btn-outline-secondary btn-sm" disabled="@(_trang == 0)" @ref="_nutTruoc"
+                    @onclick="() => DoiTrang(-1)">Trang trước</button>
+            <span role="status">Trang @(_trang + 1)/@SoTrang</span>
+            <button type="button" class="btn btn-outline-secondary btn-sm" disabled="@(_trang == SoTrang - 1)"
+                    @ref="_nutSau" @onclick="() => DoiTrang(1)">Trang sau</button>
+        </nav>
+    }
+}
+
+<section class="the the-thao-tac" aria-labelledby="@(_chon is null ? null : "tai-khoan-chon")">
+    @if (_chon is not { } chon)
+    {
+        <p class="chu-phu mb-0" tabindex="-1" @ref="_goiYThe">
+            Chọn một tài khoản trong bảng để khóa, đặt lại mật khẩu hoặc đổi vai trò.
+        </p>
+    }
+    else
+    {
+        var laToi = LaToi(chon);
+        <h2 id="tai-khoan-chon" tabindex="-1" @ref="_tieuDeThe">@chon.TenDangNhap – @chon.HoTen</h2>
+        @if (laToi)
+        {
+            @* Đặt lại mật khẩu của chính mình qua đây làm mất phiên đăng nhập này; trang Đổi mật khẩu thì cấp lại cookie. *@
+            <p class="chu-phu">
+                Đây là tài khoản của bạn. Đổi mật khẩu của bạn ở trang <a href="@DuongDan.DoiMatKhau">Đổi mật khẩu</a>.
+            </p>
+        }
+        <fieldset class="hang-thao-tac" disabled="@DangBan">
+            <div class="nhom-nut">
+                <button type="button" class="btn btn-danger" disabled="@(!CoTheKhoa(chon))" @onclick="KhoaAsync">Khóa</button>
+                <button type="button" class="btn btn-outline-secondary" disabled="@(!CoTheMoKhoa(chon))"
+                        @onclick="MoKhoaAsync">Mở khóa</button>
+                <button type="button" class="btn btn-outline-secondary" disabled="@laToi"
+                        @onclick="DatLaiMatKhauAsync">Đặt lại mật khẩu</button>
+            </div>
+            <div class="nhom-nut">
+                <label class="visually-hidden" for="vai-tro-moi">Vai trò mới</label>
+                <select id="vai-tro-moi" class="form-select chon-vai-tro" disabled="@laToi" @bind="_vaiTroMoi">
+                    @foreach (var vaiTro in VaiTroTen.TatCa)
+                    {
+                        <option value="@vaiTro">@HienThi.Chu(vaiTro)</option>
+                    }
+                </select>
+                <button type="button" class="btn btn-outline-secondary" disabled="@(!CoTheDoiVaiTro(chon))"
+                        @onclick="DoiVaiTroAsync">Đổi vai trò</button>
+            </div>
+        </fieldset>
+    }
+</section>
+
+@code {
+    private const int SoDongMoiTrang = 50;
+    private const string DinhDangNgayGio = "dd/MM/yyyy HH:mm";
+    private const string GhiChuPhien = "Các phiên đang mở của người này sẽ bị đăng xuất trong khoảng một phút.";
+
+    /// <summary>Bộ lọc của một lần tìm (từ khóa như đã gõ; vai trò rỗng = tất cả).</summary>
+    private sealed record BoLoc(string TuKhoa, string VaiTro);
+
+    private string _tuKhoa = "";
+    private string _locVaiTro = "";
+    // Bộ lọc của các dòng đang hiện: đọc lại sau thao tác dùng nó chứ không dùng chữ đang gõ mà chưa tìm, kẻo dòng vừa
+    // thao tác biến mất khỏi bảng.
+    private BoLoc _daTim = new("", "");
+    private List<TaiKhoanDTO>? _ds; // null: chưa đọc được lần nào
+    private int _trang; // trang đang xem, đếm từ 0
+    private TaiKhoanDTO? _chon;
+    private string _vaiTroMoi = "";
+    private CancellationTokenSource? _dangTai; // lần đọc bảng đang chạy; lần mới hủy lần này và bỏ kết quả của nó
+
+    private bool _dangTao;
+    private TaoTaiKhoanDTO _tao = new();
+    private string _nhapLai = "";
+    private string? _loiTao;
+
+    // Nơi đặt tiêu điểm sau lần vẽ tới (khi hết bận): phần vừa hiện ra, hay chỗ thay cho nút vừa bị khóa.
+    private Func<ElementReference?>? _tieuDiem;
+    private ElementReference _nutTao;
+    private ElementReference _oTenDangNhap;
+    private ElementReference _nutTruoc;
+    private ElementReference _nutSau;
+    private ElementReference _tieuDeThe;
+    private ElementReference _goiYThe;
+    private readonly ElementReference[] _nutDong = new ElementReference[SoDongMoiTrang];
+
+    private bool DangTai => _dangTai is not null;
+    private int SoTrang => ((_ds?.Count ?? 0) + SoDongMoiTrang - 1) / SoDongMoiTrang;
+
+    private static DateTime? KhoaTamDen(TaiKhoanDTO tk, DateTime bayGio) => tk.KhoaDen > bayGio ? tk.KhoaDen : null;
+
+    // Tài khoản của chính mình: khóa, đổi vai trò bị BLL từ chối; tự đặt lại mật khẩu ở đây thì mất phiên đăng nhập.
+    private bool LaToi(TaiKhoanDTO tk) => tk.MaTaiKhoan == Phien.NguoiDung?.MaTaiKhoan;
+
+    private bool CoTheKhoa(TaiKhoanDTO tk) => tk.TrangThai && !LaToi(tk);
+
+    private static bool CoTheMoKhoa(TaiKhoanDTO tk) => !tk.TrangThai || KhoaTamDen(tk, DateTime.Now) is not null;
+
+    private bool CoTheDoiVaiTro(TaiKhoanDTO tk) => !LaToi(tk) && _vaiTroMoi.Length > 0 && _vaiTroMoi != tk.TenVaiTro;
+
+    protected override Task OnInitializedAsync() => TimAsync();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // Đang bận thì nút, ô bị khóa; hộp thoại đang mở thì nó giữ tiêu điểm: chờ lần vẽ sau.
+        if (DaRoi || DangBan || HopThoai.CauHoi is not null || _tieuDiem is not { } timDich)
+            return;
+        _tieuDiem = null;
+        if (timDich() is { } dich)
+            await GoiJs.ThuAsync(() => dich.FocusAsync());
+    }
+
+    /// <summary>
+    /// «Tìm», Enter trong ô từ khóa, đổi bộ lọc vai trò, mở trang: lần tìm mới hủy lần đang chạy. Lỗi thì giữ bảng cũ.
+    /// </summary>
+    private async Task TimAsync()
+    {
+        if (DangBan || DangXuLy || _dangTao)
+            return;
+        XoaThongDiep();
+        try
+        {
+            await TaiBangAsync(new(_tuKhoa, _locVaiTro), null, trangCuaDongChon: false, KhiRoiTrang);
+        }
+        catch (Exception ex)
+        {
+            if (!DaRoi)
+                BaoLoi(ex);
+        }
+    }
+
+    /// <summary>
+    /// Đọc bảng theo <paramref name="boLoc"/> rồi chọn <paramref name="maChon"/> (null: giữ dòng đang chọn), bỏ chọn nếu
+    /// tài khoản không còn trong kết quả. <paramref name="trangCuaDongChon"/>: hiện trang chứa dòng được chọn (đọc lại sau
+    /// thao tác), không thì về trang đầu (lần tìm mới). Bị lần đọc mới hơn thay thì bỏ kết quả, không báo lỗi.
+    /// </summary>
+    private async Task TaiBangAsync(BoLoc boLoc, int? maChon, bool trangCuaDongChon, CancellationToken ct)
+    {
+        _dangTai?.Cancel();
+        using var tai = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        _dangTai = tai;
+        try
+        {
+            var ds = await Admin.TimTaiKhoanAsync(boLoc.TuKhoa, boLoc.VaiTro, tai.Token);
+            if (_dangTai != tai)
+                return;
+            var i = ds.FindIndex(t => t.MaTaiKhoan == (maChon ?? _chon?.MaTaiKhoan));
+            _ds = ds;
+            _daTim = boLoc;
+            Chon(i >= 0 ? ds[i] : null);
+            _trang = trangCuaDongChon && i >= 0 ? i / SoDongMoiTrang : 0;
+        }
+        catch when (_dangTai != tai)
+        {
+            // Lần đọc mới hơn đã thay lần này (hủy giữa lúc truy vấn chạy, SqlClient có thể ném SqlException chứ không
+            // phải OperationCanceledException): bỏ, lần mới tự báo lỗi của nó.
+        }
+        finally
+        {
+            if (_dangTai == tai)
+                _dangTai = null;
+        }
+    }
+
+    // Đọc lại bảng sau khi đã ghi: lỗi trả về thành câu báo, để dòng báo thành công không bị mất.
+    private async Task<string?> DocLaiAsync(BoLoc boLoc, int maChon, CancellationToken ct)
+    {
+        try
+        {
+            await TaiBangAsync(boLoc, maChon, trangCuaDongChon: true, ct);
+            return null;
+        }
+        catch (Exception ex) when (!DaRoi)
+        {
+            return MoTaLoi(ex);
+        }
+    }
+
+    // Ô chọn vai trò của thẻ thao tác luôn về vai trò hiện tại của dòng mỗi khi dòng được chọn thay đổi.
+    private void Chon(TaiKhoanDTO? tk)
+    {
+        _chon = tk;
+        _vaiTroMoi = tk?.TenVaiTro ?? "";
+    }
+
+    // Chọn xong thì tiêu điểm tới thẻ thao tác bên dưới bảng: người dùng bàn phím không phải Tab qua mọi dòng còn lại.
+    private void ChonDong(TaiKhoanDTO tk)
+    {
+        Chon(tk);
+        _tieuDiem = TieuDiemThe;
+    }
+
+    private ElementReference? TieuDiemThe() => _chon is null ? _goiYThe : _tieuDeThe;
+
+    private ElementReference? NutCuaDong(int maTaiKhoan)
+    {
+        var i = _ds?.FindIndex(t => t.MaTaiKhoan == maTaiKhoan) ?? -1;
+        return i >= 0 && i / SoDongMoiTrang == _trang ? _nutDong[i % SoDongMoiTrang] : null;
+    }
+
+    private void DoiTrang(int buoc)
+    {
+        _trang = Math.Clamp(_trang + buoc, 0, SoTrang - 1);
+        // Tới trang đầu/cuối thì nút vừa bấm bị khóa và mất tiêu điểm: chuyển sang nút còn lại, vẫn trong thanh phân trang.
+        if (_trang == 0 || _trang == SoTrang - 1)
+            _tieuDiem = () => buoc < 0 ? _nutSau : _nutTruoc;
+    }
+
+    /// <summary>
+    /// Ghi một thay đổi lên tài khoản rồi đọc lại bảng theo bộ lọc đã áp dụng và chọn lại tài khoản đó. Dòng của nó được
+    /// thay ngay bằng bản BLL trả về: đọc lại lỗi thì dòng và các nút vẫn đúng, dòng xanh giữ nguyên, lỗi hiện kèm.
+    /// </summary>
+    private async Task<bool> GhiAsync(Func<CancellationToken, Task<TaiKhoanDTO>> ghi, string thongBao)
+    {
+        string? loiDocLai = null;
+        var xong = await ChayVaVeAsync(async ct =>
+        {
+            var tk = await ghi(ct);
+            if (_ds?.FindIndex(t => t.MaTaiKhoan == tk.MaTaiKhoan) is int i and >= 0)
+            {
+                _ds[i] = tk;
+                Chon(tk);
+            }
+            loiDocLai = await DocLaiAsync(_daTim, tk.MaTaiKhoan, ct);
+        }, thongBao);
+        if (xong)
+            Loi = loiDocLai;
+        return xong;
+    }
+
+    // Khóa, Mở khóa, Đổi vai trò xong thì nút vừa bấm bị khóa (mất tiêu điểm): đưa tiêu điểm về tên tài khoản trên thẻ.
+    private Task KhoaAsync() => LuongAsync(async () =>
+    {
+        if (_chon is not { } tk || !CoTheKhoa(tk))
+            return;
+        if (!await HopThoai.XacNhanAsync(
+                $"Khóa tài khoản \"{tk.TenDangNhap}\"? Người này sẽ không đăng nhập được cho tới khi được mở khóa. {GhiChuPhien}",
+                "Khóa tài khoản", nguyHiem: true))
+            return;
+        if (await GhiAsync(ct => Admin.KhoaTaiKhoanAsync(tk.MaTaiKhoan, ct), $"Đã khóa tài khoản \"{tk.TenDangNhap}\"."))
+            _tieuDiem = TieuDiemThe;
+    });
+
+    private Task MoKhoaAsync() => LuongAsync(async () =>
+    {
+        if (_chon is not { } tk || !await HopThoai.XacNhanAsync($"Mở khóa tài khoản \"{tk.TenDangNhap}\"?", "Mở khóa tài khoản"))
+            return;
+        if (await GhiAsync(ct => Admin.MoKhoaTaiKhoanAsync(tk.MaTaiKhoan, ct), $"Đã mở khóa tài khoản \"{tk.TenDangNhap}\"."))
+            _tieuDiem = TieuDiemThe;
+    });
+
+    private Task DatLaiMatKhauAsync() => LuongAsync(async () =>
+    {
+        if (_chon is not { } tk || LaToi(tk))
+            return;
+        var matKhau = await HopThoai.NhapChuoiAsync($"Mật khẩu mới cho tài khoản \"{tk.TenDangNhap}\":", "Đặt lại mật khẩu",
+            doDaiToiDa: KiemTraTaiKhoan.MatKhauToiDa, laMatKhau: true);
+        if (matKhau is null)
+            return;
+        var nhapLai = await HopThoai.NhapChuoiAsync("Nhập lại mật khẩu mới để xác nhận. Mật khẩu cũ sẽ không dùng được nữa.",
+            "Xác nhận đặt lại mật khẩu", doDaiToiDa: KiemTraTaiKhoan.MatKhauToiDa, laMatKhau: true);
+        if (nhapLai is null)
+            return;
+        if (nhapLai != matKhau)
+        {
+            await HopThoai.LoiAsync("Hai lần nhập mật khẩu không khớp. Mật khẩu chưa được thay đổi.");
+            return;
+        }
+        await GhiAsync(ct => Admin.DatLaiMatKhauAsync(tk.MaTaiKhoan, matKhau, ct),
+            $"Đã đặt lại mật khẩu cho \"{tk.TenDangNhap}\". {GhiChuPhien}");
+    });
+
+    private Task DoiVaiTroAsync() => LuongAsync(async () =>
+    {
+        if (_chon is not { } tk || !CoTheDoiVaiTro(tk))
+            return;
+        var vaiTro = _vaiTroMoi;
+        var tenMoi = HienThi.Chu(vaiTro);
+        if (!await HopThoai.XacNhanAsync(
+                $"Đổi vai trò của \"{tk.TenDangNhap}\" từ \"{HienThi.Chu(tk.TenVaiTro)}\" sang \"{tenMoi}\"? {GhiChuPhien}",
+                "Đổi vai trò"))
+            return;
+        if (await GhiAsync(ct => Admin.DoiVaiTroAsync(tk.MaTaiKhoan, vaiTro, ct),
+                $"Đã đổi vai trò của \"{tk.TenDangNhap}\" thành \"{tenMoi}\"."))
+            _tieuDiem = TieuDiemThe;
+    });
+
+    private void MoFormTao()
+    {
+        if (DangBan || DangXuLy || _dangTao)
+            return;
+        XoaThongDiep();
+        _dangTao = true;
+        _tieuDiem = () => _oTenDangNhap;
+    }
+
+    // Đóng form và bỏ mọi chữ đã nhập: mật khẩu không nằm lại trong bộ nhớ của trang.
+    private void DongFormTao()
+    {
+        _dangTao = false;
+        _tao = new();
+        _nhapLai = "";
+        _loiTao = null;
+    }
+
+    private void HuyTao()
+    {
+        if (DangBan || !_dangTao)
+            return;
+        DongFormTao();
+        _tieuDiem = () => _nutTao;
+    }
+
+    private void KhiBamPhimFormTao(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape")
+            HuyTao();
+    }
+
+    private Task TaoAsync() => LuongAsync(async () =>
+    {
+        if (!_dangTao)
+            return;
+        _loiTao = null;
+        // Kiểm tra trước mọi luật của BLL, như bản desktop.
+        if (_tao.MatKhau != _nhapLai)
+        {
+            _loiTao = "Mật khẩu nhập lại không khớp.";
+            return;
+        }
+        var tao = _tao;
+        var maMoi = 0;
+        string? loiDocLai = null;
+        if (await ChayVaVeAsync(async ct =>
+            {
+                var moi = await Admin.TaoTaiKhoanAsync(tao, ct);
+                maMoi = moi.MaTaiKhoan;
+                DongFormTao();
+                ThongBao = $"Đã tạo tài khoản \"{moi.TenDangNhap}\".";
+                _tuKhoa = _locVaiTro = ""; // bỏ bộ lọc để tài khoản mới chắc chắn có trong bảng
+                loiDocLai = await DocLaiAsync(new("", ""), maMoi, ct);
+            }))
+        {
+            Loi = loiDocLai;
+            _tieuDiem = () => NutCuaDong(maMoi) ?? _nutTao; // đọc lại lỗi thì bảng chưa có dòng mới
+        }
+        else if (_dangTao)
+        {
+            // Lỗi của form hiện ngay trong form (form vẫn mở, giữ mọi chữ đã nhập), không ở dòng đầu trang.
+            _loiTao = Loi;
+            Loi = null;
+        }
+    });
+}
