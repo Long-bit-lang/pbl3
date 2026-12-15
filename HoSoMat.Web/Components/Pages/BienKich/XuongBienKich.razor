@@ -335,6 +335,9 @@
     {
         if (_locChon == LocHopLe)
             _locChon = null;
+        else if (_locChon is not null && !DangXuLy)
+            return Task.CompletedTask; // URL của một lần chọn lọc đã bị lần chọn sau thay: chờ URL đó, khỏi tải và sửa
+                                       // URL theo lựa chọn cũ (đè lên lựa chọn mới còn trên đường tới máy chủ)
         return DongBoAsync();
     }
 
@@ -609,7 +612,13 @@
         // như Hủy). Đồng ý thì không tự chuyển trang, kẻo đè lên lần chuyển trang họ vừa cho đi (có thể chưa tới máy
         // chủ), chỉ đưa trang về URL đang đứng: bấm lại chính Xưởng thì URL không đổi, không gì khác làm việc này.
         if (_hoiRoi is { } hoi && await hoi)
+        {
             await DongBoAsync();
+            // Bấm lại chính Xưởng: bản nháp vừa sinh không còn trên màn hình, dòng xanh chỉ chỗ tìm nó.
+            if (!DaRoi && MaDangXem != moi.MaBanNhap && ThongBao is not null)
+                ThongBao = $"Đã sinh bản nháp \"{XuongBienKichChiTiet.TenHoacMacDinh(moi.TenVuAn)}\": "
+                    + "chọn nó trong danh sách để đọc trước khi duyệt.";
+        }
         else
             await SauThaoTacAsync(truoc);
     });
@@ -673,8 +682,11 @@
             await TaiLaiSauKhiXongAsync(ma, "Đã lưu và kiểm tra lại bản nháp.");
         else
         {
-            _loiJson = Loi;
+            var loiLuu = _loiJson = Loi;
             await TaiLaiSauLoiAsync(ma, giuJson: true);
+            // Bản nháp vừa bị duyệt hay từ chối ở thẻ khác: chỗ sửa đã mất (giờ chỉ đọc), giữ lời giải thích ngay dưới ô.
+            if (_chiTiet is { ChiDoc: true } && MaDangXem == ma)
+                _loiJson = loiLuu;
         }
         await SauThaoTacAsync(truoc);
     });

@@ -227,6 +227,15 @@
     min-width: 70px;
 }
 
+/* Dưới 360px ba nút Lưu, Hủy thay đổi, Xóa với bề rộng tối thiểu không vừa một hàng: chân form cao thêm một hàng nút
+   và che ô có tiêu điểm. */
+@media (max-width: 359.98px) {
+    .nut-luu,
+    .nut-xoa {
+        min-width: 0;
+    }
+}
+
 @media (max-width: 991.98px) {
     .khu-sua {
         grid-template-columns: minmax(0, 1fr);
