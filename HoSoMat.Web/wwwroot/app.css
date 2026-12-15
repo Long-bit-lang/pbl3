@@ -235,6 +235,35 @@ h1:focus {
     padding: 1.5rem .5rem;
 }
 
+/* Thanh thẻ theo mẫu ARIA: <div class="thanh-the" role="tablist"> chứa các <button role="tab" aria-selected>;
+   chỉ thẻ đang chọn có tabindex 0, mũi tên trái/phải chuyển thẻ (xem LichSu.razor). */
+.thanh-the {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .25rem;
+    margin-bottom: 1rem;
+    border-bottom: 1px solid var(--mau-vien);
+}
+
+.thanh-the button {
+    margin-bottom: -1px;
+    padding: .5rem 1rem;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    background: none;
+    color: var(--mau-phu);
+    font-weight: 600;
+}
+
+.thanh-the button:hover {
+    color: var(--mau-chu);
+}
+
+.thanh-the button[aria-selected="true"] {
+    color: var(--mau-nhan-chu);
+    border-bottom-color: var(--mau-nhan);
+}
+
 /* Nhãn trạng thái dạng viên thuốc. */
 .huy-hieu {
     display: inline-block;

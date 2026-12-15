@@ -1,31 +1,3 @@
-/* Thanh thẻ: thẻ đang chọn chữ màu nhấn, gạch chân 2px đè lên vạch dưới của thanh. */
-.thanh-the {
-    display: flex;
-    flex-wrap: wrap;
-    gap: .25rem;
-    margin-bottom: 1rem;
-    border-bottom: 1px solid var(--mau-vien);
-}
-
-.thanh-the button {
-    margin-bottom: -1px;
-    padding: .5rem 1rem;
-    border: 0;
-    border-bottom: 2px solid transparent;
-    background: none;
-    color: var(--mau-phu);
-    font-weight: 600;
-}
-
-.thanh-the button:hover {
-    color: var(--mau-chu);
-}
-
-.thanh-the button[aria-selected="true"] {
-    color: var(--mau-nhan-chu);
-    border-bottom-color: var(--mau-nhan);
-}
-
 /* Cột tên đủ rộng để đọc; trên điện thoại bảng cuộn ngang trong khung của nó, không kéo cả trang. */
 .ten {
     min-width: 10rem;
