@@ -1,0 +1,134 @@
+@* Thẻ "Tổng quan" của bản nháp đang xem: nội dung JSON đọc thành chữ, ma_tam đã đổi thành tên. *@
+
+@if (ChiTiet.LoiDocJson is { } loiDoc)
+{
+    <p class="text-danger van-ban">@loiDoc</p>
+}
+
+<div class="the-trong">
+    @if (!string.IsNullOrWhiteSpace(ChiTiet.TomTat))
+    {
+        <p class="van-ban mb-0">@ChiTiet.TomTat</p>
+    }
+    <div class="nhan-truong">Bối cảnh</div>
+    <p class="van-ban mb-0">@ChiTiet.BoiCanh</p>
+    <div class="nhan-truong">Độ khó</div>
+    <span class="sao" role="img" aria-label="@($"Độ khó {ChiTiet.DoKho} trên 5")">@HienThi.Sao(ChiTiet.DoKho)</span>
+    <div class="nhan-truong">Đáp án</div>
+    <p class="van-ban mb-0">Nạn nhân: @ChiTiet.NanNhan</p>
+    <p class="van-ban mb-0">Hung thủ: <span class="hung-thu">@ChiTiet.HungThu</span></p>
+    <p class="van-ban mb-0">Động cơ: @ChiTiet.DongCo</p>
+    <details class="yeu-cau">
+        <summary>Yêu cầu đã gửi</summary>
+        <p class="chu-phu giu-khoang mb-0">@(ChiTiet.YeuCau.Length > 0 ? ChiTiet.YeuCau : "Không đọc được yêu cầu đã gửi của bản nháp này.")</p>
+    </details>
+</div>
+
+@* h3 cho từng phần, h4 cho tên nhân vật: h2 là tên vụ án ở đầu khung chi tiết. *@
+<h3>Nhân vật</h3>
+@if (ChiTiet.NhanVats.Count == 0)
+{
+    <p class="chu-phu">Chưa có nhân vật.</p>
+}
+else
+{
+    <ul class="ds">
+        @foreach (var nhanVat in ChiTiet.NhanVats)
+        {
+            <li class="the-trong">
+                <h4>@(nhanVat.HoTen.Length > 0 ? nhanVat.HoTen : "(chưa có)")</h4>
+                @if (nhanVat.VaiTro.Length > 0)
+                {
+                    <div class="vai-tro giu-khoang">@nhanVat.VaiTro</div>
+                }
+                @if (nhanVat.GioiThieu.Length > 0)
+                {
+                    <div class="chu-phu giu-khoang">@nhanVat.GioiThieu</div>
+                }
+                <p class="van-ban mb-0 mt-1">Tính cách: @nhanVat.TinhCach</p>
+                <p class="van-ban mb-0">Cách nói: @nhanVat.CachNoiChuyen</p>
+                @if (nhanVat.BiMats.Count > 0)
+                {
+                    <div class="nhan-truong">Bí mật</div>
+                    @CacDong(nhanVat.BiMats)
+                }
+                @if (nhanVat.KyUcs.Count > 0)
+                {
+                    <div class="nhan-truong">Ký ức</div>
+                    @CacDong(nhanVat.KyUcs)
+                }
+            </li>
+        }
+    </ul>
+}
+
+<h3>Địa điểm</h3>
+@CacMuc(ChiTiet.DiaDiems, "Chưa có địa điểm.")
+
+<h3>Manh mối</h3>
+@CacMuc(ChiTiet.ManhMois, "Chưa có manh mối.")
+
+<h3>Dòng thời gian</h3>
+@if (ChiTiet.SuKiens.Count == 0)
+{
+    <p class="chu-phu">Chưa có sự kiện.</p>
+}
+else
+{
+    @CacDong(ChiTiet.SuKiens)
+}
+
+@code {
+    private XuongBienKichChiTiet? _daVe;
+
+    /// <summary>Ảnh chụp bất biến của một lần chọn bản nháp: chỉ vẽ lại khi trang đưa ảnh khác.</summary>
+    [Parameter, EditorRequired] public XuongBienKichChiTiet ChiTiet { get; set; } = default!;
+
+    // Trang vẽ lại ở mỗi thao tác (bật tắt trạng thái bận...), còn nội dung ở đây chỉ đổi khi chọn hay tải lại bản nháp.
+    protected override bool ShouldRender() => !ReferenceEquals(_daVe, ChiTiet);
+
+    protected override void OnAfterRender(bool firstRender) => _daVe = ChiTiet;
+
+    // Dòng: nhãn đậm màu nhấn, nội dung, rồi ghi chú nhỏ.
+    private static RenderFragment CacDong(List<XuongBienKichDong> dongs) => __builder =>
+    {
+        <ul class="ds ds-dong">
+            @foreach (var dong in dongs)
+            {
+                <li>
+                    <div class="van-ban"><span class="nhan-dong">@dong.Nhan</span> @dong.NoiDung</div>
+                    @if (dong.GhiChu.Length > 0)
+                    {
+                        <div class="chu-phu ghi-chu giu-khoang">@dong.GhiChu</div>
+                    }
+                </li>
+            }
+        </ul>
+    };
+
+    // Thẻ mục: tên đậm, mô tả, thông tin phụ nhỏ.
+    private static RenderFragment CacMuc(List<XuongBienKichMuc> mucs, string khiTrong) => __builder =>
+    {
+        if (mucs.Count == 0)
+        {
+            <p class="chu-phu">@khiTrong</p>
+            return;
+        }
+        <ul class="ds">
+            @foreach (var muc in mucs)
+            {
+                <li class="the-trong">
+                    <div class="ten-muc">@muc.Ten</div>
+                    @if (!string.IsNullOrWhiteSpace(muc.MoTa))
+                    {
+                        <p class="van-ban mb-0">@muc.MoTa</p>
+                    }
+                    @if (muc.ThongTin.Length > 0)
+                    {
+                        <div class="chu-phu ghi-chu giu-khoang">@muc.ThongTin</div>
+                    }
+                </li>
+            }
+        </ul>
+    };
+}

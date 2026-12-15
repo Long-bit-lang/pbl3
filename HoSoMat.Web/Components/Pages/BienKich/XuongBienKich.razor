@@ -1,0 +1,804 @@
+@page "/xuong-bien-kich"
+@page "/xuong-bien-kich/{MaBanNhap:int}"
+@attribute [Authorize(Roles = VaiTroTen.BienKich)]
+@inherits TrangCoBan
+@inject DraftService Draft
+@inject HopThoai HopThoai
+
+<PageTitle>Xưởng biên kịch AI – Hồ Sơ Mật</PageTitle>
+<NavigationLock OnBeforeInternalNavigation="KhiSapRoiAsync" ConfirmExternalNavigation="@(DangSinh || JsonDaSua)" />
+
+<div class="dau-trang">
+    <h1>Xưởng biên kịch AI</h1>
+</div>
+
+<ThongDiep DangBan="DangBan" Loi="@Loi" ThongBao="@ThongBao" KhiDong="XoaThongDiep" />
+
+<div class="bo-cuc">
+    <section class="cot-trai" aria-label="Bản nháp của bạn">
+        <fieldset disabled="@DangBan">
+            <button type="button" class="btn btn-outline-secondary" @onclick="YeuCauMoi">+ Yêu cầu mới</button>
+            <select class="form-select" aria-label="Lọc bản nháp theo trạng thái" value="@(_locChon ?? LocHopLe)"
+                    @onchange="DoiLocAsync">
+                @foreach (var (ma, ten) in CacLoc)
+                {
+                    <option value="@ma">@ten</option>
+                }
+            </select>
+            @if (_dsBanNhap is null)
+            {
+                if (DangBan)
+                {
+                    <p class="chu-phu mb-0">Đang tải…</p>
+                }
+            }
+            else if (_dsBanNhap.Count == 0)
+            {
+                <p class="chu-phu mb-0">Chưa có bản nháp nào.</p>
+            }
+            else
+            {
+                <ul class="ds-ban-nhap">
+                    @foreach (var banNhap in _dsBanNhap)
+                    {
+                        <li @key="banNhap.MaBanNhap">
+                            <button type="button" class="ban-nhap"
+                                    aria-current="@(banNhap.MaBanNhap == MaDangXem ? "true" : null)"
+                                    @onclick="() => ChonBanNhapAsync(banNhap.MaBanNhap)">
+                                <span class="ten-ban-nhap">@XuongBienKichChiTiet.TenHoacMacDinh(banNhap.TenVuAn)</span>
+                                <span class="chu-phu nho">
+                                    @HienThi.Chu(banNhap.TrangThai) · @banNhap.NgayTao.ToString(DinhDangNgayGio)
+                                </span>
+                                @if (banNhap.KiemTra.HopLe)
+                                {
+                                    <span class="nho chu-dat">Đạt kiểm tra</span>
+                                }
+                                else if (banNhap.KiemTra.Loi.Count > 0)
+                                {
+                                    <span class="nho chu-loi">@banNhap.KiemTra.Loi.Count lỗi cần sửa</span>
+                                }
+                                else
+                                {
+                                    @* Chưa có kết quả kiểm tra: bản desktop hiện nhầm "0 lỗi cần sửa" màu đỏ. *@
+                                    <span class="chu-phu nho">Chưa có kết quả kiểm tra</span>
+                                }
+                            </button>
+                        </li>
+                    }
+                </ul>
+            }
+        </fieldset>
+    </section>
+
+    <div class="cot-phai">
+        @if (_huySinh is { } huySinh)
+        {
+            <section class="the dang-sinh" aria-labelledby="tieu-de-phai">
+                <h2 id="tieu-de-phai" tabindex="-1" @ref="_tieuDePhai">Agent biên kịch đang viết vụ án…</h2>
+                <p class="chu-phu">
+                    Việc này có thể mất vài phút, nhất là với mô hình chạy trên máy. Rời màn hình sẽ hủy yêu cầu.
+                </p>
+                <div class="thanh-cho" role="progressbar" aria-label="Đang sinh bản nháp"></div>
+                <XuongBienKichDongHo />
+                @* Ngoài vùng khóa lúc bận: đây là cách duy nhất để dừng việc đang chạy. *@
+                <button type="button" class="btn btn-danger nut-huy" disabled="@huySinh.IsCancellationRequested"
+                        @onclick="HuySinh">Hủy</button>
+            </section>
+        }
+        else if (_chiTiet is { } ct)
+        {
+            <fieldset disabled="@DangBan" @key="ct.BanNhap.MaBanNhap">
+                <section class="the dau-chi-tiet" aria-labelledby="tieu-de-phai">
+                    <h2 id="tieu-de-phai" tabindex="-1" @ref="_tieuDePhai">@ct.TenVuAn</h2>
+                    <p class="chu-phu mb-1">
+                        <span class="trang-thai">@HienThi.Chu(ct.BanNhap.TrangThai)</span>
+                        · tạo lúc @ct.BanNhap.NgayTao.ToString(DinhDangNgayGio)
+                    </p>
+                    @if (!string.IsNullOrWhiteSpace(ct.BanNhap.GhiChuDuyet))
+                    {
+                        <p class="ghi-chu-duyet van-ban">Ghi chú: @ct.BanNhap.GhiChuDuyet</p>
+                    }
+                    <div class="nhom-nut">
+                        @if (ct.ChoDuyet)
+                        {
+                            <button type="button" class="btn btn-primary" title="@LyDoChuaDuyet"
+                                    disabled="@(!ct.BanNhap.CoTheDuyet)" @onclick="DuyetAsync">Duyệt</button>
+                            @if (!ct.BanNhap.CoTheDuyet)
+                            {
+                                @* Trình duyệt không hiện title của nút bị khóa: ghi lý do ra ngoài. *@
+                                <span class="chu-phu ly-do">@LyDoChuaDuyet</span>
+                            }
+                            <button type="button" class="btn btn-danger" @onclick="TuChoiAsync">Từ chối</button>
+                        }
+                        @if (ct.BanNhap.MaVuAnTao is int maVuAn)
+                        {
+                            @if (DangBan)
+                            {
+                                <button type="button" class="btn btn-primary" disabled>Mở trong Quản lý vụ án</button>
+                            }
+                            else
+                            {
+                                <a class="btn btn-primary" href="@DuongDan.MoVuAn(maVuAn)">Mở trong Quản lý vụ án</a>
+                            }
+                        }
+                        <button type="button" class="btn btn-outline-secondary"
+                                title="Điền yêu cầu này vào form để sinh lại"
+                                @onclick="DungLaiYeuCauAsync">Dùng lại yêu cầu</button>
+                    </div>
+                </section>
+
+                @* Mẫu thẻ ARIA: chỉ thẻ đang chọn nằm trong thứ tự phím Tab, mũi tên trái/phải chuyển thẻ. *@
+                <div class="thanh-the" role="tablist" aria-label="Nội dung bản nháp" @onkeydown="KhiBamPhimThe">
+                    @foreach (var (loai, nhan) in CacThe(ct))
+                    {
+                        var dangChon = loai == _the;
+                        <button type="button" role="tab" id="the-@loai" aria-controls="khung-the"
+                                aria-selected="@(dangChon ? "true" : "false")" tabindex="@(dangChon ? "0" : "-1")"
+                                @ref="_nutThe[(int)loai]" @onclick="() => _the = loai">@nhan</button>
+                    }
+                </div>
+
+                <div class="khung-the" role="tabpanel" id="khung-the" aria-labelledby="the-@_the" tabindex="0">
+                    @switch (_the)
+                    {
+                        case The.TongQuan:
+                            <XuongBienKichTongQuan ChiTiet="ct" />
+                            break;
+
+                        case The.KiemTra:
+                            var kiemTra = ct.BanNhap.KiemTra;
+                            if (kiemTra.HopLe)
+                            {
+                                <p class="chu-dat">Đạt mọi luật nhất quán.</p>
+                            }
+                            else if (kiemTra.Loi.Count == 0 && kiemTra.CanhBao.Count == 0)
+                            {
+                                <p class="chu-phu">Chưa có kết quả kiểm tra.</p>
+                            }
+                            <ul class="ds-kiem-tra">
+                                @foreach (var loi in kiemTra.Loi)
+                                {
+                                    <li class="chu-loi van-ban">Lỗi: @loi</li>
+                                }
+                                @foreach (var canhBao in kiemTra.CanhBao)
+                                {
+                                    <li class="chu-canh-bao van-ban">Cảnh báo: @canhBao</li>
+                                }
+                            </ul>
+                            break;
+
+                        case The.Json:
+                            if (ct.ChiDoc)
+                            {
+                                <p class="chu-phu">Bản nháp đã duyệt hoặc từ chối nên chỉ xem được.</p>
+                            }
+                            <label class="visually-hidden" for="o-json">Nội dung JSON của bản nháp</label>
+                            @* Gửi về khi rời ô (change), không theo từng phím: JSON dài hàng chục KB mỗi lần gửi. *@
+                            <textarea id="o-json" class="form-control o-json" spellcheck="false" autocapitalize="off"
+                                      readonly="@ct.ChiDoc" @bind="_jsonSua"></textarea>
+                            if (ct.ChoDuyet)
+                            {
+                                <div class="nhom-nut mt-2">
+                                    <button type="button" class="btn btn-primary"
+                                            @onclick="LuuJsonAsync">Lưu &amp; kiểm tra lại</button>
+                                    <button type="button" class="btn btn-outline-secondary"
+                                            @onclick="KhoiPhucJson">Khôi phục bản đã lưu</button>
+                                </div>
+                            }
+                            break;
+                    }
+                </div>
+            </fieldset>
+        }
+        else if (MaBanNhap is not null && DangBan)
+        {
+            <p class="chu-phu">Đang tải…</p>
+        }
+        else
+        {
+            @* Không dùng <form>: Enter trong ô Thời đại không được vô tình gửi một yêu cầu AI dài vài phút. *@
+            <section class="the form-yeu-cau" aria-labelledby="tieu-de-phai">
+                <fieldset disabled="@DangBan">
+                    <h2 id="tieu-de-phai" tabindex="-1" @ref="_tieuDePhai">Yêu cầu sinh vụ án mới</h2>
+                    <p class="chu-phu">AI chỉ viết bản nháp. Bạn đọc lại, sửa nếu cần rồi mới duyệt thành vụ án.</p>
+
+                    <label class="nhan-truong" for="boi-canh">Bối cảnh *</label>
+                    <textarea id="boi-canh" class="form-control boi-canh" aria-required="true"
+                              aria-describedby="vi-du-boi-canh" maxlength="@DraftService.DoDaiBoiCanhYeuCauToiDa"
+                              @bind="_boiCanh"></textarea>
+                    <p id="vi-du-boi-canh" class="chu-phu nho mt-1 mb-0">
+                        Ví dụ: một đêm mưa tại biệt thự ngoại ô, chủ nhà được phát hiện đã chết trong thư phòng.
+                    </p>
+
+                    <label class="nhan-truong" for="thoi-dai">Thời đại</label>
+                    <input id="thoi-dai" class="form-control" list="cac-thoi-dai"
+                           maxlength="@DraftService.DoDaiThoiDaiToiDa" @bind="_thoiDai" />
+                    <datalist id="cac-thoi-dai">
+                        @foreach (var thoiDai in CacThoiDai)
+                        {
+                            <option value="@thoiDai"></option>
+                        }
+                    </datalist>
+
+                    <div class="hai-cot">
+                        <div>
+                            <label class="nhan-truong" for="so-nghi-pham">Số nghi phạm</label>
+                            <select id="so-nghi-pham" class="form-select" @bind="_soNghiPham">
+                                @for (var so = 3; so <= 5; so++)
+                                {
+                                    <option value="@so">@so</option>
+                                }
+                            </select>
+                        </div>
+                        <div>
+                            <label class="nhan-truong" for="do-kho">Độ khó</label>
+                            <select id="do-kho" class="form-select sao" @bind="_doKho">
+                                @for (var doKho = 1; doKho <= 5; doKho++)
+                                {
+                                    <option value="@doKho" aria-label="@($"{doKho} trên 5")">@HienThi.Sao(doKho)</option>
+                                }
+                            </select>
+                        </div>
+                    </div>
+
+                    <label class="nhan-truong" for="ghi-chu-them">Ghi chú thêm (không bắt buộc)</label>
+                    <textarea id="ghi-chu-them" class="form-control ghi-chu-them"
+                              maxlength="@DraftService.DoDaiGhiChuThemToiDa" @bind="_ghiChuThem"></textarea>
+
+                    <button type="button" class="btn btn-primary nut-sinh" @onclick="SinhAsync">Sinh bản nháp</button>
+                </fieldset>
+            </section>
+        }
+    </div>
+</div>
+
+@code {
+    private const string DinhDangNgayGio = "dd/MM/yyyy HH:mm";
+    private const string LyDoChuaDuyet = "Chỉ duyệt được bản nháp không còn lỗi nhất quán";
+
+    private static readonly (string Ma, string Ten)[] CacLoc =
+    [
+        ("", "Tất cả bản nháp"),
+        (TrangThaiBanNhap.ChoDuyet, "Chờ duyệt"),
+        (TrangThaiBanNhap.DaDuyet, "Đã duyệt"),
+        (TrangThaiBanNhap.TuChoi, "Từ chối"),
+    ];
+
+    private static readonly string[] CacThoiDai =
+        ["Hiện đại", "Thập niên 1990", "Thời Pháp thuộc", "Thời phong kiến", "Tương lai gần"];
+
+    private enum The { TongQuan, KiemTra, Json }
+
+    // Form yêu cầu: chỉ URL đổi thì Blazor dùng lại trang, nên chữ đã gõ còn nguyên như bản desktop.
+    private string _boiCanh = "";
+    private string _thoiDai = "Hiện đại";
+    private int _soNghiPham = 4;
+    private int _doKho = 3;
+    private string _ghiChuThem = "";
+
+    private List<BanNhapVuAnDTO>? _dsBanNhap; // null khi chưa tải được
+    private string _locDaTai = "";            // bộ lọc của _dsBanNhap
+    private XuongBienKichChiTiet? _chiTiet;   // bản nháp đang xem; null thì hiện form yêu cầu
+    private string _jsonDaLuu = "";
+    private string _jsonSua = "";
+    private The _the;
+    private (int? Ma, string Loc)? _daDongBo; // bản nháp và bộ lọc trên URL mà trang đã áp dụng
+    private string? _locChon;                 // bộ lọc vừa chọn trong lúc hỏi về JSON và chờ URL đổi theo
+    private CancellationTokenSource? _huySinh; // khác null khi agent đang viết
+    private bool _dangXuLy;                   // một luồng có hộp thoại (duyệt, từ chối, đổi lọc...) chưa xong
+    private bool _canTieuDiemPhai;            // khung bên phải vừa đổi: đưa tiêu điểm tới tiêu đề của nó
+    private bool _theChoTieuDiem;             // vừa đổi thẻ bằng phím mũi tên
+    private ElementReference _tieuDePhai;
+    private readonly ElementReference[] _nutThe = new ElementReference[3];
+
+    [Parameter] public int? MaBanNhap { get; set; }
+
+    /// <summary>
+    /// Bộ lọc trạng thái, giữ trên URL để Back từ Quản lý vụ án về đúng danh sách. Giá trị sửa tay không hợp lệ thì xem
+    /// như "Tất cả bản nháp", không làm hỏng trang.
+    /// </summary>
+    [SupplyParameterFromQuery(Name = "loc")] public string? Loc { get; set; }
+
+    private string LocHopLe => Loc is TrangThaiBanNhap.ChoDuyet or TrangThaiBanNhap.DaDuyet or TrangThaiBanNhap.TuChoi
+        ? Loc
+        : "";
+
+    private bool DangSinh => _huySinh is not null;
+    private int? MaDangXem => _chiTiet?.BanNhap.MaBanNhap;
+    private bool JsonDaSua => _chiTiet is { ChoDuyet: true } && _jsonSua != _jsonDaLuu;
+
+    private static (The Loai, string Nhan)[] CacThe(XuongBienKichChiTiet ct)
+        => [(The.TongQuan, "Tổng quan"), (The.KiemTra, ct.NhanTabKiemTra), (The.Json, "JSON")];
+
+    // Trình duyệt gửi ô nhiều dòng về với "\n", còn JSON lưu trên Windows xuống dòng bằng "\r\n": so cùng một kiểu.
+    private static string ChuanHoa(string? json) => (json ?? "").Replace("\r\n", "\n");
+
+    private static string DiaChi(int? ma, string loc)
+        => (ma is int m ? DuongDan.MoBanNhap(m) : DuongDan.XuongBienKich) + (loc.Length > 0 ? "?loc=" + loc : "");
+
+    protected override Task OnParametersSetAsync()
+    {
+        if (_locChon == LocHopLe)
+            _locChon = null;
+        return DongBoAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // Hộp thoại đang mở giữ tiêu điểm; khung đang tải thì chờ lần vẽ sau, khi tiêu đề của nó đã hiện.
+        if (DaRoi || HopThoai.CauHoi is not null || (DangBan && !DangSinh) || !(_canTieuDiemPhai || _theChoTieuDiem))
+            return;
+        var dich = _theChoTieuDiem ? _nutThe[(int)_the] : _tieuDePhai;
+        _canTieuDiemPhai = _theChoTieuDiem = false;
+        try
+        {
+            await dich.FocusAsync();
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or TaskCanceledException
+                                       or InvalidOperationException)
+        {
+            // Phần tử vừa bị thay hay mạch đã ngắt: chỉ mất tiện ích bàn phím, không có gì để báo.
+        }
+    }
+
+    /// <summary>
+    /// Đưa trang về đúng bản nháp và bộ lọc trên URL (Blazor dùng lại trang khi chỉ URL đổi). Gặp lúc đang bận thì
+    /// thôi: thao tác đang chạy gọi lại hàm này khi xong.
+    /// </summary>
+    private async Task DongBoAsync()
+    {
+        while (!DangBan && !DaRoi && _daDongBo != (MaBanNhap, LocHopLe))
+        {
+            var truoc = _daDongBo;
+            (int? Ma, string Loc) canDen = (MaBanNhap, LocHopLe);
+            _daDongBo = canDen;
+            var dangXem = MaDangXem;
+            if (canDen.Ma is null && _dsBanNhap is not null && _locDaTai == canDen.Loc)
+                HienBanNhap(null); // chỉ đóng chi tiết: danh sách đã đúng bộ lọc, không cần hỏi máy chủ
+            else
+            {
+                // Chỉ đổi bộ lọc thì giữ bản đang xem nếu nó còn trong danh sách mới, như bản desktop.
+                var chiDoiLoc = canDen.Ma is not null && truoc?.Ma == canDen.Ma && dangXem == canDen.Ma;
+                await ChayVaVeAsync(ct => MoTheoUrlAsync(canDen.Ma, canDen.Loc, chiDoiLoc, ct));
+            }
+            // Người dùng chuyển sang khung khác (lần mở đầu tiên thì để tiêu điểm ở h1).
+            if (truoc is not null && MaDangXem != dangXem)
+                _canTieuDiemPhai = true;
+            // Đã bỏ lọc hay đóng chi tiết: sửa URL theo, thay mục lịch sử để Back không về trạng thái sai.
+            if (_daDongBo != canDen && _daDongBo is { } daSua && !DaRoi)
+            {
+                DiToi(DiaChi(daSua.Ma, daSua.Loc), thayThe: true);
+                return;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Áp dụng URL: tải danh sách theo bộ lọc nếu cần rồi mở bản nháp (đọc mới từ máy chủ, có kiểm tra quyền) hoặc đóng
+    /// chi tiết. Bản nháp không khớp bộ lọc thì bỏ lọc, như bản desktop; khi đó _daDongBo đổi theo.
+    /// </summary>
+    private async Task MoTheoUrlAsync(int? ma, string loc, bool chiDoiLoc, CancellationToken ct)
+    {
+        if (_dsBanNhap is null || _locDaTai != loc)
+        {
+            _dsBanNhap = await Draft.LayDanhSachAsync(loc.Length > 0 ? loc : null, ct);
+            _locDaTai = loc;
+        }
+        if (ma is not int m || chiDoiLoc)
+        {
+            var conTrongDs = ma is int c ? _dsBanNhap.Find(b => b.MaBanNhap == c) : null;
+            HienBanNhap(conTrongDs);
+            if (ma is not null && conTrongDs is null)
+                _daDongBo = (null, loc);
+            return;
+        }
+        BanNhapVuAnDTO banNhap;
+        try
+        {
+            banNhap = await Draft.LayChiTietAsync(m, ct);
+        }
+        catch
+        {
+            HienBanNhap(null); // không tìm thấy, không phải của mình...: dòng lỗi và form yêu cầu
+            throw;
+        }
+        if (loc.Length > 0 && banNhap.TrangThai != loc)
+        {
+            _dsBanNhap = await Draft.LayDanhSachAsync(null, ct);
+            _locDaTai = "";
+            _daDongBo = (m, "");
+        }
+        HienBanNhap(banNhap);
+    }
+
+    /// <summary>
+    /// Đọc lại danh sách theo bộ lọc đang hiện rồi hiện bản nháp lấy từ đó (sau Sinh, Lưu, Duyệt, Từ chối, như bản desktop,
+    /// hay sau một lỗi). Bản nháp không có trong danh sách đã lọc thì bỏ lọc; không có cả trong danh sách đầy đủ thì đóng
+    /// chi tiết.
+    /// </summary>
+    private async Task TaiDanhSachAsync(int ma, CancellationToken ct, bool giuJson = false)
+    {
+        var loc = _locDaTai;
+        var ds = await Draft.LayDanhSachAsync(loc.Length > 0 ? loc : null, ct);
+        if (loc.Length > 0 && !ds.Exists(b => b.MaBanNhap == ma))
+        {
+            loc = "";
+            ds = await Draft.LayDanhSachAsync(null, ct);
+        }
+        _dsBanNhap = ds;
+        _locDaTai = loc;
+        var banNhap = ds.Find(b => b.MaBanNhap == ma);
+        HienBanNhap(banNhap, giuJson);
+        _daDongBo = (banNhap?.MaBanNhap, loc);
+    }
+
+    // Hiện một bản nháp (null: đóng chi tiết, hiện form). Sang bản khác thì về thẻ Tổng quan; ô JSON lấy lại nội dung đã
+    // lưu, trừ khi được giữ chỗ đang sửa (lưu lỗi) mà bản nháp vẫn sửa được.
+    private void HienBanNhap(BanNhapVuAnDTO? banNhap, bool giuJson = false)
+    {
+        var cungBan = banNhap is not null && banNhap.MaBanNhap == MaDangXem;
+        if (!cungBan)
+            _the = The.TongQuan;
+        _chiTiet = banNhap is null ? null : XuongBienKichChiTiet.Tu(banNhap);
+        _jsonDaLuu = ChuanHoa(banNhap?.NoiDungJson);
+        if (!(giuJson && cungBan && _chiTiet is { ChoDuyet: true }))
+            _jsonSua = _jsonDaLuu;
+        // Dòng trong danh sách theo cùng dữ liệu với chi tiết (tên, kết quả kiểm tra vừa đổi).
+        if (banNhap is not null && _dsBanNhap?.FindIndex(b => b.MaBanNhap == banNhap.MaBanNhap) is int i and >= 0)
+            _dsBanNhap[i] = banNhap;
+    }
+
+    // ChayAsync rồi vẽ lại ngay: trong luồng nhiều bước (hộp thoại, tải lại) Blazor chỉ tự vẽ lúc bắt đầu và lúc xong,
+    // nên trạng thái bận và kết quả từng bước phải tự đưa ra màn hình.
+    private Task<bool> ChayVaVeAsync(Func<CancellationToken, Task> thaoTac, string? thongBaoThanhCong = null)
+        => ChayAsync(ct =>
+        {
+            StateHasChanged();
+            return thaoTac(ct);
+        }, thongBaoThanhCong);
+
+    // Thao tác chính đã xong: đọc lại danh sách, giữ dòng báo thành công cả khi việc đọc lại lỗi (dòng đỏ hiện kèm).
+    private async Task TaiLaiSauKhiXongAsync(int ma, string thongBao)
+    {
+        if (!await ChayVaVeAsync(ct => TaiDanhSachAsync(ma, ct), thongBao) && !DaRoi)
+            ThongBao = thongBao;
+    }
+
+    // Thao tác vừa lỗi có thể vì bản nháp đã đổi ở thẻ khác (đã duyệt, đã từ chối): đọc lại để các nút đúng trạng thái,
+    // giữ dòng lỗi (và chỗ JSON đang sửa nếu bản nháp vẫn sửa được).
+    private async Task TaiLaiSauLoiAsync(int ma, bool giuJson = false)
+    {
+        if (DaRoi)
+            return;
+        var loi = Loi;
+        if (await ChayVaVeAsync(ct => TaiDanhSachAsync(ma, ct, giuJson)))
+            Loi = loi;
+    }
+
+    // Sau một thao tác: đưa URL theo bản nháp và bộ lọc đang hiện (bản vừa sinh, bộ lọc vừa bỏ...); trang không đổi gì
+    // thì áp dụng URL đã đổi trong lúc bận (vd nút Back).
+    private async Task SauThaoTacAsync((int? Ma, string Loc)? truoc)
+    {
+        if (DaRoi)
+            return;
+        if (_daDongBo != truoc && _daDongBo is { } dangHien && dangHien != (MaBanNhap, LocHopLe))
+        {
+            // Bản nháp mới thì thêm mục lịch sử (Back về form); còn lại chỉ sửa URL hiện tại.
+            DiToi(DiaChi(dangHien.Ma, dangHien.Loc), thayThe: dangHien.Ma is null || dangHien.Ma == MaBanNhap);
+            return;
+        }
+        await DongBoAsync();
+    }
+
+    // JSON sửa mà chưa lưu: hỏi trước khi bỏ. true khi không có gì để mất hoặc người dùng đồng ý bỏ (người gọi tự bỏ).
+    private async Task<bool> HoiBoJsonAsync()
+        => !JsonDaSua || await HopThoai.XacNhanAsync("Bạn đã sửa JSON nhưng chưa lưu. Bỏ các thay đổi đó?", "Chưa lưu",
+            nguyHiem: true);
+
+    // Mọi lần đổi URL đi qua đây (menu, Back, chọn bản nháp, Đăng xuất, trang tự chuyển): hỏi một lần rồi mới đi.
+    private async Task KhiSapRoiAsync(LocationChangingContext ctx)
+    {
+        try
+        {
+            if (DangSinh)
+            {
+                if (await HopThoai.XacNhanAsync("Đang sinh bản nháp, rời màn hình sẽ hủy việc này. Vẫn rời đi?",
+                        "Đang sinh bản nháp", nguyHiem: true))
+                    _huySinh?.Cancel(); // đọc lại trường: việc sinh có thể đã xong trong lúc hộp thoại mở
+                else
+                    ctx.PreventNavigation();
+            }
+            else if (JsonDaSua)
+            {
+                if (await HoiBoJsonAsync())
+                    _jsonSua = _jsonDaLuu; // đã đồng ý bỏ: không hỏi lại ở lần chuyển kế tiếp
+                else
+                    ctx.PreventNavigation();
+            }
+        }
+        catch (Exception ex)
+        {
+            // Lỗi lọt khỏi hàm này làm đứt cả mạch Blazor.
+            BaoLoi(ex);
+        }
+    }
+
+    private void YeuCauMoi()
+    {
+        if (DangBan || _dangXuLy || MaBanNhap is null)
+            return;
+        DiToi(DiaChi(null, LocHopLe)); // JSON chưa lưu (nếu có) được hỏi ở NavigationLock
+    }
+
+    private async Task ChonBanNhapAsync(int ma)
+    {
+        if (DangBan || _dangXuLy || ma == MaDangXem)
+            return; // bấm lại bản đang xem: không làm gì
+        if (ma != MaBanNhap)
+        {
+            DiToi(DiaChi(ma, LocHopLe)); // JSON chưa lưu (nếu có) được hỏi ở NavigationLock
+            return;
+        }
+        // URL đã là bản này mà chi tiết chưa mở được (lần tải trước lỗi): bấm lại để tải lại.
+        _daDongBo = null;
+        await DongBoAsync();
+    }
+
+    private async Task DoiLocAsync(ChangeEventArgs e)
+    {
+        var loc = e.Value as string ?? "";
+        if (DangBan || _dangXuLy || loc == LocHopLe)
+            return;
+        _dangXuLy = true;
+        _locChon = loc; // ô lọc giữ lựa chọn mới trong lúc hỏi; Hủy thì trả về bộ lọc cũ
+        try
+        {
+            if (await HoiBoJsonAsync() && !DaRoi)
+            {
+                _jsonSua = _jsonDaLuu; // đã đồng ý bỏ: NavigationLock không hỏi lại
+                DiToi(DiaChi(MaBanNhap, loc), thayThe: true);
+            }
+            else
+                _locChon = null;
+        }
+        finally
+        {
+            _dangXuLy = false;
+        }
+    }
+
+    private async Task SinhAsync()
+    {
+        if (DangBan || _dangXuLy || DangSinh)
+            return;
+        if (string.IsNullOrWhiteSpace(_boiCanh))
+        {
+            Loi = "Vui lòng nhập bối cảnh cho vụ án.";
+            ThongBao = null; // bản desktop để dòng xanh cũ nằm cạnh dòng đỏ
+            return;
+        }
+        var yeuCau = new YeuCauSinhVuAnDTO
+        {
+            BoiCanh = _boiCanh.Trim(),
+            ThoiDai = _thoiDai.Trim(),
+            SoNghiPham = _soNghiPham,
+            DoKho = _doKho,
+            GhiChuThem = string.IsNullOrWhiteSpace(_ghiChuThem) ? null : _ghiChuThem.Trim(),
+        };
+        _dangXuLy = true;
+        try
+        {
+            var truoc = _daDongBo;
+            var moi = await ChoAgentVietAsync(yeuCau);
+            if (moi is null || DaRoi)
+            {
+                await DongBoAsync(); // URL có thể đã đổi trong lúc sinh (người dùng đồng ý rời đi mà vẫn ở trang này)
+                return;
+            }
+            HienBanNhap(moi);
+            _daDongBo = (moi.MaBanNhap, _locDaTai);
+            await TaiLaiSauKhiXongAsync(moi.MaBanNhap, moi.KiemTra.HopLe
+                ? "Đã sinh bản nháp. Hãy đọc kỹ trước khi duyệt."
+                : "Đã sinh bản nháp nhưng còn lỗi nhất quán: hãy sửa ở tab JSON hoặc sinh lại.");
+            await SauThaoTacAsync(truoc);
+        }
+        finally
+        {
+            _dangXuLy = false;
+        }
+    }
+
+    // Chờ agent viết (nút Hủy và việc rời trang dừng được); null khi lỗi hay bị hủy, dòng thông báo đã được đặt.
+    private async Task<BanNhapVuAnDTO?> ChoAgentVietAsync(YeuCauSinhVuAnDTO yeuCau)
+    {
+        using var huy = CancellationTokenSource.CreateLinkedTokenSource(KhiRoiTrang);
+        _huySinh = huy;
+        _canTieuDiemPhai = true;
+        BanNhapVuAnDTO? moi = null;
+        try
+        {
+            await ChayVaVeAsync(async _ =>
+            {
+                try
+                {
+                    // Ngoài luồng của mạch: phần chạy đồng bộ của agent (dựng lời nhắc, đọc JSON dài) không giữ mạch, nên
+                    // nút Hủy và đồng hồ vẫn chạy.
+                    moi = await Task.Run(() => Draft.SinhBanNhapAsync(yeuCau, huy.Token), huy.Token);
+                }
+                catch (Exception ex) when (huy.IsCancellationRequested && ex is not OperationCanceledException)
+                {
+                    // Hủy giữa lúc đang đọc câu trả lời: HttpClient có thể ném IOException chứ không phải
+                    // OperationCanceledException. Báo "Đã hủy thao tác." chứ không phải lỗi.
+                    throw new OperationCanceledException(huy.Token);
+                }
+            });
+        }
+        finally
+        {
+            _huySinh = null;
+            _canTieuDiemPhai = true; // khung chờ biến mất cùng tiêu điểm: đưa tới bản nháp mới hay form
+        }
+        return moi;
+    }
+
+    // Được bấm cả lúc trang bận: chỉ hủy, không chạy thao tác nào.
+    private void HuySinh()
+    {
+        try
+        {
+            _huySinh?.Cancel();
+        }
+        catch (Exception ex)
+        {
+            BaoLoi(ex);
+        }
+    }
+
+    private async Task LuuJsonAsync()
+    {
+        if (DangBan || _dangXuLy || _chiTiet is not { ChoDuyet: true } ct)
+            return;
+        var ma = ct.BanNhap.MaBanNhap;
+        var json = _jsonSua;
+        var truoc = _daDongBo;
+        _dangXuLy = true;
+        try
+        {
+            // Máy chủ lưu JSON đã chuẩn hóa và trả về: ô JSON hiện đúng bản đó nên hết "đã sửa".
+            if (await ChayVaVeAsync(async t => HienBanNhap(await Draft.CapNhatNoiDungAsync(ma, json, t))))
+                await TaiLaiSauKhiXongAsync(ma, "Đã lưu và kiểm tra lại bản nháp.");
+            else
+                await TaiLaiSauLoiAsync(ma, giuJson: true);
+            await SauThaoTacAsync(truoc);
+        }
+        finally
+        {
+            _dangXuLy = false;
+        }
+    }
+
+    private void KhoiPhucJson()
+    {
+        if (!DangBan && !_dangXuLy)
+            _jsonSua = _jsonDaLuu;
+    }
+
+    private async Task DuyetAsync()
+    {
+        if (DangBan || _dangXuLy || _chiTiet is not { } ct || !ct.BanNhap.CoTheDuyet)
+            return;
+        if (JsonDaSua)
+        {
+            // Duyệt dùng JSON đã lưu: không để biên kịch tưởng chỗ vừa sửa đã vào vụ án.
+            Loi = "JSON đã sửa nhưng chưa lưu. Hãy bấm \"Lưu & kiểm tra lại\" hoặc \"Khôi phục bản đã lưu\" trước khi duyệt.";
+            ThongBao = null;
+            return;
+        }
+        var ma = ct.BanNhap.MaBanNhap;
+        _dangXuLy = true;
+        try
+        {
+            var dongY = await HopThoai.XacNhanAsync(
+                $"Duyệt bản nháp \"{ct.TenVuAn}\"?\n\nHệ thống sẽ tạo một vụ án mới (chưa xuất bản) từ nội dung này; " +
+                "bản nháp AI sau đó không sửa được nữa.", "Duyệt bản nháp");
+            if (!dongY || DaRoi || MaDangXem != ma)
+                return;
+            var truoc = _daDongBo;
+            var maVuAn = 0;
+            if (!await ChayVaVeAsync(async t => maVuAn = await Draft.DuyetAsync(ma, t)))
+            {
+                await TaiLaiSauLoiAsync(ma);
+                await SauThaoTacAsync(truoc);
+                return;
+            }
+            _canTieuDiemPhai = true; // nút Duyệt vừa biến mất cùng tiêu điểm
+            await TaiLaiSauKhiXongAsync(ma, "Đã duyệt bản nháp và tạo vụ án mới.");
+            if (DaRoi)
+                return;
+            StateHasChanged(); // bản nháp đã duyệt hiện sau hộp thoại
+            // Sửa URL (vd bỏ lọc "Chờ duyệt") chỉ sau khi hỏi: chuyển trang lúc hộp thoại mở sẽ đóng nó như bấm Hủy.
+            if (await HopThoai.XacNhanAsync("Đã tạo vụ án mới. Mở trong Quản lý vụ án ngay?", "Duyệt thành công"))
+                DiToi(DuongDan.MoVuAn(maVuAn));
+            else
+                await SauThaoTacAsync(truoc);
+        }
+        finally
+        {
+            _dangXuLy = false;
+        }
+    }
+
+    private async Task TuChoiAsync()
+    {
+        if (DangBan || _dangXuLy || _chiTiet is not { ChoDuyet: true } ct)
+            return;
+        var ma = ct.BanNhap.MaBanNhap;
+        _dangXuLy = true;
+        try
+        {
+            // Bản desktop từ chối mà không hỏi về JSON đang sửa, dù bản nháp từ chối rồi thì không sửa được nữa.
+            if (!await HoiBoJsonAsync() || DaRoi || MaDangXem != ma)
+                return;
+            var ghiChu = await HopThoai.NhapChuoiAsync(
+                "Lý do từ chối (không bắt buộc). Bản nháp đã từ chối thì không sửa hay duyệt được nữa.",
+                "Từ chối bản nháp", nhieuDong: true, doDaiToiDa: DraftService.DoDaiGhiChuDuyetToiDa);
+            if (ghiChu is null || DaRoi || MaDangXem != ma)
+                return;
+            var truoc = _daDongBo;
+            if (await ChayVaVeAsync(t => Draft.TuChoiAsync(ma, ghiChu, t)))
+            {
+                _canTieuDiemPhai = true; // nút Từ chối vừa biến mất cùng tiêu điểm
+                await TaiLaiSauKhiXongAsync(ma, "Đã từ chối bản nháp.");
+            }
+            else
+                await TaiLaiSauLoiAsync(ma, giuJson: true);
+            await SauThaoTacAsync(truoc);
+        }
+        finally
+        {
+            _dangXuLy = false;
+        }
+    }
+
+    private async Task DungLaiYeuCauAsync()
+    {
+        if (DangBan || _dangXuLy || _chiTiet is not { } ct)
+            return;
+        if (XuongBienKichChiTiet.DocYeuCau(ct.BanNhap.YeuCauDauVao) is not { } yeuCau)
+        {
+            // Bản desktop lặng lẽ không làm gì.
+            Loi = "Không đọc được yêu cầu đã gửi của bản nháp này.";
+            ThongBao = null;
+            return;
+        }
+        _dangXuLy = true;
+        try
+        {
+            if (!await HoiBoJsonAsync() || DaRoi || MaDangXem != ct.BanNhap.MaBanNhap)
+                return;
+            _jsonSua = _jsonDaLuu; // đã đồng ý bỏ: NavigationLock không hỏi lại
+            _boiCanh = yeuCau.BoiCanh ?? "";
+            _thoiDai = yeuCau.ThoiDai ?? "";
+            _soNghiPham = Math.Clamp(yeuCau.SoNghiPham, 3, 5);
+            _doKho = Math.Clamp(yeuCau.DoKho, 1, 5);
+            _ghiChuThem = yeuCau.GhiChuThem ?? "";
+            DiToi(DiaChi(null, LocHopLe));
+        }
+        finally
+        {
+            _dangXuLy = false;
+        }
+    }
+
+    private void KhiBamPhimThe(KeyboardEventArgs e)
+    {
+        // Alt/Cmd + mũi tên là phím Back của trình duyệt.
+        if (e.AltKey || e.MetaKey || e.CtrlKey)
+            return;
+        var buoc = e.Key switch { "ArrowRight" => 1, "ArrowLeft" => -1, _ => 0 };
+        if (buoc == 0)
+            return;
+        _the = (The)(((int)_the + buoc + 3) % 3);
+        _theChoTieuDiem = true;
+    }
+}

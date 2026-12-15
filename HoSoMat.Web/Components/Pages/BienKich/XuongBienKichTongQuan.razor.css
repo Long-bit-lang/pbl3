@@ -1,0 +1,78 @@
+.nhan-truong {
+    margin-top: 10px;
+    color: var(--mau-phu);
+    font-size: .8125rem;
+    font-weight: 600;
+}
+
+.sao {
+    color: var(--mau-nhan-chu);
+    letter-spacing: .1em;
+}
+
+.hung-thu {
+    color: var(--mau-loi);
+    font-weight: 600;
+}
+
+.yeu-cau {
+    margin-top: .75rem;
+}
+
+.yeu-cau summary {
+    color: var(--mau-phu);
+    font-size: .875rem;
+}
+
+h3 {
+    margin: 1.25rem 0 .5rem;
+    font-family: inherit;
+    font-size: 1rem;
+    font-weight: 600;
+}
+
+h4 {
+    margin: 0;
+    font-family: inherit;
+    font-size: 1rem;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.vai-tro {
+    color: var(--mau-canh-bao);
+    font-size: .8125rem;
+    font-weight: 600;
+}
+
+.ds {
+    display: grid;
+    gap: .5rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.ds-dong {
+    gap: .35rem;
+}
+
+.nhan-dong {
+    color: var(--mau-nhan-chu);
+    font-weight: 700;
+}
+
+.ten-muc {
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+
+.ghi-chu {
+    font-size: .75rem;
+}
+
+/* Các phần được nối bằng "  •  " như bản desktop: giữ hai dấu cách mỗi bên (HTML mặc định gộp lại), giữ xuống dòng. */
+.giu-khoang {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}

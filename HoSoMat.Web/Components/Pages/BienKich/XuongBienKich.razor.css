@@ -1,0 +1,244 @@
+/* Hai cột như bản desktop: danh sách bản nháp 250px | khung làm việc; điện thoại xếp chồng. */
+.bo-cuc {
+    display: grid;
+    grid-template-columns: 250px minmax(0, 1fr);
+    gap: 20px;
+    align-items: start;
+}
+
+/* fieldset chỉ để khóa cả vùng lúc bận: bỏ khung, lề và bề rộng tối thiểu mặc định của trình duyệt. */
+fieldset {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+/* Màn hình rộng: cột trái đứng yên khi cuộn chi tiết, danh sách tự cuộn khi dài. */
+.cot-trai {
+    position: sticky;
+    top: 1rem;
+}
+
+.cot-trai fieldset {
+    display: flex;
+    flex-direction: column;
+    gap: .5rem;
+}
+
+.ds-ban-nhap {
+    display: flex;
+    flex-direction: column;
+    gap: .35rem;
+    max-height: calc(100vh - 13rem);
+    margin: 0;
+    padding: 0 0 .1rem;
+    overflow-y: auto;
+    list-style: none;
+}
+
+.ban-nhap {
+    display: flex;
+    flex-direction: column;
+    gap: .1rem;
+    width: 100%;
+    padding: .45rem .6rem;
+    border: 1px solid var(--mau-vien);
+    border-radius: .375rem;
+    background: var(--mau-the);
+    color: inherit;
+    text-align: left;
+    overflow-wrap: anywhere;
+}
+
+.ban-nhap:hover {
+    background: var(--mau-the-trong);
+}
+
+.ban-nhap[aria-current] {
+    border-color: var(--mau-nhan);
+    box-shadow: 0 0 0 1px var(--mau-nhan);
+    background: var(--nen-canh-bao);
+}
+
+.ban-nhap:disabled {
+    cursor: default;
+}
+
+.ten-ban-nhap {
+    font-weight: 600;
+}
+
+.nho {
+    font-size: .75rem;
+}
+
+.chu-dat {
+    color: var(--mau-thanh-cong);
+}
+
+.chu-loi {
+    color: var(--mau-loi);
+}
+
+.chu-canh-bao {
+    color: var(--mau-canh-bao);
+    font-size: .8125rem;
+}
+
+h2 {
+    margin-bottom: .35rem;
+    font-size: 1.25rem;
+    overflow-wrap: anywhere;
+}
+
+/* Tiêu điểm được đặt bằng mã khi đổi khung (như h1), không cần viền. */
+h2:focus {
+    outline: none;
+}
+
+/* Khung chờ agent viết. */
+.dang-sinh {
+    padding: 28px 32px;
+    text-align: center;
+}
+
+.dang-sinh .thanh-cho {
+    max-width: 22rem;
+    margin: 1rem auto 0;
+}
+
+.nut-huy {
+    min-width: 100px;
+}
+
+/* Form yêu cầu. */
+.form-yeu-cau {
+    padding: 18px 24px;
+}
+
+.nhan-truong {
+    display: block;
+    margin: 10px 0 .25rem;
+    color: var(--mau-phu);
+    font-size: .875rem;
+    font-weight: 600;
+}
+
+.boi-canh {
+    min-height: 110px;
+}
+
+.ghi-chu-them {
+    min-height: 70px;
+}
+
+.hai-cot {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+}
+
+.sao {
+    color: var(--mau-nhan-chu);
+    letter-spacing: .1em;
+}
+
+.nut-sinh {
+    margin-top: 18px;
+}
+
+/* Chi tiết bản nháp. */
+.dau-chi-tiet {
+    margin-bottom: 1rem;
+    padding: 10px 14px;
+}
+
+.trang-thai {
+    color: var(--mau-nhan-chu);
+    font-weight: 600;
+}
+
+.ghi-chu-duyet {
+    margin-bottom: .5rem;
+    color: var(--mau-canh-bao);
+    font-size: .875rem;
+}
+
+.ly-do {
+    align-self: center;
+}
+
+/* Thanh thẻ: thẻ đang chọn chữ màu nhấn, gạch chân 2px đè lên vạch dưới của thanh. */
+.thanh-the {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .25rem;
+    margin-bottom: 1rem;
+    border-bottom: 1px solid var(--mau-vien);
+}
+
+.thanh-the button {
+    margin-bottom: -1px;
+    padding: .5rem 1rem;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    background: none;
+    color: var(--mau-phu);
+    font-weight: 600;
+}
+
+.thanh-the button:hover {
+    color: var(--mau-chu);
+}
+
+.thanh-the button[aria-selected="true"] {
+    color: var(--mau-nhan-chu);
+    border-bottom-color: var(--mau-nhan);
+}
+
+.ds-kiem-tra {
+    display: grid;
+    gap: .4rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.o-json {
+    min-height: 28rem;
+    font-family: Consolas, ui-monospace, monospace;
+    font-size: 13px;
+    resize: vertical;
+}
+
+@media (max-width: 767.98px) {
+    .bo-cuc {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 16px;
+    }
+
+    .cot-trai {
+        position: static;
+    }
+
+    .ds-ban-nhap {
+        max-height: 50vh;
+    }
+
+    .dang-sinh {
+        padding: 20px 16px;
+    }
+
+    .form-yeu-cau {
+        padding: 16px;
+    }
+
+    .thanh-the button {
+        padding: .5rem .6rem;
+    }
+
+    .o-json {
+        min-height: 18rem;
+    }
+}

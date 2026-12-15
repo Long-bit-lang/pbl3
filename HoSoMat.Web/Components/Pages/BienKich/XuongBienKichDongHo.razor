@@ -1,0 +1,32 @@
+@* Dòng "Đã chờ mm:ss" lúc agent biên kịch đang viết. Component riêng để mỗi giây chỉ vẽ lại dòng này, không vẽ lại cả
+   trang (danh sách bản nháp có thể dài). Đo bằng Stopwatch: chỉnh giờ máy chủ giữa chừng không làm số nhảy. *@
+@using System.Diagnostics
+@implements IDisposable
+
+<p class="da-cho" role="timer">@ChuDaCho(_daCho.Elapsed)</p>
+
+@code {
+    private readonly Stopwatch _daCho = Stopwatch.StartNew();
+    private readonly PeriodicTimer _nhip = new(TimeSpan.FromSeconds(1));
+
+    /// <summary>"Đã chờ 01:05". Phút không quay vòng ở 60: chờ hơn một giờ vẫn đọc đúng ("Đã chờ 62:05").</summary>
+    public static string ChuDaCho(TimeSpan cho) => $"Đã chờ {(int)cho.TotalMinutes:00}:{cho.Seconds:00}";
+
+    protected override void OnInitialized() => _ = DemGiayAsync();
+
+    // Dừng khi component bị bỏ: Dispose dừng nhịp nên WaitForNextTickAsync trả false.
+    private async Task DemGiayAsync()
+    {
+        try
+        {
+            while (await _nhip.WaitForNextTickAsync())
+                await InvokeAsync(StateHasChanged);
+        }
+        catch (ObjectDisposedException)
+        {
+            // Mạch vừa đóng đúng lúc vẽ lại: không còn trình duyệt để hiện.
+        }
+    }
+
+    public void Dispose() => _nhip.Dispose();
+}
