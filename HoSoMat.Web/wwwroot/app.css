@@ -264,6 +264,38 @@ h1:focus {
     border-bottom-color: var(--mau-nhan);
 }
 
+/* Bảng chọn một dòng (trang quản trị): <table class="table bang-chon">. Bấm vào dòng là chọn (chuột); ô đầu là
+   <th scope="row"> chứa <button type="button" class="nut-chon-dong"> cho bàn phím và trình đọc màn hình. Sự kiện gắn ở
+   <tr> (bấm nút cũng là bấm dòng). Dòng đang chọn có aria-current="true": nền vàng nhạt, vạch màu nhấn ở mép trái. */
+.bang-chon tbody tr {
+    cursor: pointer;
+}
+
+.bang-chon tbody tr[aria-current="true"] > * {
+    --bs-table-accent-bg: var(--nen-canh-bao);
+}
+
+.bang-chon tbody tr[aria-current="true"] > :first-child {
+    box-shadow: inset 4px 0 0 var(--mau-nhan), inset 0 0 0 9999px var(--bs-table-accent-bg);
+}
+
+.nut-chon-dong {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font-weight: 600;
+    text-align: start;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    overflow-wrap: anywhere;
+}
+
+.nut-chon-dong:focus-visible {
+    outline: 2px solid var(--mau-chu);
+    outline-offset: 2px;
+}
+
 /* Nhãn trạng thái dạng viên thuốc. */
 .huy-hieu {
     display: inline-block;
