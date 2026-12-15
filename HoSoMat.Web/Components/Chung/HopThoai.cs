@@ -53,13 +53,13 @@ public sealed class HopThoai
     }
 
     /// <summary>
-    /// Đóng hộp đang mở. <paramref name="traLoi"/> null là Hủy; khác null là Đồng ý hay Đóng (kèm chữ đã nhập). Bấm
-    /// đúp chỉ trả lời một lần: lần sau không còn hộp nào để đóng.
+    /// Đóng hộp <paramref name="cauHoi"/> nếu nó còn đang mở. <paramref name="traLoi"/> null là Hủy; khác null là Đồng
+    /// ý hay Đóng (kèm chữ đã nhập). Bấm đúp chỉ trả lời một lần: lần bấm thứ hai có thể tới sau khi hộp kế tiếp của
+    /// cùng luồng đã mở (mạng chậm), và nó không được trả lời thay cho hộp đó.
     /// </summary>
-    internal void TraLoi(string? traLoi)
+    internal void TraLoi(CauHoiHopThoai cauHoi, string? traLoi)
     {
-        var cho = _traLoi;
-        if (cho is null)
+        if (!ReferenceEquals(CauHoi, cauHoi) || _traLoi is not { } cho)
             return;
         _traLoi = null;
         CauHoi = null;

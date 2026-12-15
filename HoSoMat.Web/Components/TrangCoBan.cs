@@ -1,7 +1,9 @@
 using System.Data.Common;
 using HoSoMat.BLL.Exceptions;
+using HoSoMat.Web.Components.Chung;
 using Microsoft.AspNetCore.Components;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.JSInterop;
 
 namespace HoSoMat.Web.Components;
 
@@ -19,6 +21,8 @@ public abstract class TrangCoBan : ComponentBase, IDisposable
 
     [Inject] private ILoggerFactory NhatKy { get; set; } = default!;
 
+    [Inject] private IJSRuntime JsTrang { get; set; } = default!;
+
     [Inject] protected NavigationManager Nav { get; set; } = default!;
 
     /// <summary>Bị hủy khi trang bị bỏ (chuyển trang, đóng thẻ, mạch ngắt hẳn).</summary>
@@ -29,6 +33,9 @@ public abstract class TrangCoBan : ComponentBase, IDisposable
 
     /// <summary>Đang chạy một thao tác: trang khóa nút và ô nhập của mình.</summary>
     protected bool DangBan { get; private set; }
+
+    /// <summary>Một luồng thao tác (<see cref="LuongAsync"/>) chưa xong, kể cả lúc chờ hộp thoại.</summary>
+    protected bool DangXuLy { get; private set; }
 
     /// <summary>Dòng lỗi (đỏ) của thao tác gần nhất.</summary>
     protected string? Loi { get; set; }
@@ -72,6 +79,53 @@ public abstract class TrangCoBan : ComponentBase, IDisposable
             DangBan = false;
         }
         return false;
+    }
+
+    /// <summary>
+    /// <see cref="ChayAsync"/> trong một luồng nhiều bước (sau hộp thoại, tải lại): Blazor chỉ tự vẽ lúc sự kiện bắt
+    /// đầu và kết thúc, nên vẽ ngay để màn hình khóa trong lúc chờ. Khóa nút làm nút vừa bấm mất tiêu điểm: nhớ chỗ đó
+    /// rồi trả lại khi xong (hosomat.js chờ nút được bật lại; nút không còn thì đặt vào h1; trang tự đặt tiêu điểm nơi
+    /// khác thì thôi), để người dùng bàn phím không phải Tab lại từ đầu trang.
+    /// </summary>
+    protected async Task<bool> ChayVaVeAsync(Func<CancellationToken, Task> thaoTac, string? thongBaoThanhCong = null)
+    {
+        var dangChay = ChayAsync(ct =>
+        {
+            StateHasChanged();
+            return thaoTac(ct);
+        }, thongBaoThanhCong);
+        if (dangChay.IsCompleted)
+            return await dangChay;
+        _ = GoiJs.ThuAsync(() => JsTrang.InvokeVoidAsync("hoSoMat.nhoTieuDiem", KhiRoiTrang, true));
+        var xong = await dangChay;
+        _ = GoiJs.ThuAsync(() => JsTrang.InvokeVoidAsync("hoSoMat.traTieuDiem", KhiRoiTrang, true));
+        return xong;
+    }
+
+    /// <summary>
+    /// Chạy một luồng thao tác của người dùng (hỏi hộp thoại rồi một hay nhiều lần <see cref="ChayVaVeAsync"/>): bỏ qua
+    /// (trả false) khi đang bận hay một luồng khác còn dở, giữ <see cref="DangXuLy"/> tới khi xong để nút bấm lại trong
+    /// lúc chờ hộp thoại không mở luồng thứ hai; ngoại lệ lọt ra thành dòng lỗi thay vì làm sập mạch.
+    /// </summary>
+    protected async Task<bool> LuongAsync(Func<Task> luong)
+    {
+        if (DangBan || DangXuLy)
+            return false;
+        DangXuLy = true;
+        try
+        {
+            await luong();
+        }
+        catch (Exception ex)
+        {
+            if (!DaRoi)
+                BaoLoi(ex);
+        }
+        finally
+        {
+            DangXuLy = false;
+        }
+        return true;
     }
 
     /// <summary>

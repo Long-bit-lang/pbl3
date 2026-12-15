@@ -11,5 +11,8 @@
     <ProjectReference Include="..\HoSoMat.BLL\HoSoMat.BLL.csproj" />
     <ProjectReference Include="..\HoSoMat.AI\HoSoMat.AI.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="HoSoMat.Tests" />
+  </ItemGroup>
 
 </Project>

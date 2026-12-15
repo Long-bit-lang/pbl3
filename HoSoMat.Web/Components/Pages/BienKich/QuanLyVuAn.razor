@@ -193,7 +193,6 @@
     private bool _chuaLuuDuoc;
     private bool _mucDaMat; // lần đọc lại vừa đóng form đang sửa vì mục của nó không còn
 
-    private bool _dangXuLy; // một luồng thao tác đang chạy, kể cả lúc chờ hộp thoại
     private bool _boQuaKhoa; // lần chuyển trang kế tiếp đã được hỏi rồi (Chơi thử)
     private int _lanTai; // tăng mỗi lần mở/đóng vụ án: kết quả đọc cũ hơn bị bỏ
     private int? _maThamSo; // MaVuAn lần trước Blazor truyền vào
@@ -223,16 +222,13 @@
         if (!firstRender || DaRoi)
             return;
         _dotNet = DotNetObjectReference.Create(this);
-        try
+        // Phím tắt chỉ là tiện ích: không gắn được thì vẫn còn nút Lưu.
+        await GoiJs.ThuAsync(async () =>
         {
             await using var phimTat = await JS.InvokeAsync<IJSObjectReference>("import", KhiRoiTrang,
                 "./Components/Pages/BienKich/QuanLyVuAn.razor.js");
             await phimTat.InvokeVoidAsync("ganPhimTat", KhiRoiTrang, _khung, _dotNet);
-        }
-        catch (Exception ex) when (ex is JSDisconnectedException or JSException or OperationCanceledException)
-        {
-            // Phím tắt chỉ là tiện ích: mạch đã ngắt, đã rời trang hay tệp JS không tải được thì vẫn còn nút Lưu.
-        }
+        });
     }
 
     protected override void KhiRoi() => _dotNet?.Dispose();
@@ -243,7 +239,7 @@
     /// </summary>
     private async Task DongBoAsync()
     {
-        while (_canMo && !DangBan && !_dangXuLy && !DaRoi)
+        while (_canMo && !DangBan && !DangXuLy && !DaRoi)
         {
             _canMo = false;
             var ma = _maTheoUrl;
@@ -262,59 +258,11 @@
         }
     }
 
-    // Mọi thao tác của người dùng: bỏ qua khi đang bận hay một luồng khác còn dở (kể cả lúc chờ hộp thoại) và giữ cờ
-    // luồng tới khi xong; ngoại lệ lọt ra thành dòng lỗi thay vì làm sập mạch. Xong thì theo kịp URL nếu nó vừa đổi.
-    private async Task LuongAsync(Func<Task> luong)
+    // Mọi thao tác của người dùng chạy qua LuongAsync (TrangCoBan); xong thì theo kịp URL nếu nó vừa đổi.
+    private async Task LuongRoiDongBoAsync(Func<Task> luong)
     {
-        if (DangBan || _dangXuLy)
-            return;
-        _dangXuLy = true;
-        try
-        {
-            await luong();
-        }
-        catch (Exception ex)
-        {
-            if (!DaRoi)
-                BaoLoi(ex);
-        }
-        finally
-        {
-            _dangXuLy = false;
-        }
-        await DongBoAsync();
-    }
-
-    // ChayAsync bật DangBan ngay (trước lần chờ đầu tiên) nhưng không tự vẽ lại, và giữa một luồng (sau hộp thoại) Blazor
-    // cũng không tự vẽ: vẽ ngay để màn hình khóa trong lúc chờ BLL. Khóa fieldset làm nút vừa bấm mất tiêu điểm: nhớ chỗ
-    // đó rồi trả lại khi xong (hosomat.js chờ nút được bật lại; nút không còn thì đặt vào h1), để người dùng bàn phím không
-    // phải Tab lại từ đầu trang.
-    private async Task<bool> ChayVaVeAsync(Func<CancellationToken, Task> viec, string? thongBao = null)
-    {
-        var dangChay = ChayAsync(viec, thongBao);
-        if (dangChay.IsCompleted)
-            return await dangChay;
-        StateHasChanged();
-        _ = GoiJsAsync("hoSoMat.nhoTieuDiem");
-        var xong = await dangChay;
-        _ = GoiJsAsync("hoSoMat.traTieuDiem");
-        return xong;
-    }
-
-    // Lệnh JS chỉ là tiện ích, không ai chờ kết quả: mạch đã ngắt hay đã rời trang thì thôi, lỗi khác chỉ ghi nhật ký.
-    private async Task GoiJsAsync(string ham)
-    {
-        try
-        {
-            await JS.InvokeVoidAsync(ham, KhiRoiTrang);
-        }
-        catch (Exception ex) when (ex is JSDisconnectedException or OperationCanceledException)
-        {
-        }
-        catch (Exception ex)
-        {
-            _ = MoTaLoi(ex);
-        }
+        if (await LuongAsync(luong))
+            await DongBoAsync();
     }
 
     /// <summary>
@@ -525,7 +473,7 @@
             : Task.CompletedTask;
 
     // "+ Tạo vụ án": đóng vụ án đang mở, mở form "Vụ án mới" ở /quan-ly-vu-an.
-    private Task TaoVuAnAsync() => LuongAsync(async () =>
+    private Task TaoVuAnAsync() => LuongRoiDongBoAsync(async () =>
     {
         if (!await ChoBoThayDoiAsync())
             return;
@@ -542,7 +490,7 @@
     // Chọn vụ án = đổi URL: NavigationLock hỏi một lần nếu form có thay đổi chưa lưu, rồi OnParametersSetAsync mở nó.
     private Task ChonVuAnAsync(int ma)
     {
-        if (DangBan || _dangXuLy || ma == _chiTiet?.MaVuAn)
+        if (DangBan || DangXuLy || ma == _chiTiet?.MaVuAn)
             return Task.CompletedTask;
         if (ma != _maTheoUrl)
         {
@@ -554,7 +502,7 @@
         return DongBoAsync();
     }
 
-    private Task ChonNutAsync(QuanLyVuAnNut nut) => LuongAsync(async () =>
+    private Task ChonNutAsync(QuanLyVuAnNut nut) => LuongRoiDongBoAsync(async () =>
     {
         // Bấm lại nút đang chọn thì thôi, trừ khi đang mở form thêm mới từ nút đó: bấm để quay về nút.
         if (nut.Khoa == _khoaChon && _muc is { LaMoi: false })
@@ -569,7 +517,7 @@
     });
 
     // Mở form trống; cây vẫn chọn nút cũ, mục mới chỉ có nút trên cây khi đã lưu.
-    private Task ThemAsync(QuanLyVuAnThem them) => LuongAsync(async () =>
+    private Task ThemAsync(QuanLyVuAnThem them) => LuongRoiDongBoAsync(async () =>
     {
         var lan = _lanTai;
         if (_chiTiet is null || !await ChoBoThayDoiAsync() || lan != _lanTai)
@@ -579,7 +527,7 @@
 
     private void HuyThayDoi()
     {
-        if (DangBan || _dangXuLy)
+        if (DangBan || DangXuLy)
             return;
         if (TimNut(_khoaChon) is { } nut)
         {
@@ -590,7 +538,7 @@
         _chuaLuuDuoc = false;
     }
 
-    private Task LuuAsync() => LuongAsync(async () =>
+    private Task LuuAsync() => LuongRoiDongBoAsync(async () =>
     {
         if (_muc is not { CoTheLuu: true } muc)
             return;
@@ -627,7 +575,7 @@
             _chuaLuuDuoc = muc.DaSua;
     });
 
-    private Task XoaMucAsync() => LuongAsync(async () =>
+    private Task XoaMucAsync() => LuongRoiDongBoAsync(async () =>
     {
         if (_muc is not { CoTheXoa: true } muc || _chiTiet is not { } v)
             return;
@@ -645,7 +593,7 @@
     });
 
     // Kiểm tra trên dữ liệu đã lưu (thay đổi chưa lưu ở form không tính).
-    private Task KiemTraAsync() => LuongAsync(async () =>
+    private Task KiemTraAsync() => LuongRoiDongBoAsync(async () =>
     {
         if (_chiTiet is not { } v)
             return;
@@ -660,11 +608,11 @@
 
     private void DongKetQua()
     {
-        if (!DangBan && !_dangXuLy)
+        if (!DangBan && !DangXuLy)
             _ketQua = null;
     }
 
-    private Task DoiTrangThaiAsync() => LuongAsync(async () =>
+    private Task DoiTrangThaiAsync() => LuongRoiDongBoAsync(async () =>
     {
         if (_chiTiet is not { } v)
             return;
@@ -716,7 +664,7 @@
         }
     });
 
-    private Task ChoiThuAsync() => LuongAsync(async () =>
+    private Task ChoiThuAsync() => LuongRoiDongBoAsync(async () =>
     {
         if (_chiTiet is not { } v)
             return;
@@ -753,7 +701,7 @@
         DiToi(DuongDan.LuotChoi(luot!.MaLuotChoi));
     });
 
-    private Task XoaVuAnAsync() => LuongAsync(async () =>
+    private Task XoaVuAnAsync() => LuongRoiDongBoAsync(async () =>
     {
         if (_chiTiet is not { } v)
             return;

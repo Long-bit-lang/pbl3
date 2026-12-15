@@ -6,17 +6,24 @@
 
 @if (HopThoai.CauHoi is { } cauHoi)
 {
+    var nhap = cauHoi.Loai == LoaiHopThoai.NhapChuoi;
     <div class="nen-hop-thoai">
         @* aria-modal không chặn được Tab: Tab ra khỏi hộp sẽ chạm hai span này và bị đưa vòng về nút ở đầu kia. Span đầu
            cũng là lối Tab từ trang đi vào hộp, nên với hộp nguy hiểm nó dẫn tới Hủy chứ không tới nút nguy hiểm. *@
         <span tabindex="0" @onfocus="() => DatTieuDiemAsync(DiemDau(cauHoi))"></span>
-        @if (cauHoi.Loai == LoaiHopThoai.NhapChuoi)
-        {
-            <div class="hop-thoai" role="dialog" aria-modal="true" aria-labelledby="hop-thoai-tieu-de"
-                 @onkeydown="KhiBamPhim">
-                <h2 id="hop-thoai-tieu-de">@cauHoi.TieuDe</h2>
-                @* Enter trong ô một dòng gửi biểu mẫu (= Đồng ý); ô nhiều dòng thì Enter xuống dòng. *@
-                <form @onsubmit="() => HopThoai.TraLoi(_chuNhap)">
+        <div class="hop-thoai" role="@(nhap ? "dialog" : "alertdialog")" aria-modal="true"
+             aria-labelledby="hop-thoai-tieu-de" aria-describedby="@(nhap ? null : "hop-thoai-noi-dung")"
+             @onkeydown="e => KhiBamPhim(e, cauHoi)">
+            <h2 id="hop-thoai-tieu-de">@cauHoi.TieuDe</h2>
+            @* Mỗi nút trả lời đúng hộp đã vẽ ra nó (cauHoi), không phải hộp đang mở lúc lần bấm tới máy chủ. Enter trong ô
+               một dòng gửi biểu mẫu (= Đồng ý); ô nhiều dòng thì Enter xuống dòng. *@
+            <form @onsubmit="() => HopThoai.TraLoi(cauHoi, nhap ? _chuNhap : string.Empty)">
+                @if (!nhap)
+                {
+                    <p id="hop-thoai-noi-dung" class="@(cauHoi.Loai == LoaiHopThoai.Loi ? "text-danger" : null)">@cauHoi.NoiDung</p>
+                }
+                else
+                {
                     <label class="form-label" for="hop-thoai-o-nhap">@cauHoi.NoiDung</label>
                     @if (cauHoi.NhieuDong)
                     {
@@ -28,31 +35,18 @@
                         <input id="hop-thoai-o-nhap" class="form-control mb-3" maxlength="@cauHoi.DoDaiToiDa"
                                @bind="_chuNhap" @bind:event="oninput" @ref="_oNhap" />
                     }
-                    <div class="nut-hop-thoai">
-                        <button type="button" class="btn btn-outline-secondary" @ref="_nutHuy"
-                                @onclick="() => HopThoai.TraLoi(null)">Hủy</button>
-                        <button type="submit" class="btn btn-primary" @ref="_nutDongY">@cauHoi.NutDongY</button>
-                    </div>
-                </form>
-            </div>
-        }
-        else
-        {
-            <div class="hop-thoai" role="alertdialog" aria-modal="true" aria-labelledby="hop-thoai-tieu-de"
-                 aria-describedby="hop-thoai-noi-dung" @onkeydown="KhiBamPhim">
-                <h2 id="hop-thoai-tieu-de">@cauHoi.TieuDe</h2>
-                <p id="hop-thoai-noi-dung" class="@(cauHoi.Loai == LoaiHopThoai.Loi ? "text-danger" : null)">@cauHoi.NoiDung</p>
+                }
                 <div class="nut-hop-thoai">
-                    @if (cauHoi.Loai == LoaiHopThoai.XacNhan)
+                    @if (cauHoi.Loai is LoaiHopThoai.XacNhan or LoaiHopThoai.NhapChuoi)
                     {
                         <button type="button" class="btn btn-outline-secondary" @ref="_nutHuy"
-                                @onclick="() => HopThoai.TraLoi(null)">Hủy</button>
+                                @onclick="() => HopThoai.TraLoi(cauHoi, null)">Hủy</button>
                     }
-                    <button type="button" class="btn @(cauHoi.NguyHiem ? "btn-danger" : "btn-primary")" @ref="_nutDongY"
-                            @onclick="@(() => HopThoai.TraLoi(""))">@cauHoi.NutDongY</button>
+                    <button type="submit" class="btn @(cauHoi.NguyHiem ? "btn-danger" : "btn-primary")"
+                            @ref="_nutDongY">@cauHoi.NutDongY</button>
                 </div>
-            </div>
-        }
+            </form>
+        </div>
         <span tabindex="0" @onfocus="() => DatTieuDiemAsync(DiemCuoi(cauHoi))"></span>
     </div>
 }
@@ -84,16 +78,16 @@
     // đang đổi (FocusOnNavigate đặt tiêu điểm cho trang mới).
     private void KhiChuyenTrang(object? sender, LocationChangedEventArgs e)
     {
-        if (HopThoai.CauHoi is null)
+        if (HopThoai.CauHoi is not { } dangMo)
             return;
         _canTraTieuDiem = false;
-        HopThoai.TraLoi(null);
+        HopThoai.TraLoi(dangMo, null);
     }
 
-    private void KhiBamPhim(KeyboardEventArgs e)
+    private void KhiBamPhim(KeyboardEventArgs e, CauHoiHopThoai cauHoi)
     {
         if (e.Key == "Escape")
-            HopThoai.TraLoi(null); // hộp thông báo, báo lỗi: Esc cũng là Đóng
+            HopThoai.TraLoi(cauHoi, null); // hộp thông báo, báo lỗi: Esc cũng là Đóng
     }
 
     // Span đầu: Tab từ trang vào hộp, hay Shift+Tab từ phần tử đầu tiên của hộp (vòng về nút cuối).
@@ -107,6 +101,7 @@
         _ => _nutDongY,
     };
 
+    // Đặt hay trả tiêu điểm chỉ là tiện ích (GoiJs): khung nằm ngoài ErrorBoundary của trang, ngoại lệ lọt ra làm sập mạch.
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (HopThoai.CauHoi is { } cauHoi)
@@ -115,9 +110,9 @@
                 return;
             _canDatTieuDiem = false;
             _canTraTieuDiem = true; // trước khi chờ JS: hộp có thể đóng ngay trong lúc chờ
-            await ThuAsync(() => JS.InvokeVoidAsync("hoSoMat.nhoTieuDiem"));
+            await GoiJs.ThuAsync(() => JS.InvokeVoidAsync("hoSoMat.nhoTieuDiem"));
             if (cauHoi.Loai == LoaiHopThoai.NhapChuoi)
-                await ThuAsync(() => JS.InvokeVoidAsync("hoSoMat.chonHet", _oNhap));
+                await GoiJs.ThuAsync(() => JS.InvokeVoidAsync("hoSoMat.chonHet", _oNhap));
             else // Cố ý khác đặc tả (Enter = Đồng ý): hộp nguy hiểm đặt tiêu điểm ở Hủy để lỡ nhấn Enter thì chỉ là hủy.
                 await DatTieuDiemAsync(cauHoi.NguyHiem ? _nutHuy : _nutDongY);
         }
@@ -125,24 +120,11 @@
         {
             // Hộp đóng gỡ luôn nút có tiêu điểm: không trả lại thì tiêu điểm rơi về <body>, Tab chạy lại từ đầu trang.
             _canTraTieuDiem = false;
-            await ThuAsync(() => JS.InvokeVoidAsync("hoSoMat.traTieuDiem"));
+            await GoiJs.ThuAsync(() => JS.InvokeVoidAsync("hoSoMat.traTieuDiem"));
         }
     }
 
-    private Task DatTieuDiemAsync(ElementReference phanTu) => ThuAsync(() => phanTu.FocusAsync());
-
-    // Đặt hay trả tiêu điểm chỉ là tiện ích: khung nằm ngoài ErrorBoundary của trang, ngoại lệ lọt ra làm sập cả mạch.
-    private static async Task ThuAsync(Func<ValueTask> lenh)
-    {
-        try
-        {
-            await lenh();
-        }
-        catch (Exception ex) when (ex is JSDisconnectedException or JSException or TaskCanceledException)
-        {
-            // Mạch đã ngắt, trình duyệt không trả lời, phần tử vừa bị gỡ (hộp đã đóng) hay hosomat.js chưa tải.
-        }
-    }
+    private Task DatTieuDiemAsync(ElementReference phanTu) => GoiJs.ThuAsync(() => phanTu.FocusAsync());
 
     public void Dispose()
     {

@@ -42,6 +42,16 @@ h1:focus {
     outline: none;
 }
 
+/* Vòng tiêu điểm của Bootstrap (bóng mờ) chỉ đạt khoảng 1.9:1 trên nền giấy, dưới mức 3:1: thêm viền đậm khi dùng
+   bàn phím, giữ bóng mờ làm dấu hiệu phụ. */
+.btn:focus-visible,
+.form-control:focus-visible,
+.form-select:focus-visible,
+.form-check-input:focus-visible {
+    outline: 2px solid var(--mau-chu);
+    outline-offset: 2px;
+}
+
 /* --- Khung chính --- */
 .thanh-tren {
     display: flex;
@@ -186,6 +196,32 @@ h1:focus {
 .chu-phu {
     color: var(--mau-phu);
     font-size: .875rem;
+}
+
+/* Nhãn nhỏ phía trên một trường hay một mục thông tin. */
+.nhan-truong {
+    display: block;
+    margin: 10px 0 .25rem;
+    color: var(--mau-phu);
+    font-size: .8125rem;
+    font-weight: 600;
+}
+
+.chu-canh-bao {
+    color: var(--mau-canh-bao);
+    font-size: .8125rem;
+}
+
+/* Chữ màu nhấn (trạng thái vụ án, bản nháp). */
+.chu-nhan {
+    color: var(--mau-nhan-chu);
+    font-weight: 600;
+}
+
+/* Độ khó ★★★☆☆ (HienThi.Sao), bọc trong role="img" có aria-label. */
+.sao {
+    color: var(--mau-nhan-chu);
+    letter-spacing: .1em;
 }
 
 .van-ban {

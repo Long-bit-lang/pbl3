@@ -23,11 +23,6 @@
     margin-bottom: .5rem;
 }
 
-.sao {
-    color: var(--mau-nhan-chu);
-    letter-spacing: .1em;
-}
-
 /* Tóm tắt dài: tối đa 4 dòng, xem đủ khi rê chuột (title). */
 .tom-tat {
     display: -webkit-box;

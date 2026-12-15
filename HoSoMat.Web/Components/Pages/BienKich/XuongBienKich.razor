@@ -448,15 +448,6 @@
             _dsBanNhap[i] = banNhap;
     }
 
-    // ChayAsync rồi vẽ lại ngay: trong luồng nhiều bước (hộp thoại, tải lại) Blazor chỉ tự vẽ lúc bắt đầu và lúc xong,
-    // nên trạng thái bận và kết quả từng bước phải tự đưa ra màn hình.
-    private Task<bool> ChayVaVeAsync(Func<CancellationToken, Task> thaoTac, string? thongBaoThanhCong = null)
-        => ChayAsync(ct =>
-        {
-            StateHasChanged();
-            return thaoTac(ct);
-        }, thongBaoThanhCong);
-
     // Thao tác chính đã xong: đọc lại danh sách, giữ dòng báo thành công cả khi việc đọc lại lỗi (dòng đỏ hiện kèm).
     private async Task TaiLaiSauKhiXongAsync(int ma, string thongBao)
     {

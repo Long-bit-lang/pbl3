@@ -1,8 +1,10 @@
 // Vài tiện ích nhỏ cho các trang: khóa gửi lặp biểu mẫu tĩnh, và các hàm gọi qua IJSRuntime ("hoSoMat.<tên>").
 window.hoSoMat = (() => {
     let cuoiCung = null; // phần tử ngoài hộp thoại có tiêu điểm gần nhất
-    let truocHopThoai = null;
-    let lanMo = 0; // tăng mỗi lần hộp thoại mở: lần trả tiêu điểm của hộp trước (còn đang chờ) thì thôi
+    // Hộp thoại và trang (khóa nút trong lúc chờ) giữ chỗ riêng: một luồng có thể vừa hỏi hộp thoại vừa khóa nút, và
+    // lần trả của bên này không được lấy mất chỗ của bên kia.
+    let truocHopThoai = null, truocTrang = null;
+    let lanMo = 0; // tăng mỗi lần nhớ: lần trả tiêu điểm cũ hơn (còn đang chờ) thì thôi
     document.addEventListener('focusin', e => {
         if (!e.target.closest('.nen-hop-thoai')) cuoiCung = e.target;
     });
@@ -27,18 +29,19 @@ window.hoSoMat = (() => {
     });
 
     return {
-        // Hộp thoại vừa mở: nhớ nơi có tiêu điểm trước đó (nút vừa bấm có thể đã bị vô hiệu hóa nên lấy từ focusin).
-        nhoTieuDiem() {
-            truocHopThoai = cuoiCung;
+        // Hộp thoại vừa mở, hay trang (trang = true) vừa khóa nút trong lúc chờ: nhớ nơi có tiêu điểm trước đó (nút vừa
+        // bấm có thể đã bị vô hiệu hóa nên lấy từ focusin).
+        nhoTieuDiem(trang) {
+            if (trang) truocTrang = cuoiCung; else truocHopThoai = cuoiCung;
             lanMo++;
         },
 
-        // Hộp thoại vừa đóng: trả tiêu điểm về nơi cũ. Trang có thể chỉ bật lại nút đó ở lần vẽ sau nên chờ tối đa 1 giây;
-        // nơi cũ không còn thì đặt vào tiêu đề trang (không cuộn) để Tab đi tiếp từ trang chứ không từ đầu tài liệu.
-        // Người dùng đã tự đặt tiêu điểm nơi khác, hay một hộp thoại khác vừa mở, thì thôi.
-        traTieuDiem() {
-            const e = truocHopThoai, cuaLanMo = lanMo;
-            truocHopThoai = null;
+        // Hộp thoại vừa đóng, hay trang vừa xong việc: trả tiêu điểm về nơi cũ. Trang có thể chỉ bật lại nút đó ở lần vẽ
+        // sau nên chờ tối đa 1 giây; nơi cũ không còn thì đặt vào tiêu đề trang (không cuộn) để Tab đi tiếp từ trang chứ
+        // không từ đầu tài liệu. Người dùng hay trang đã đặt tiêu điểm nơi khác, hay vừa có lần nhớ mới, thì thôi.
+        traTieuDiem(trang) {
+            const e = trang ? truocTrang : truocHopThoai, cuaLanMo = lanMo;
+            if (trang) truocTrang = null; else truocHopThoai = null;
             let lan = 0;
             const thu = () => {
                 if (cuaLanMo !== lanMo || (document.activeElement && document.activeElement !== document.body)) return;

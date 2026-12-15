@@ -25,7 +25,14 @@ public sealed class XacThucMach(ILoggerFactory loggerFactory, AuthService auth)
         {
             return await auth.KhoiPhucPhienAsync(phien.MaTaiKhoan, phien.DauPhien, ct) is not null;
         }
-        catch (Exception ex) when (!ct.IsCancellationRequested)
+        catch (Exception ex) when (ct.IsCancellationRequested)
+        {
+            // Mạch đóng giữa lúc truy vấn: SqlClient ném SqlException ("Operation cancelled by user"), EF ném
+            // OperationCanceledException. Lớp cơ sở chỉ coi TaskCanceledException mang đúng token của nó là kết thúc êm;
+            // ngoại lệ khác bị ghi thành lỗi thật trong nhật ký.
+            throw new TaskCanceledException(null, ex, ct);
+        }
+        catch (Exception ex)
         {
             // CSDL trục trặc thoáng qua: giữ phiên, một phút sau kiểm tra lại. Lớp cơ sở coi ngoại lệ là phiên hỏng và
             // đăng xuất người dùng vì sự cố của máy chủ.
