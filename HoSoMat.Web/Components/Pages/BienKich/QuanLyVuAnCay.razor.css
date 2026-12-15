@@ -68,10 +68,6 @@ button.mo-thu:hover:not(:disabled),
     color: var(--mau-phu);
 }
 
-button:disabled {
-    cursor: default;
-}
-
 @media (prefers-reduced-motion: reduce) {
     .mo-thu svg {
         transition: none;

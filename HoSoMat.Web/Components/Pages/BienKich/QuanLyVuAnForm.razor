@@ -12,21 +12,21 @@
 
     case QuanLyVuAnMucThongTin tt:
         <label class="truong">
-            <span>Tên vụ án *</span>
+            <span class="nhan-truong">Tên vụ án *</span>
             <input class="form-control" autocomplete="off" maxlength="@CaseValidator.DoDaiTenVuAn"
                    @bind="tt.TenVuAn" @bind:after="SuaAsync" />
         </label>
         <label class="truong">
-            <span>Tóm tắt (hiện ở sảnh) *</span>
+            <span class="nhan-truong">Tóm tắt (hiện ở sảnh) *</span>
             <textarea class="form-control" style="height: 70px" maxlength="@CaseValidator.DoDaiTomTat"
                       @bind="tt.TomTat" @bind:after="SuaAsync"></textarea>
         </label>
         <label class="truong">
-            <span>Bối cảnh *</span>
+            <span class="nhan-truong">Bối cảnh *</span>
             <textarea class="form-control" style="height: 110px" @bind="tt.BoiCanh" @bind:after="SuaAsync"></textarea>
         </label>
         <label class="truong">
-            <span>Độ khó</span>
+            <span class="nhan-truong">Độ khó</span>
             <select class="form-select" @bind="tt.DoKho" @bind:after="SuaAsync">
                 @for (var i = 1; i <= 5; i++)
                 {
@@ -38,18 +38,14 @@
         if (!tt.LaMoi)
         {
             <label class="truong">
-                <span>Hung thủ (đáp án)</span>
+                <span class="nhan-truong">Hung thủ (đáp án)</span>
                 <select class="form-select" @bind="tt.MaHungThu" @bind:after="SuaAsync">
-                    <option value="">(Chưa chọn)</option>
-                    @foreach (var nv in NhanVats.Where(n => !n.LaNanNhan))
-                    {
-                        <option value="@nv.MaNhanVat">@nv.HoTen</option>
-                    }
+                    @LuaChon("(Chưa chọn)", NhanVats.Where(n => !n.LaNanNhan).Select(n => (n.MaNhanVat, n.HoTen)))
                 </select>
             </label>
         }
         <label class="truong">
-            <span>Động cơ gây án</span>
+            <span class="nhan-truong">Động cơ gây án</span>
             <textarea class="form-control" style="height: 60px" maxlength="@CaseValidator.DoDaiDongCo"
                       @bind="tt.DongCo" @bind:after="SuaAsync"></textarea>
         </label>
@@ -58,35 +54,40 @@
     case QuanLyVuAnMucNhanVat nv:
         if (nv.MaNhanVat is int maNv && VuAn?.MaHungThu == maNv)
         {
-            <p class="canh-bao">Nhân vật này đang được chọn làm hung thủ.</p>
+            <p class="chu-canh-bao">Nhân vật này đang được chọn làm hung thủ.</p>
         }
         <label class="truong">
-            <span>Họ tên *</span>
+            <span class="nhan-truong">Họ tên *</span>
             <input class="form-control" autocomplete="off" maxlength="@CaseValidator.DoDaiHoTen"
                    @bind="nv.HoTen" @bind:after="SuaAsync" />
         </label>
         <label class="truong">
-            <span>Tuổi (để trống nếu không rõ)</span>
-            <input class="form-control o-tuoi" autocomplete="off" inputmode="numeric" maxlength="3"
+            <span class="nhan-truong">Tuổi (để trống nếu không rõ)</span>
+            <input class="form-control o-tuoi" autocomplete="off" inputmode="numeric" maxlength="3" @ref="_oLoi"
+                   aria-invalid="@(LoiNhap is null ? null : "true")" aria-describedby="@(LoiNhap is null ? null : "loi-nhap")"
                    @bind="nv.Tuoi" @bind:after="SuaAsync" />
         </label>
+        if (LoiNhap is not null)
+        {
+            <p id="loi-nhap" class="loi-nhap">@LoiNhap</p>
+        }
         <label class="truong">
-            <span>Nghề nghiệp</span>
+            <span class="nhan-truong">Nghề nghiệp</span>
             <input class="form-control" autocomplete="off" maxlength="@CaseValidator.DoDaiNgheNghiep"
                    @bind="nv.NgheNghiep" @bind:after="SuaAsync" />
         </label>
         <label class="truong">
-            <span>Quan hệ với nạn nhân</span>
+            <span class="nhan-truong">Quan hệ với nạn nhân</span>
             <input class="form-control" autocomplete="off" maxlength="@CaseValidator.DoDaiQuanHeNanNhan"
                    @bind="nv.QuanHeNanNhan" @bind:after="SuaAsync" />
         </label>
         <label class="truong">
-            <span>Tính cách *</span>
+            <span class="nhan-truong">Tính cách *</span>
             <textarea class="form-control" style="height: 70px" maxlength="@CaseValidator.DoDaiTinhCach"
                       @bind="nv.TinhCach" @bind:after="SuaAsync"></textarea>
         </label>
         <label class="truong">
-            <span>Cách nói chuyện *</span>
+            <span class="nhan-truong">Cách nói chuyện *</span>
             <textarea class="form-control" style="height: 70px" maxlength="@CaseValidator.DoDaiCachNoiChuyen"
                       @bind="nv.CachNoiChuyen" @bind:after="SuaAsync"></textarea>
         </label>
@@ -95,7 +96,7 @@
             <span class="form-check-label">Đây là nạn nhân</span>
         </label>
         <label class="truong">
-            <span>Đường dẫn hình ảnh (không bắt buộc)</span>
+            <span class="nhan-truong">Đường dẫn hình ảnh (không bắt buộc)</span>
             <input class="form-control" autocomplete="off" maxlength="@CaseValidator.DoDaiHinhAnh"
                    @bind="nv.HinhAnh" @bind:after="SuaAsync" />
         </label>
@@ -104,11 +105,11 @@
     case QuanLyVuAnMucBiMat bm:
         <p class="chu-phu">@($"Bí mật của {TenNhanVat(bm.MaNhanVat)}")</p>
         <label class="truong">
-            <span>Nội dung *</span>
+            <span class="nhan-truong">Nội dung *</span>
             <textarea class="form-control" style="height: 120px" @bind="bm.NoiDung" @bind:after="SuaAsync"></textarea>
         </label>
         <label class="truong">
-            <span>Mức độ</span>
+            <span class="nhan-truong">Mức độ</span>
             <select class="form-select" @bind="bm.MucDo" @bind:after="SuaAsync">
                 <option value="1">1 – chuyện nhỏ, dễ lộ</option>
                 <option value="2">2 – đáng giấu</option>
@@ -116,13 +117,9 @@
             </select>
         </label>
         <label class="truong">
-            <span>Manh mối mở khóa</span>
+            <span class="nhan-truong">Manh mối mở khóa</span>
             <select class="form-select" @bind="bm.MaManhMoiMoKhoa" @bind:after="SuaAsync">
-                <option value="">(Không cần manh mối)</option>
-                @foreach (var m in ManhMois)
-                {
-                    <option value="@m.MaManhMoi">@m.TenManhMoi</option>
-                }
+                @LuaChon("(Không cần manh mối)", ManhMois)
             </select>
         </label>
         break;
@@ -130,12 +127,12 @@
     case QuanLyVuAnMucKyUc ku:
         <p class="chu-phu">@($"Ký ức của {TenNhanVat(ku.MaNhanVat)}")</p>
         <label class="truong">
-            <span>Chủ đề *</span>
+            <span class="nhan-truong">Chủ đề *</span>
             <input class="form-control" autocomplete="off" maxlength="@CaseValidator.DoDaiChuDeKyUc"
                    @bind="ku.ChuDe" @bind:after="SuaAsync" />
         </label>
         <label class="truong">
-            <span>Nội dung *</span>
+            <span class="nhan-truong">Nội dung *</span>
             <textarea class="form-control" style="height: 120px" @bind="ku.NoiDung" @bind:after="SuaAsync"></textarea>
         </label>
         <label class="form-check o-chon">
@@ -143,29 +140,25 @@
             <span class="form-check-label">Đúng sự thật (bỏ chọn: lời khai giả)</span>
         </label>
         <label class="truong">
-            <span>Chỉ nhắc tới khi người chơi đã có manh mối</span>
+            <span class="nhan-truong">Chỉ nhắc tới khi người chơi đã có manh mối</span>
             <select class="form-select" @bind="ku.MaManhMoiDieuKien" @bind:after="SuaAsync">
-                <option value="">(Không cần manh mối)</option>
-                @foreach (var m in ManhMois)
-                {
-                    <option value="@m.MaManhMoi">@m.TenManhMoi</option>
-                }
+                @LuaChon("(Không cần manh mối)", ManhMois)
             </select>
         </label>
         break;
 
     case QuanLyVuAnMucDiaDiem dd:
         <label class="truong">
-            <span>Tên địa điểm *</span>
+            <span class="nhan-truong">Tên địa điểm *</span>
             <input class="form-control" autocomplete="off" maxlength="@CaseValidator.DoDaiTenDiaDiem"
                    @bind="dd.TenDiaDiem" @bind:after="SuaAsync" />
         </label>
         <label class="truong">
-            <span>Mô tả</span>
+            <span class="nhan-truong">Mô tả</span>
             <textarea class="form-control" style="height: 120px" @bind="dd.MoTa" @bind:after="SuaAsync"></textarea>
         </label>
         <label class="truong">
-            <span>Đường dẫn hình ảnh (không bắt buộc)</span>
+            <span class="nhan-truong">Đường dẫn hình ảnh (không bắt buộc)</span>
             <input class="form-control" autocomplete="off" maxlength="@CaseValidator.DoDaiHinhAnh"
                    @bind="dd.HinhAnh" @bind:after="SuaAsync" />
         </label>
@@ -173,35 +166,31 @@
 
     case QuanLyVuAnMucManhMoi mm:
         <label class="truong">
-            <span>Tên manh mối *</span>
+            <span class="nhan-truong">Tên manh mối *</span>
             <input class="form-control" autocomplete="off" maxlength="@CaseValidator.DoDaiTenManhMoi"
                    @bind="mm.TenManhMoi" @bind:after="SuaAsync" />
         </label>
         <label class="truong">
-            <span>Mô tả *</span>
+            <span class="nhan-truong">Mô tả *</span>
             <textarea class="form-control" style="height: 100px" @bind="mm.MoTa" @bind:after="SuaAsync"></textarea>
         </label>
         <label class="truong">
-            <span>Loại</span>
+            <span class="nhan-truong">Loại</span>
             <select class="form-select" @bind="mm.Loai" @bind:after="SuaAsync">
-                @foreach (var loai in CacLoai)
+                @foreach (var loai in LoaiManhMoi.TatCa)
                 {
                     <option value="@loai">@HienThi.Chu(loai)</option>
                 }
             </select>
         </label>
         <label class="truong">
-            <span>Tìm thấy tại địa điểm</span>
+            <span class="nhan-truong">Tìm thấy tại địa điểm</span>
             <select class="form-select" @bind="mm.MaDiaDiem" @bind:after="SuaAsync">
-                <option value="">(Không có)</option>
-                @foreach (var d in DiaDiems)
-                {
-                    <option value="@d.MaDiaDiem">@d.TenDiaDiem</option>
-                }
+                @LuaChon("(Không có)", DiaDiems)
             </select>
         </label>
         <label class="truong">
-            <span>Nhân vật cung cấp (lời khai)</span>
+            <span class="nhan-truong">Nhân vật cung cấp (lời khai)</span>
             <select class="form-select" @bind="mm.MaNhanVatNguon" @bind:after="SuaAsync">
                 <option value="">(Không có)</option>
                 @* Nạn nhân không khai được; nạn nhân đã là nguồn từ trước vẫn được liệt kê để không mất dữ liệu cũ. *@
@@ -220,32 +209,30 @@
 
     case QuanLyVuAnMucSuKien sk:
         <label class="truong">
-            <span>Thời điểm (HH:mm) *</span>
-            <input class="form-control o-gio" autocomplete="off" maxlength="5" @bind="sk.ThoiDiem" @bind:after="SuaAsync" />
+            <span class="nhan-truong">Thời điểm (HH:mm) *</span>
+            <input class="form-control o-gio" autocomplete="off" maxlength="5" @ref="_oLoi"
+                   aria-invalid="@(LoiNhap is null ? null : "true")" aria-describedby="@(LoiNhap is null ? null : "loi-nhap")"
+                   @bind="sk.ThoiDiem" @bind:after="SuaAsync" />
         </label>
+        if (LoiNhap is not null)
+        {
+            <p id="loi-nhap" class="loi-nhap">@LoiNhap</p>
+        }
         <label class="truong">
-            <span>Mô tả *</span>
+            <span class="nhan-truong">Mô tả *</span>
             <textarea class="form-control" style="height: 90px" maxlength="@CaseValidator.DoDaiMoTaSuKien"
                       @bind="sk.MoTa" @bind:after="SuaAsync"></textarea>
         </label>
         <label class="truong">
-            <span>Nhân vật</span>
+            <span class="nhan-truong">Nhân vật</span>
             <select class="form-select" @bind="sk.MaNhanVat" @bind:after="SuaAsync">
-                <option value="">(Không có)</option>
-                @foreach (var nhanVat in NhanVats)
-                {
-                    <option value="@nhanVat.MaNhanVat">@nhanVat.HoTen</option>
-                }
+                @LuaChon("(Không có)", NhanVats.Select(n => (n.MaNhanVat, n.HoTen)))
             </select>
         </label>
         <label class="truong">
-            <span>Địa điểm</span>
+            <span class="nhan-truong">Địa điểm</span>
             <select class="form-select" @bind="sk.MaDiaDiem" @bind:after="SuaAsync">
-                <option value="">(Không có)</option>
-                @foreach (var d in DiaDiems)
-                {
-                    <option value="@d.MaDiaDiem">@d.TenDiaDiem</option>
-                }
+                @LuaChon("(Không có)", DiaDiems)
             </select>
         </label>
         <label class="form-check o-chon">
@@ -256,7 +243,7 @@
 }
 
 @code {
-    private static readonly string[] CacLoai = [LoaiManhMoi.VatChung, LoaiManhMoi.LoiKhai, LoaiManhMoi.TaiLieu];
+    private ElementReference _oLoi;
 
     [Parameter, EditorRequired] public QuanLyVuAnMuc Muc { get; set; } = default!;
 
@@ -266,11 +253,27 @@
     /// <summary>Một giá trị vừa đổi: trang vẽ lại nút "Hủy thay đổi" và lời hỏi khi đóng thẻ.</summary>
     [Parameter] public EventCallback KhiSua { get; set; }
 
+    /// <summary>Lỗi nhập trang vừa thấy (<see cref="QuanLyVuAnMuc.KiemTra"/>): hiện dưới ô sai, ô được đánh dấu sai.</summary>
+    [Parameter] public string? LoiNhap { get; set; }
+
+    /// <summary>Ô mà <see cref="LoiNhap"/> nói tới (Tuổi, Thời điểm): trang đặt tiêu điểm vào đó.</summary>
+    public ElementReference OLoi => _oLoi;
+
     private IEnumerable<NhanVatDTO> NhanVats => VuAn?.NhanVats ?? [];
-    private IEnumerable<DiaDiemDTO> DiaDiems => VuAn?.DiaDiems ?? [];
-    private IEnumerable<ManhMoiDTO> ManhMois => VuAn?.ManhMois ?? [];
+    private IEnumerable<(int, string)> DiaDiems => (VuAn?.DiaDiems ?? []).Select(d => (d.MaDiaDiem, d.TenDiaDiem));
+    private IEnumerable<(int, string)> ManhMois => (VuAn?.ManhMois ?? []).Select(m => (m.MaManhMoi, m.TenManhMoi));
 
     private string? TenNhanVat(int maNhanVat) => VuAn?.NhanVats.Find(n => n.MaNhanVat == maNhanVat)?.HoTen;
 
     private Task SuaAsync() => KhiSua.InvokeAsync();
+
+    // Lựa chọn của ô chọn có thể bỏ trống: dòng "không chọn" (giá trị rỗng = null) rồi tới các mục (mã, tên).
+    private static RenderFragment LuaChon(string khongChon, IEnumerable<(int Ma, string Ten)> ds) => __builder =>
+    {
+        <option value="">@khongChon</option>
+        foreach (var (ma, ten) in ds)
+        {
+            <option value="@ma">@ten</option>
+        }
+    };
 }

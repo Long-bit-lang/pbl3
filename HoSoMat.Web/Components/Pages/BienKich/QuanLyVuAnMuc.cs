@@ -65,6 +65,17 @@ public abstract class QuanLyVuAnMuc
 
     /// <summary>Ô không bắt buộc để trống thì gửi null.</summary>
     protected static string? RongThanhNull(string s) => string.IsNullOrWhiteSpace(s) ? null : s;
+
+    /// <summary>Sửa mục đã có (<paramref name="ma"/> khác null) hay thêm mới; trả khóa nút của mục, vd "bm:12".</summary>
+    protected static async Task<string> GhiAsync(string loai, int? ma, Func<Task> capNhat, Func<Task<int>> them)
+    {
+        if (ma is int m)
+        {
+            await capNhat();
+            return $"{loai}:{m}";
+        }
+        return $"{loai}:{await them()}";
+    }
 }
 
 /// <summary>Form của nút nhóm: lời giải thích, số mục và nút thêm; không lưu, không xóa.</summary>
@@ -177,7 +188,7 @@ public sealed class QuanLyVuAnMucNhanVat : QuanLyVuAnMuc
     public override bool ConTrong(VuAnDTO vuAn)
         => _maNhanVat is not int ma || vuAn.NhanVats.Exists(n => n.MaNhanVat == ma);
 
-    public override async Task<string> LuuAsync(CaseService cases, CancellationToken ct)
+    public override Task<string> LuuAsync(CaseService cases, CancellationToken ct)
     {
         DocTuoi(out var tuoi);
         var dto = new NhanVatDTO
@@ -193,12 +204,8 @@ public sealed class QuanLyVuAnMucNhanVat : QuanLyVuAnMuc
             LaNanNhan = LaNanNhan,
             HinhAnh = RongThanhNull(HinhAnh),
         };
-        if (_maNhanVat is int ma)
-        {
-            await cases.CapNhatNhanVatAsync(dto, ct);
-            return $"nv:{ma}";
-        }
-        return $"nv:{(await cases.ThemNhanVatAsync(dto, ct)).MaNhanVat}";
+        return GhiAsync("nv", _maNhanVat, () => cases.CapNhatNhanVatAsync(dto, ct),
+            async () => (await cases.ThemNhanVatAsync(dto, ct)).MaNhanVat);
     }
 
     public override Task XoaAsync(CaseService cases, CancellationToken ct) => cases.XoaNhanVatAsync(_maNhanVat!.Value, ct);
@@ -249,7 +256,7 @@ public sealed class QuanLyVuAnMucBiMat : QuanLyVuAnMuc
         => vuAn.NhanVats.Find(n => n.MaNhanVat == MaNhanVat) is { } nhanVat
            && (_maBiMat is not int ma || nhanVat.BiMats.Exists(b => b.MaBiMat == ma));
 
-    public override async Task<string> LuuAsync(CaseService cases, CancellationToken ct)
+    public override Task<string> LuuAsync(CaseService cases, CancellationToken ct)
     {
         var dto = new BiMatDTO
         {
@@ -259,12 +266,8 @@ public sealed class QuanLyVuAnMucBiMat : QuanLyVuAnMuc
             MucDo = MucDo,
             MaManhMoiMoKhoa = MaManhMoiMoKhoa,
         };
-        if (_maBiMat is int ma)
-        {
-            await cases.CapNhatBiMatAsync(dto, ct);
-            return $"bm:{ma}";
-        }
-        return $"bm:{(await cases.ThemBiMatAsync(dto, ct)).MaBiMat}";
+        return GhiAsync("bm", _maBiMat, () => cases.CapNhatBiMatAsync(dto, ct),
+            async () => (await cases.ThemBiMatAsync(dto, ct)).MaBiMat);
     }
 
     public override Task XoaAsync(CaseService cases, CancellationToken ct) => cases.XoaBiMatAsync(_maBiMat!.Value, ct);
@@ -303,7 +306,7 @@ public sealed class QuanLyVuAnMucKyUc : QuanLyVuAnMuc
         => vuAn.NhanVats.Find(n => n.MaNhanVat == MaNhanVat) is { } nhanVat
            && (_maKyUc is not int ma || nhanVat.KyUcs.Exists(k => k.MaKyUc == ma));
 
-    public override async Task<string> LuuAsync(CaseService cases, CancellationToken ct)
+    public override Task<string> LuuAsync(CaseService cases, CancellationToken ct)
     {
         var dto = new KyUcDTO
         {
@@ -314,12 +317,8 @@ public sealed class QuanLyVuAnMucKyUc : QuanLyVuAnMuc
             LaSuThat = LaSuThat,
             MaManhMoiDieuKien = MaManhMoiDieuKien,
         };
-        if (_maKyUc is int ma)
-        {
-            await cases.CapNhatKyUcAsync(dto, ct);
-            return $"ku:{ma}";
-        }
-        return $"ku:{(await cases.ThemKyUcAsync(dto, ct)).MaKyUc}";
+        return GhiAsync("ku", _maKyUc, () => cases.CapNhatKyUcAsync(dto, ct),
+            async () => (await cases.ThemKyUcAsync(dto, ct)).MaKyUc);
     }
 
     public override Task XoaAsync(CaseService cases, CancellationToken ct) => cases.XoaKyUcAsync(_maKyUc!.Value, ct);
@@ -357,7 +356,7 @@ public sealed class QuanLyVuAnMucDiaDiem : QuanLyVuAnMuc
     public override bool ConTrong(VuAnDTO vuAn)
         => _maDiaDiem is not int ma || vuAn.DiaDiems.Exists(d => d.MaDiaDiem == ma);
 
-    public override async Task<string> LuuAsync(CaseService cases, CancellationToken ct)
+    public override Task<string> LuuAsync(CaseService cases, CancellationToken ct)
     {
         var dto = new DiaDiemDTO
         {
@@ -367,12 +366,8 @@ public sealed class QuanLyVuAnMucDiaDiem : QuanLyVuAnMuc
             MoTa = RongThanhNull(MoTa),
             HinhAnh = RongThanhNull(HinhAnh),
         };
-        if (_maDiaDiem is int ma)
-        {
-            await cases.CapNhatDiaDiemAsync(dto, ct);
-            return $"dd:{ma}";
-        }
-        return $"dd:{(await cases.ThemDiaDiemAsync(dto, ct)).MaDiaDiem}";
+        return GhiAsync("dd", _maDiaDiem, () => cases.CapNhatDiaDiemAsync(dto, ct),
+            async () => (await cases.ThemDiaDiemAsync(dto, ct)).MaDiaDiem);
     }
 
     public override Task XoaAsync(CaseService cases, CancellationToken ct) => cases.XoaDiaDiemAsync(_maDiaDiem!.Value, ct);
@@ -418,7 +413,7 @@ public sealed class QuanLyVuAnMucManhMoi : QuanLyVuAnMuc
     public override bool ConTrong(VuAnDTO vuAn)
         => _maManhMoi is not int ma || vuAn.ManhMois.Exists(m => m.MaManhMoi == ma);
 
-    public override async Task<string> LuuAsync(CaseService cases, CancellationToken ct)
+    public override Task<string> LuuAsync(CaseService cases, CancellationToken ct)
     {
         var dto = new ManhMoiDTO
         {
@@ -431,12 +426,8 @@ public sealed class QuanLyVuAnMucManhMoi : QuanLyVuAnMuc
             MaNhanVatNguon = MaNhanVatNguon,
             LaBatBuoc = LaBatBuoc,
         };
-        if (_maManhMoi is int ma)
-        {
-            await cases.CapNhatManhMoiAsync(dto, ct);
-            return $"mm:{ma}";
-        }
-        return $"mm:{(await cases.ThemManhMoiAsync(dto, ct)).MaManhMoi}";
+        return GhiAsync("mm", _maManhMoi, () => cases.CapNhatManhMoiAsync(dto, ct),
+            async () => (await cases.ThemManhMoiAsync(dto, ct)).MaManhMoi);
     }
 
     public override Task XoaAsync(CaseService cases, CancellationToken ct) => cases.XoaManhMoiAsync(_maManhMoi!.Value, ct);
@@ -481,7 +472,7 @@ public sealed class QuanLyVuAnMucSuKien : QuanLyVuAnMuc
     public override bool ConTrong(VuAnDTO vuAn)
         => _maSuKien is not int ma || vuAn.DongThoiGians.Exists(s => s.MaSuKien == ma);
 
-    public override async Task<string> LuuAsync(CaseService cases, CancellationToken ct)
+    public override Task<string> LuuAsync(CaseService cases, CancellationToken ct)
     {
         CaseValidator.ThuDocThoiDiem(ThoiDiem, out var thoiDiem); // đã kiểm tra ở KiemTra()
         var dto = new SuKienDTO
@@ -494,12 +485,8 @@ public sealed class QuanLyVuAnMucSuKien : QuanLyVuAnMuc
             MaDiaDiem = MaDiaDiem,
             LaSuThat = LaSuThat,
         };
-        if (_maSuKien is int ma)
-        {
-            await cases.CapNhatSuKienAsync(dto, ct);
-            return $"sk:{ma}";
-        }
-        return $"sk:{(await cases.ThemSuKienAsync(dto, ct)).MaSuKien}";
+        return GhiAsync("sk", _maSuKien, () => cases.CapNhatSuKienAsync(dto, ct),
+            async () => (await cases.ThemSuKienAsync(dto, ct)).MaSuKien);
     }
 
     public override Task XoaAsync(CaseService cases, CancellationToken ct) => cases.XoaSuKienAsync(_maSuKien!.Value, ct);
