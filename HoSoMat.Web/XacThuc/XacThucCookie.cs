@@ -1,6 +1,7 @@
 using HoSoMat.BLL.Services;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Diagnostics;
 
 namespace HoSoMat.Web.XacThuc;
 
@@ -12,6 +13,14 @@ public static class XacThucCookie
 {
     public static async Task KiemTraAsync(CookieValidatePrincipalContext nguCanh)
     {
+        // Đang hiện trang lỗi (UseExceptionHandler chạy lại yêu cầu): CSDL có thể chính là chỗ hỏng. Coi như khách để
+        // trang lỗi vẫn hiện, và giữ nguyên cookie.
+        if (nguCanh.HttpContext.Features.Get<IExceptionHandlerFeature>() is not null)
+        {
+            nguCanh.RejectPrincipal();
+            return;
+        }
+
         var auth = nguCanh.HttpContext.RequestServices.GetRequiredService<AuthService>();
         if (ClaimsPhien.Doc(nguCanh.Principal) is { } phien
             && await auth.KhoiPhucPhienAsync(phien.MaTaiKhoan, phien.DauPhien, nguCanh.HttpContext.RequestAborted) is not null)

@@ -147,4 +147,14 @@ public sealed class PhienVaGioiHanWebTests : IDisposable
 
         await _mt.Auth.DangNhapAsync(DuLieuMau.TenDangNhapNguoiChoi, DuLieuMau.MatKhauNguoiChoi);
     }
+
+    [Fact]
+    public async Task BaoVeTaiKhoanMau_MatKhauCauHinhKhongHopLe_BaoLoiKhoiDongCoTenTaiKhoan()
+    {
+        var loi = await Assert.ThrowsAsync<InvalidOperationException>(() => BaoVeTaiKhoanMau.DoiMatKhauCongKhaiAsync(
+            _mt.Csdl.UowFactory, new Dictionary<string, string?> { [DuLieuMau.TenDangNhapQuanTri] = "abc" }));
+
+        Assert.Contains(DuLieuMau.TenDangNhapQuanTri, loi.Message);
+        await _mt.Auth.DangNhapAsync(DuLieuMau.TenDangNhapQuanTri, DuLieuMau.MatKhauQuanTri);
+    }
 }

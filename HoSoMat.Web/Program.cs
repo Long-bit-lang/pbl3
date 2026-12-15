@@ -60,7 +60,8 @@ builder.Services.AddAuthorization();
 builder.Services.AddCascadingAuthenticationState();
 builder.Services.AddScoped<AuthenticationStateProvider, XacThucMach>();
 
-// Chặn dò mật khẩu và tạo tài khoản hàng loạt: mỗi địa chỉ IP tối đa 10 lần gửi biểu mẫu tài khoản mỗi phút.
+// Chặn dò mật khẩu và tạo tài khoản hàng loạt: mỗi nguồn (IPv4, khối IPv6 /64) tối đa 10 lần gửi biểu mẫu tài khoản
+// mỗi phút; đăng xuất không tính.
 builder.Services.AddRateLimiter(o =>
 {
     o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -68,7 +69,8 @@ builder.Services.AddRateLimiter(o =>
     // hạn sẽ dùng lại bộ đếm của nhánh kia.
     o.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(ctx =>
         HttpMethods.IsPost(ctx.Request.Method) && ctx.Request.Path.StartsWithSegments(DuongDan.TaiKhoan)
-            ? RateLimitPartition.GetFixedWindowLimiter("ip:" + ctx.Connection.RemoteIpAddress,
+                                               && !ctx.Request.Path.StartsWithSegments(DuongDan.DangXuat)
+            ? RateLimitPartition.GetFixedWindowLimiter("ip:" + NguonYeuCau.Khoa(ctx.Connection.RemoteIpAddress),
                 _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) })
             : RateLimitPartition.GetNoLimiter("khong-gioi-han"));
     o.OnRejected = (ctx, ct) =>
@@ -88,8 +90,22 @@ var app = builder.Build();
 await KhoiTaoCsdlAsync(app);
 
 app.UseForwardedHeaders();
-if (!app.Environment.IsDevelopment())
+if (app.Environment.IsDevelopment())
+{
+    // Development (dotnet run) chỉ phục vụ chính máy này: tài khoản mẫu còn mật khẩu công khai và lỗi hiện chi tiết.
+    // Lỡ trỏ đường hầm Cloudflare vào bản Development thì người ngoài (IP thật nhờ forwarded headers) vẫn bị chặn.
+    app.Use(async (ctx, tiepTheo) =>
+    {
+        if (NguonYeuCau.LaMayNay(ctx.Connection.RemoteIpAddress))
+            await tiepTheo(ctx);
+        else
+            ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
+    });
+}
+else
+{
     app.UseExceptionHandler(DuongDan.Loi, createScopeForErrors: true);
+}
 app.UseStaticFiles();
 app.UseRateLimiter();
 app.UseAuthentication();
@@ -128,7 +144,7 @@ static async Task KhoiTaoCsdlAsync(WebApplication app)
     }
     catch (InvalidOperationException ex)
     {
-        app.Logger.LogCritical("{Loi} Ví dụ: đặt biến môi trường HOSOMAT_TaiKhoanMau__QuanTri.", ex.Message);
+        app.Logger.LogCritical("{Loi} Đặt mật khẩu bằng biến môi trường HOSOMAT_TaiKhoanMau__QuanTri (hoặc __BienKich, __NguoiChoi).", ex.Message);
         throw;
     }
 }

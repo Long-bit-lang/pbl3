@@ -21,6 +21,7 @@ public static class BllServiceCollectionExtensions
 
         services.AddSingleton<CaseValidator>();
         services.AddSingleton<GioiHanYeuCauAI>();
+        services.AddSingleton<GioiHanDangNhap>();
 
         // Dịch vụ hệ thống dùng cho tầng AI (công cụ của agent, nhật ký, cấu hình): nhận người dùng qua tham số.
         services.AddSingleton<INhatKyAgentService, NhatKyAgentService>();

@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using HoSoMat.BLL.Exceptions;
 using HoSoMat.BLL.Validators;
 using HoSoMat.DAL.Repositories;
 using HoSoMat.DAL.Seed;
@@ -22,7 +23,9 @@ public static class BaoVeTaiKhoanMau
 
     /// <param name="matKhauCauHinh">Mật khẩu mới theo tên đăng nhập mặc định; thiếu hoặc rỗng = chưa cấu hình.</param>
     /// <returns>Mô tả từng tài khoản đã đổi mật khẩu, để ghi nhật ký. Chạy lại lần sau thì rỗng.</returns>
-    /// <exception cref="InvalidOperationException">Tài khoản quản trị còn mật khẩu công khai mà chưa cấu hình mật khẩu mới.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// Tài khoản quản trị còn mật khẩu công khai mà chưa cấu hình mật khẩu mới, hoặc mật khẩu cấu hình không hợp lệ.
+    /// </exception>
     public static async Task<List<string>> DoiMatKhauCongKhaiAsync(IUnitOfWorkFactory uowFactory,
         IReadOnlyDictionary<string, string?> matKhauCauHinh, CancellationToken ct = default)
     {
@@ -46,7 +49,14 @@ public static class BaoVeTaiKhoanMau
             }
             else
             {
-                KiemTraTaiKhoan.KiemTraMatKhau(moi);
+                try
+                {
+                    KiemTraTaiKhoan.KiemTraMatKhau(moi);
+                }
+                catch (NghiepVuException ex)
+                {
+                    throw new InvalidOperationException($"Mật khẩu cấu hình cho '{ten}' không hợp lệ: {ex.Message}", ex);
+                }
                 if (moi == congKhai)
                     throw new InvalidOperationException($"Mật khẩu cấu hình cho '{ten}' trùng mật khẩu công khai.");
                 daDoi.Add($"{ten}: mật khẩu công khai → mật khẩu đã cấu hình");

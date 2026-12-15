@@ -12,7 +12,7 @@ public sealed class MoiTruongKiemThu : IDisposable
     {
         NhatKy = new NhatKyAgentService(Csdl.UowFactory);
         DieuTra = new DieuTraService(Csdl.UowFactory);
-        Auth = new AuthService(Csdl.UowFactory, Phien);
+        Auth = new AuthService(Csdl.UowFactory, Phien, GioiHanDangNhap);
         Admin = new AdminService(Csdl.UowFactory, Phien, KetNoi);
         Game = new GameService(Csdl.UowFactory, Phien, DieuTra, NhatKy, Npc, TroLy, ThamPhan, GioiHanAI);
         VuAn = new CaseService(Csdl.UowFactory, Phien, new CaseValidator());
@@ -23,6 +23,7 @@ public sealed class MoiTruongKiemThu : IDisposable
     public MaMau Ma => CsdlKiemThu.Ma;
     public PhienLamViec Phien { get; } = new();
     public GioiHanYeuCauAI GioiHanAI { get; } = new();
+    public GioiHanDangNhap GioiHanDangNhap { get; } = new();
 
     public NpcAgentGia Npc { get; } = new();
     public TroLyAgentGia TroLy { get; } = new();

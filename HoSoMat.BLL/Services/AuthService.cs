@@ -22,11 +22,13 @@ public class AuthService
 
     private readonly IUnitOfWorkFactory _uowFactory;
     private readonly PhienLamViec _phien;
+    private readonly GioiHanDangNhap _gioiHanDangNhap;
 
-    public AuthService(IUnitOfWorkFactory uowFactory, PhienLamViec phien)
+    public AuthService(IUnitOfWorkFactory uowFactory, PhienLamViec phien, GioiHanDangNhap gioiHanDangNhap)
     {
         _uowFactory = uowFactory ?? throw new ArgumentNullException(nameof(uowFactory));
         _phien = phien ?? throw new ArgumentNullException(nameof(phien));
+        _gioiHanDangNhap = gioiHanDangNhap ?? throw new ArgumentNullException(nameof(gioiHanDangNhap));
     }
 
     /// <summary>
@@ -77,9 +79,15 @@ public class AuthService
 
     /// <summary>
     /// UC02 – Đăng nhập. Thành công: đặt lại bộ đếm sai, lưu thời điểm đăng nhập và ghi vào phiên làm việc.
-    /// Sai mật khẩu: tăng bộ đếm; đủ 5 lần thì khóa tạm 15 phút (TC02, TC03).
+    /// Sai mật khẩu 5 lần liên tiếp thì khóa tạm 15 phút (TC02, TC03).
     /// </summary>
-    public async Task<TaiKhoanDTO> DangNhapAsync(string tenDangNhap, string matKhau, CancellationToken ct = default)
+    /// <param name="nguon">
+    /// Nơi gửi yêu cầu (bản web: địa chỉ IP của người dùng). Có nguồn thì chỉ nguồn đó bị khóa tạm
+    /// (<see cref="GioiHanDangNhap"/>): người ngoài nhập sai không khóa được chủ tài khoản. Không có nguồn (bản desktop)
+    /// thì khóa cả tài khoản trong CSDL.
+    /// </param>
+    public async Task<TaiKhoanDTO> DangNhapAsync(string tenDangNhap, string matKhau, string? nguon = null,
+        CancellationToken ct = default)
     {
         // Thao tác của Khách: không yêu cầu đăng nhập.
         // 1. Dữ liệu không rỗng.
@@ -96,28 +104,40 @@ public class AuthService
         if (!taiKhoan.TrangThai)
             throw new NghiepVuException("Tài khoản đã bị khóa. Vui lòng liên hệ quản trị viên.");
 
-        // 3b. Đang trong thời gian khóa tạm: không kiểm tra mật khẩu để chặn dò mật khẩu.
         DateTime bayGio = DateTime.Now;
-        if (taiKhoan.KhoaDen is { } khoaDen && khoaDen > bayGio)
-            throw DangKhoaTam(khoaDen, bayGio);
-
-        // 3a. Ghi nhận lần thử TRƯỚC khi so mật khẩu, bằng một câu UPDATE nguyên tử: dù gửi song song, mỗi chu kỳ
-        //     khóa chỉ có tối đa 5 lần thử. Lần thứ 5 khóa tạm 15 phút ngay; nếu mật khẩu đúng, bước 4 gỡ khóa.
-        DateTime khoaMoi = bayGio.AddMinutes(LuatChoi.SoPhutKhoaTaiKhoan);
-        if (!await uow.TaiKhoan.GhiNhanLanThuMatKhauAsync(
-                taiKhoan.MaTaiKhoan, LuatChoi.SoLanSaiMatKhauToiDa, bayGio, khoaMoi, ct))
-            throw DangKhoaTam(khoaMoi, bayGio); // một lần thử song song vừa khóa tài khoản
-
-        if (!await KhopMatKhauAsync(matKhau, taiKhoan.MatKhauHash))
+        bool dungMatKhau;
+        if (nguon is not null)
         {
+            // 3a–3b theo nguồn (bản web): ghi nhận lần thử TRƯỚC khi so mật khẩu; nguồn đang bị khóa thì không so.
+            if (!_gioiHanDangNhap.GhiNhanLanThu(taiKhoan.MaTaiKhoan, nguon, bayGio, out var khoaDen))
+                throw DangKhoaTam(khoaDen, bayGio);
+            dungMatKhau = await KhopMatKhauAsync(matKhau, taiKhoan.MatKhauHash);
+            if (!dungMatKhau && _gioiHanDangNhap.DangKhoa(taiKhoan.MaTaiKhoan, nguon, bayGio))
+                throw VuaBiKhoaTam();
+            if (dungMatKhau)
+                _gioiHanDangNhap.DatLai(taiKhoan.MaTaiKhoan, nguon);
+        }
+        else
+        {
+            // 3b. Đang trong thời gian khóa tạm: không kiểm tra mật khẩu để chặn dò mật khẩu.
+            if (taiKhoan.KhoaDen is { } khoaDen && khoaDen > bayGio)
+                throw DangKhoaTam(khoaDen, bayGio);
+
+            // 3a. Ghi nhận lần thử TRƯỚC khi so mật khẩu, bằng một câu UPDATE nguyên tử: dù gửi song song, mỗi chu kỳ
+            //     khóa chỉ có tối đa 5 lần thử. Lần thứ 5 khóa tạm 15 phút ngay; nếu mật khẩu đúng, bước 4 gỡ khóa.
+            DateTime khoaMoi = bayGio.AddMinutes(LuatChoi.SoPhutKhoaTaiKhoan);
+            if (!await uow.TaiKhoan.GhiNhanLanThuMatKhauAsync(
+                    taiKhoan.MaTaiKhoan, LuatChoi.SoLanSaiMatKhauToiDa, bayGio, khoaMoi, ct))
+                throw DangKhoaTam(khoaMoi, bayGio); // một lần thử song song vừa khóa tài khoản
+
+            dungMatKhau = await KhopMatKhauAsync(matKhau, taiKhoan.MatKhauHash);
             // Báo theo trạng thái trong CSDL sau lần thử, không theo bộ đếm đã đọc ở bước 2: lần thử song song có thể
             // đã khóa tài khoản, hoặc lần đăng nhập đúng song song đã đặt lại bộ đếm.
-            if (await uow.TaiKhoan.LayKhoaDenAsync(taiKhoan.MaTaiKhoan, ct) > bayGio)
-                throw new NghiepVuException(
-                    $"Bạn đã nhập sai mật khẩu {LuatChoi.SoLanSaiMatKhauToiDa} lần liên tiếp. " +
-                    $"Tài khoản bị tạm khóa {LuatChoi.SoPhutKhoaTaiKhoan} phút.");
-            throw new NghiepVuException(ThongDiepSaiThongTin);
+            if (!dungMatKhau && await uow.TaiKhoan.LayKhoaDenAsync(taiKhoan.MaTaiKhoan, ct) > bayGio)
+                throw VuaBiKhoaTam();
         }
+        if (!dungMatKhau)
+            throw new NghiepVuException(ThongDiepSaiThongTin);
 
         // 4. Thành công: đặt lại bộ đếm, gỡ khóa tạm, cập nhật lần đăng nhập cuối, lưu phiên làm việc.
         await uow.TaiKhoan.DatLaiSauDangNhapAsync(taiKhoan.MaTaiKhoan, bayGio, ct);
@@ -222,6 +242,10 @@ public class AuthService
         return new NghiepVuException(
             $"Tài khoản đang bị tạm khóa do đăng nhập sai nhiều lần. Thử lại sau {soPhutConLai} phút.");
     }
+
+    private static NghiepVuException VuaBiKhoaTam() => new(
+        $"Bạn đã nhập sai mật khẩu {LuatChoi.SoLanSaiMatKhauToiDa} lần liên tiếp. " +
+        $"Tài khoản bị tạm khóa {LuatChoi.SoPhutKhoaTaiKhoan} phút.");
 
     // BCrypt tốn khoảng 0,1–0,3 giây CPU: chạy trên thread pool để giao diện WPF không bị đứng.
     internal static Task<string> BamMatKhauAsync(string matKhau)

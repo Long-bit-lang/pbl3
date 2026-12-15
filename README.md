@@ -125,7 +125,8 @@ Mở <http://localhost:5080>. Thay cho tệp cấu hình có thể đặt biến
 `QuanTri@123`, ứng dụng **không khởi động** cho tới khi đặt mật khẩu mới qua biến môi trường
 `HOSOMAT_TaiKhoanMau__QuanTri`; lần khởi động đó đổi mật khẩu `quantri` sang giá trị này. `bienkich` và `nguoichoi`
 còn mật khẩu công khai thì nhận mật khẩu ở `HOSOMAT_TaiKhoanMau__BienKich` / `HOSOMAT_TaiKhoanMau__NguoiChoi`, bỏ trống
-thì nhận mật khẩu ngẫu nhiên. Không ghi các mật khẩu này vào tệp.
+thì nhận mật khẩu ngẫu nhiên. Không ghi các mật khẩu này vào tệp. Bản `Development` (`dotnet run` như trên) chỉ trả lời
+yêu cầu từ chính máy chạy nó, nên đừng trỏ đường hầm công khai vào bản này.
 
 ## 3. Tài khoản mặc định
 
@@ -236,4 +237,5 @@ trong **Cấu hình AI** nếu cần.
 **Sửa vụ án đã xuất bản bị từ chối** – thay đổi đó làm vụ án không hợp lệ. Chuyển vụ án về *Bản nháp*, sửa xong
 rồi xuất bản lại.
 
-**Đăng nhập bị khóa** – sai mật khẩu 5 lần thì bị khóa 15 phút.
+**Đăng nhập bị khóa** – sai mật khẩu 5 lần thì bị khóa 15 phút. Trên bản web chỉ máy (địa chỉ IP) đã nhập sai bị chặn;
+đăng nhập từ nơi khác vẫn được.

@@ -156,7 +156,7 @@ public class SqlServerTests
         var uowFactory = new UnitOfWorkFactory(csdl);
 
         // Đăng nhập: bộ đếm tăng bằng UPDATE ... CASE; lần thứ 5 khóa tạm, kể cả với mật khẩu đúng sau đó.
-        var auth = new AuthService(uowFactory, new PhienLamViec());
+        var auth = new AuthService(uowFactory, new PhienLamViec(), new GioiHanDangNhap());
         for (var i = 1; i < LuatChoi.SoLanSaiMatKhauToiDa; i++)
             await Assert.ThrowsAsync<NghiepVuException>(() => auth.DangNhapAsync("nguoichoi", "sai-mat-khau"));
         var lan5 = await Assert.ThrowsAsync<NghiepVuException>(() => auth.DangNhapAsync("nguoichoi", "sai-mat-khau"));

@@ -12,12 +12,27 @@ namespace HoSoMat.Web.XacThuc;
 public sealed class XacThucMach(ILoggerFactory loggerFactory, AuthService auth)
     : RevalidatingServerAuthenticationStateProvider(loggerFactory)
 {
+    private readonly ILogger _nhatKy = loggerFactory.CreateLogger<XacThucMach>();
+
     protected override TimeSpan RevalidationInterval => TimeSpan.FromMinutes(1);
 
     protected override async Task<bool> ValidateAuthenticationStateAsync(AuthenticationState trangThai,
         CancellationToken ct)
-        => ClaimsPhien.Doc(trangThai.User) is { } phien
-           && await auth.KhoiPhucPhienAsync(phien.MaTaiKhoan, phien.DauPhien, ct) is not null;
+    {
+        if (ClaimsPhien.Doc(trangThai.User) is not { } phien)
+            return false;
+        try
+        {
+            return await auth.KhoiPhucPhienAsync(phien.MaTaiKhoan, phien.DauPhien, ct) is not null;
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested)
+        {
+            // CSDL trục trặc thoáng qua: giữ phiên, một phút sau kiểm tra lại. Lớp cơ sở coi ngoại lệ là phiên hỏng và
+            // đăng xuất người dùng vì sự cố của máy chủ.
+            _nhatKy.LogWarning(ex, "Không kiểm tra lại được phiên của tài khoản {MaTaiKhoan}", phien.MaTaiKhoan);
+            return true;
+        }
+    }
 
     /// <summary>Đăng xuất mạch này ngay (phiên trong cookie không còn hợp lệ).</summary>
     public void DangXuat()

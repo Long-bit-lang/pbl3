@@ -3,6 +3,7 @@ using HoSoMat.DAL.Seed;
 using HoSoMat.DTO;
 using HoSoMat.Tests.HoTroKiemThu;
 using HoSoMat.Web;
+using HoSoMat.Web.XacThuc;
 using Microsoft.Extensions.Hosting;
 
 namespace HoSoMat.Tests.TangWeb;
@@ -109,7 +110,9 @@ public class UngDungWebTests
     {
         await using var app = new UngDungWebThu();
         var trinhDuyet = app.TaoTrinhDuyet();
-        await trinhDuyet.DangNhapAsync(DuLieuMau.TenDangNhapNguoiChoi, DuLieuMau.MatKhauNguoiChoi);
+        Assert.True((await trinhDuyet.DangNhapAsync(DuLieuMau.TenDangNhapNguoiChoi, DuLieuMau.MatKhauNguoiChoi))
+            .DatCookie(TrinhDuyetThu.CookieDangNhap));
+        Assert.Equal(HttpStatusCode.OK, (await trinhDuyet.GetAsync("/")).StatusCode);
 
         var phanHoi = await trinhDuyet.GuiBieuMauAsync("/tai-khoan/dang-xuat");
 
@@ -165,6 +168,86 @@ public class UngDungWebTests
 
         Assert.Equal(HttpStatusCode.TooManyRequests, phanHoi.StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await trinhDuyet.GetAsync(TrangDangNhap)).StatusCode);
+    }
+
+    [Fact]
+    public async Task GioiHanGuiBieuMau_TheoTungNguon_IPv6TinhCaKhoi64()
+    {
+        // Production: bản Development chặn mọi yêu cầu không đến từ chính máy chủ.
+        await using var app = new UngDungWebThu(Environments.Production, "QuanTriMoi@2026");
+        var trinhDuyet = app.TaoTrinhDuyet();
+
+        for (var i = 1; i <= 10; i++)
+            Assert.NotEqual(HttpStatusCode.TooManyRequests, await GuiBieuMauRongAsync(trinhDuyet, $"2001:db8:0:1::{i}"));
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, await GuiBieuMauRongAsync(trinhDuyet, "2001:db8:0:1:ffff::9"));
+        Assert.NotEqual(HttpStatusCode.TooManyRequests, await GuiBieuMauRongAsync(trinhDuyet, "203.0.113.7"));
+    }
+
+    [Theory]
+    [InlineData("203.0.113.7", "203.0.113.7")]
+    [InlineData("::ffff:203.0.113.7", "203.0.113.7")]
+    [InlineData("2001:db8:0:1::5", "20010DB800000001/64")]
+    [InlineData("2001:db8:0:1:ffff::9", "20010DB800000001/64")]
+    public void NguonYeuCau_IPv4TheoDiaChi_IPv6TheoKhoi64(string diaChi, string khoa)
+        => Assert.Equal(khoa, NguonYeuCau.Khoa(IPAddress.Parse(diaChi)));
+
+    [Fact]
+    public async Task Development_ChiPhucVuChinhMayNay()
+    {
+        await using var app = new UngDungWebThu();
+        var trinhDuyet = app.TaoTrinhDuyet();
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await GetTuAsync(trinhDuyet, "203.0.113.9")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await GetTuAsync(trinhDuyet, "127.0.0.1")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await GetTuAsync(trinhDuyet, "::1")).StatusCode);
+    }
+
+    [Fact]
+    public async Task DangNhapSai5Lan_ChiKhoaNguonDoChuKhongKhoaChuTaiKhoan()
+    {
+        await using var app = new UngDungWebThu();
+        var keLa = app.TaoTrinhDuyet();
+        keLa.DefaultRequestHeaders.Add("X-Forwarded-For", "127.0.0.1");
+        var chuTaiKhoan = app.TaoTrinhDuyet();
+        chuTaiKhoan.DefaultRequestHeaders.Add("X-Forwarded-For", "::1");
+
+        for (var i = 0; i < 4; i++)
+            await keLa.DangNhapAsync(DuLieuMau.TenDangNhapNguoiChoi, "SaiMatKhau@1");
+        var lan5 = await keLa.DangNhapAsync(DuLieuMau.TenDangNhapNguoiChoi, "SaiMatKhau@1");
+
+        Assert.Contains("tạm khóa", WebUtility.HtmlDecode(await lan5.Content.ReadAsStringAsync()));
+        Assert.False((await keLa.DangNhapAsync(DuLieuMau.TenDangNhapNguoiChoi, DuLieuMau.MatKhauNguoiChoi))
+            .DatCookie(TrinhDuyetThu.CookieDangNhap));
+        Assert.True((await chuTaiKhoan.DangNhapAsync(DuLieuMau.TenDangNhapNguoiChoi, DuLieuMau.MatKhauNguoiChoi))
+            .DatCookie(TrinhDuyetThu.CookieDangNhap));
+    }
+
+    [Fact]
+    public async Task DangNhapSai_KhongTraLaiMatKhauTrongTrang()
+    {
+        await using var app = new UngDungWebThu();
+
+        var phanHoi = await app.TaoTrinhDuyet().DangNhapAsync(DuLieuMau.TenDangNhapNguoiChoi, "MatKhauBiMat@9");
+
+        Assert.DoesNotContain("MatKhauBiMat@9", await phanHoi.Content.ReadAsStringAsync());
+    }
+
+    private static async Task<HttpStatusCode> GuiBieuMauRongAsync(HttpClient trinhDuyet, string ip)
+    {
+        using var yeuCau = new HttpRequestMessage(HttpMethod.Post, TrangDangNhap)
+        {
+            Content = new FormUrlEncodedContent(new Dictionary<string, string>()),
+        };
+        yeuCau.Headers.Add("X-Forwarded-For", ip);
+        return (await trinhDuyet.SendAsync(yeuCau)).StatusCode;
+    }
+
+    private static Task<HttpResponseMessage> GetTuAsync(HttpClient trinhDuyet, string ip)
+    {
+        var yeuCau = new HttpRequestMessage(HttpMethod.Get, TrangDangNhap);
+        yeuCau.Headers.Add("X-Forwarded-For", ip);
+        return trinhDuyet.SendAsync(yeuCau);
     }
 
     [Fact]

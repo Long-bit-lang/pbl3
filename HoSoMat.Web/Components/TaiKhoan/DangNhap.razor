@@ -19,10 +19,13 @@
         <div class="alert alert-danger" role="alert">@_loi</div>
     }
     <label class="form-label" for="ten">Tên đăng nhập</label>
-    <InputText id="ten" class="form-control mb-3" @bind-Value="NhapLieu.TenDangNhap" autocomplete="username" autofocus />
+    @* Đăng nhập sai thì con trỏ về ô mật khẩu (đã xóa), để Enter không gửi lại mật khẩu sai. *@
+    <InputText id="ten" class="form-control mb-3" @bind-Value="NhapLieu.TenDangNhap" autocomplete="username"
+               maxlength="50" autofocus="@string.IsNullOrEmpty(NhapLieu.TenDangNhap)" />
     <label class="form-label" for="mat-khau">Mật khẩu</label>
     <InputText id="mat-khau" type="password" class="form-control mb-3" @bind-Value="NhapLieu.MatKhau"
-               autocomplete="current-password" />
+               autocomplete="current-password" maxlength="72"
+               autofocus="@(!string.IsNullOrEmpty(NhapLieu.TenDangNhap))" />
     <div class="form-check mb-3">
         <InputCheckbox id="ghi-nho" class="form-check-input" @bind-Value="NhapLieu.GhiNho" />
         <label class="form-check-label" for="ghi-nho">Ghi nhớ trên máy này (7 ngày)</label>
@@ -51,11 +54,13 @@
         TaiKhoanDTO taiKhoan;
         try
         {
-            taiKhoan = await Auth.DangNhapAsync(NhapLieu.TenDangNhap ?? "", NhapLieu.MatKhau ?? "");
+            taiKhoan = await Auth.DangNhapAsync(NhapLieu.TenDangNhap ?? "", NhapLieu.MatKhau ?? "",
+                NguonYeuCau.Khoa(HttpContext.Connection.RemoteIpAddress));
         }
         catch (NghiepVuException ex)
         {
             _loi = ex.Message;
+            NhapLieu.MatKhau = null; // không gửi lại mật khẩu vừa nhập trong HTML trả về
             return;
         }
 

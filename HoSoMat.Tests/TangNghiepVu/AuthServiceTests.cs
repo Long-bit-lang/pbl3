@@ -1,4 +1,5 @@
 using HoSoMat.BLL.Exceptions;
+using HoSoMat.BLL.Services;
 using HoSoMat.DTO;
 using HoSoMat.Tests.HoTroKiemThu;
 
@@ -15,8 +16,8 @@ public sealed class AuthServiceTests : IDisposable
     private DAL.Entities.TaiKhoan DocTaiKhoan(string ten = Ten)
         => _mt.Csdl.Doc(db => db.TaiKhoans.Single(t => t.TenDangNhap == ten));
 
-    private Task<NghiepVuException> DangNhapLoi(string matKhau, string ten = Ten)
-        => Assert.ThrowsAsync<NghiepVuException>(() => _mt.Auth.DangNhapAsync(ten, matKhau));
+    private Task<NghiepVuException> DangNhapLoi(string matKhau, string ten = Ten, string? nguon = null)
+        => Assert.ThrowsAsync<NghiepVuException>(() => _mt.Auth.DangNhapAsync(ten, matKhau, nguon));
 
     private void SuaTaiKhoan(Action<DAL.Entities.TaiKhoan> sua)
         => _mt.Csdl.Sua(db => sua(db.TaiKhoans.Single(t => t.TenDangNhap == Ten)));
@@ -79,6 +80,55 @@ public sealed class AuthServiceTests : IDisposable
         var lan6 = await DangNhapLoi(CsdlKiemThu.MatKhauThu);
         Assert.Contains("Thử lại sau 15 phút", lan6.Message);
         Assert.Equal(khoa, DocTaiKhoan().KhoaDen);
+    }
+
+    [Fact]
+    public async Task DangNhapTheoNguon_Sai5Lan_ChiKhoaNguonDo_KhongKhoaTaiKhoanTrongCsdl()
+    {
+        _mt.Csdl.ThemTaiKhoan(Ten);
+
+        for (var i = 0; i < 4; i++)
+            Assert.Equal(SaiThongTin, (await DangNhapLoi("sai-mat-khau", nguon: "198.51.100.1")).Message);
+        Assert.Contains("tạm khóa 15 phút", (await DangNhapLoi("sai-mat-khau", nguon: "198.51.100.1")).Message);
+        // Nguồn đã bị khóa: mật khẩu đúng cũng bị từ chối, không so mật khẩu.
+        Assert.Contains("Thử lại sau 15 phút",
+            (await DangNhapLoi(CsdlKiemThu.MatKhauThu, nguon: "198.51.100.1")).Message);
+
+        // Chủ tài khoản ở nơi khác vẫn đăng nhập được; tài khoản trong CSDL không bị khóa.
+        await _mt.Auth.DangNhapAsync(Ten, CsdlKiemThu.MatKhauThu, "203.0.113.5");
+        Assert.Null(DocTaiKhoan().KhoaDen);
+    }
+
+    [Fact]
+    public async Task DangNhapTheoNguon_DungMatKhau_DatLaiBoDemCuaNguon()
+    {
+        _mt.Csdl.ThemTaiKhoan(Ten);
+        for (var i = 0; i < 4; i++)
+            await DangNhapLoi("sai-mat-khau", nguon: "198.51.100.1");
+
+        await _mt.Auth.DangNhapAsync(Ten, CsdlKiemThu.MatKhauThu, "198.51.100.1");
+
+        for (var i = 0; i < 4; i++)
+            Assert.Equal(SaiThongTin, (await DangNhapLoi("sai-mat-khau", nguon: "198.51.100.1")).Message);
+    }
+
+    [Fact]
+    public void GioiHanDangNhap_KhoaTheoTaiKhoanVaNguon_HetKhoaThiDemLai()
+    {
+        var gioiHan = new GioiHanDangNhap();
+        var bayGio = DateTime.Now;
+        var hetKhoa = bayGio.AddMinutes(LuatChoi.SoPhutKhoaTaiKhoan);
+
+        for (var i = 0; i < LuatChoi.SoLanSaiMatKhauToiDa; i++)
+            Assert.True(gioiHan.GhiNhanLanThu(1, "a", bayGio, out _));
+
+        Assert.True(gioiHan.DangKhoa(1, "a", bayGio));
+        Assert.False(gioiHan.DangKhoa(1, "b", bayGio));
+        Assert.False(gioiHan.DangKhoa(2, "a", bayGio));
+        Assert.False(gioiHan.GhiNhanLanThu(1, "a", bayGio.AddMinutes(1), out var khoaDen));
+        Assert.Equal(hetKhoa, khoaDen);
+        Assert.True(gioiHan.GhiNhanLanThu(1, "a", hetKhoa, out _));
+        Assert.False(gioiHan.DangKhoa(1, "a", hetKhoa));
     }
 
     [Fact]

@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
@@ -28,8 +29,14 @@ public sealed class UngDungWebThu(string moiTruong = "Development", string? matK
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment(moiTruong);
-        if (matKhauQuanTri is not null)
-            builder.UseSetting("TaiKhoanMau:QuanTri", matKhauQuanTri);
+        // Ghi đè mọi nguồn cấu hình (kể cả biến môi trường HOSOMAT_TaiKhoanMau__* của máy chạy test): rỗng = chưa
+        // cấu hình, nên kết quả test không phụ thuộc máy.
+        builder.ConfigureAppConfiguration((_, cauHinh) => cauHinh.AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["TaiKhoanMau:QuanTri"] = matKhauQuanTri ?? "",
+            ["TaiKhoanMau:BienKich"] = "",
+            ["TaiKhoanMau:NguoiChoi"] = "",
+        }));
         builder.ConfigureTestServices(s =>
         {
             s.RemoveAll<IDbContextFactory<HoSoMatDbContext>>();

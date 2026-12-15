@@ -2,8 +2,11 @@
    bất kỳ trang nào (trang gọi dịch vụ nghiệp vụ cần biết người dùng hiện tại); phiên không còn hợp lệ thì đăng xuất
    mạch. Làm ở đây chứ không ở CircuitHandler vì trang có thể bắt đầu render trong lúc handler còn chờ CSDL. *@
 @using HoSoMat.Web.XacThuc
+@implements IDisposable
 @inject AuthenticationStateProvider XacThuc
 @inject AuthService Auth
+@inject PhienLamViec Phien
+@inject NavigationManager Nav
 
 @if (_xong)
 {
@@ -19,11 +22,24 @@
     protected override async Task OnInitializedAsync()
     {
         // Render tĩnh (trang tài khoản, trang lỗi): XacThucCookie đã dựng phiên cho yêu cầu HTTP này.
-        if (HttpContext is null
-            && ClaimsPhien.Doc((await XacThuc.GetAuthenticationStateAsync()).User) is { } phien
-            && await Auth.KhoiPhucPhienAsync(phien.MaTaiKhoan, phien.DauPhien) is null
-            && XacThuc is XacThucMach mach)
-            mach.DangXuat();
+        if (HttpContext is null)
+        {
+            if (ClaimsPhien.Doc((await XacThuc.GetAuthenticationStateAsync()).User) is { } phien
+                && await Auth.KhoiPhucPhienAsync(phien.MaTaiKhoan, phien.DauPhien) is null
+                && XacThuc is XacThucMach mach)
+                mach.DangXuat();
+            XacThuc.AuthenticationStateChanged += KhiDoiNguoiDung;
+        }
         _xong = true;
     }
+
+    // Mạch nối lại bằng cookie của tài khoản khác (đăng xuất rồi đăng nhập tài khoản khác ở thẻ khác): phiên của mạch
+    // vẫn là tài khoản cũ, tải lại trang để dựng mạch mới cho đúng người.
+    private void KhiDoiNguoiDung(Task<AuthenticationState> trangThai) => _ = InvokeAsync(async () =>
+    {
+        if (ClaimsPhien.Doc((await trangThai).User) is { } phien && phien.MaTaiKhoan != Phien.NguoiDung?.MaTaiKhoan)
+            Nav.NavigateTo(Nav.Uri, forceLoad: true);
+    });
+
+    public void Dispose() => XacThuc.AuthenticationStateChanged -= KhiDoiNguoiDung;
 }
