@@ -1,0 +1,141 @@
+/* Bộ lọc: các ô xuống hàng theo bề rộng màn hình, hai nút ở cuối. */
+.bo-loc {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: .75rem 1rem;
+    margin-bottom: 1rem;
+}
+
+.bo-loc .nhan-truong {
+    margin-top: 0;
+}
+
+.truong {
+    flex: 1 1 9rem;
+    min-width: 0;
+}
+
+.tu-khoa {
+    flex: 2 1 14rem;
+}
+
+/* Ô "Chỉ lỗi" ngang tầm giữa các ô nhập bên cạnh, không sát đáy. */
+.chi-loi {
+    margin-bottom: .45rem;
+}
+
+/* Trong lúc lọc, kết quả cũ mờ đi tại chỗ tới khi có kết quả mới. */
+.dang-tai {
+    opacity: .55;
+}
+
+/* Bảng cao tối đa khoảng 2/3 màn hình, cuộn trong khung của nó (tiêu đề cột đứng yên), để khung chi tiết bên dưới luôn
+   trong tầm mắt như ô chia đôi của bản desktop. */
+.khung-bang {
+    max-height: min(65vh, 34rem);
+    overflow-y: auto;
+    /* Dòng được cuộn tới (tiêu điểm vào nút của nó) hiện trọn: không nằm dưới đầu bảng dính, không sát mép dưới. */
+    scroll-padding: 2.5rem 0 .5rem;
+    border: 1px solid var(--mau-vien);
+    border-radius: .5rem;
+    background: var(--mau-the);
+}
+
+/* Vạch dưới tiêu đề vẽ bằng bóng đổ: viền gộp (border-collapse) của ô dính không đi theo khi cuộn. */
+.khung-bang thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    border-bottom-width: 0;
+    background-color: var(--mau-the);
+    box-shadow: inset 0 -1px 0 currentColor;
+}
+
+/* Hai bảng rộng hơn màn hình thì cuộn ngang trong khung của chúng, tiêu đề không bị bẻ thành nhiều dòng. */
+.khung-bang th,
+.khung-bang td,
+.bang-ngay th,
+.bang-ngay td {
+    padding-inline: .6rem;
+    white-space: nowrap;
+}
+
+/* Dòng lỗi: cả dòng chữ đỏ (5.7:1 trên dòng sọc) kèm chữ "Lỗi" đậm, để màu không là dấu hiệu duy nhất. */
+.bang-chon > tbody > tr.co-loi > * {
+    color: var(--mau-loi);
+}
+
+.so {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.chi-tiet {
+    margin-top: 1rem;
+}
+
+.tom-tat {
+    margin: 0 0 .25rem;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+/* Đầu vào | Kết quả cạnh nhau; dưới 768px xếp chồng. */
+.hai-khung {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 1rem;
+}
+
+/* Chữ người chơi gõ, chữ mô hình sinh: giữ xuống dòng, ngắt cả chuỗi dài không dấu cách, khung tự cuộn. */
+.khung-chu {
+    max-height: 22rem;
+    margin: 0;
+    padding: .5rem .75rem;
+    overflow: auto;
+    border: 1px solid var(--mau-vien);
+    border-radius: .375rem;
+    background: var(--mau-the-trong);
+    color: var(--mau-chu);
+    font-size: .8125rem;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.khung-chu:focus-visible {
+    outline: 2px solid var(--mau-chu);
+    outline-offset: 2px;
+}
+
+/* Bốn ô tổng: một hàng trên máy tính, hai cột trên điện thoại. */
+.o-so {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+    gap: .75rem;
+    margin: 0 0 1rem;
+}
+
+.o-so > div {
+    padding: .6rem .9rem;
+}
+
+.o-so dt {
+    color: var(--mau-phu);
+    font-size: .875rem;
+    font-weight: 400;
+}
+
+.o-so dd {
+    margin: 0;
+    font-size: 1.6rem;
+    font-weight: 600;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 767.98px) {
+    .hai-khung {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}

@@ -1,0 +1,77 @@
+/* Mỗi ngày rộng ít nhất --rong-cot (vừa nhãn "dd/MM" và nhãn số rút gọn). Hai biểu đồ đứng cạnh nhau khi mỗi thẻ đủ chỗ
+   cho mọi ngày, không thì xếp chồng; vẫn không đủ (khoảng ngày dài, màn hình hẹp) thì biểu đồ cuộn ngang trong thẻ của
+   nó, không kéo cả trang. 2rem + 2px: lề và viền của thẻ. */
+.hai-bieu-do {
+    --rong-cot: 36px;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(var(--so-cot) * var(--rong-cot) + 2rem + 2px)), 1fr));
+    gap: 1rem;
+    margin-bottom: 1rem;
+}
+
+.bieu-do {
+    min-width: 0;
+}
+
+.bieu-do h2 {
+    margin: 0 0 .5rem;
+    font-size: 1.05rem;
+}
+
+.cuon-ngang {
+    overflow-x: auto;
+}
+
+.khung {
+    display: block;
+    width: 100%;
+    min-width: calc(var(--so-cot) * var(--rong-cot));
+}
+
+/* Cả dải của một ngày nhận chuột (cột thấp vẫn dễ trỏ); ngày đang trỏ hơi sẫm nền, cột nhạt đi. */
+.vung-cham {
+    fill: transparent;
+}
+
+.cot:hover .vung-cham {
+    fill: var(--mau-the-trong);
+}
+
+.thanh {
+    fill: var(--mau-cot);
+}
+
+.cot:hover .thanh {
+    opacity: .8;
+}
+
+/* Màu cột (đều trên 3:1 so với nền thẻ): vàng đậm cho lượt gọi mô hình, xanh cho token. Chữ dùng màu chữ, không dùng
+   màu cột. */
+.luot {
+    --mau-cot: var(--mau-nhan);
+}
+
+.token {
+    --mau-cot: var(--mau-tin-tuong);
+}
+
+.so,
+.ngay {
+    font-size: 11px;
+    text-anchor: middle;
+}
+
+.so {
+    fill: var(--mau-chu);
+    font-weight: 600;
+}
+
+.ngay {
+    fill: var(--mau-phu);
+}
+
+.day {
+    stroke: var(--mau-vien);
+    stroke-width: 1;
+    shape-rendering: crispEdges;
+}
