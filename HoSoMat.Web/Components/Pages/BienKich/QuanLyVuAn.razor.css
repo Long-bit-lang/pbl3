@@ -58,6 +58,13 @@
     color: var(--mau-phu);
 }
 
+/* "Tải lại" nằm thẳng trên nền giấy, nơi chữ xám #6c757d của Bootstrap chỉ đạt ~4.2:1: dùng màu chữ phụ (5.4:1). Rê
+   chuột, bấm thì giữ nền xám chữ trắng của Bootstrap. */
+.cot-trai .btn-outline-secondary:not(:hover):not(:active) {
+    color: var(--mau-phu);
+    border-color: var(--mau-phu);
+}
+
 .cot-phai {
     display: flex;
     flex-direction: column;
@@ -200,12 +207,16 @@
     background: var(--mau-the);
 }
 
-/* Lỗi của lần lưu/xóa vừa rồi, trên hàng nút. */
+/* Lỗi của lần lưu/xóa vừa rồi, trên hàng nút. Chỉ một dòng (câu đầy đủ ở dòng đỏ đầu trang): chân form không cao quá
+   khoảng chừa cho ô có tiêu điểm (QuanLyVuAnForm.razor.css). */
 .loi-chan-form {
     width: 100%;
     margin: 0;
+    overflow: hidden;
     color: var(--mau-loi);
     font-size: .875rem;
+    white-space: nowrap;
+    text-overflow: ellipsis;
 }
 
 .nut-luu {

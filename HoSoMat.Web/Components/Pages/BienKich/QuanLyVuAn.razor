@@ -165,7 +165,7 @@
                                    cùng dòng đỏ. Không role: dòng đỏ (role="alert") đã được đọc. *@
                                 @if (_loiChanForm is not null && _loiChanForm == Loi)
                                 {
-                                    <p class="loi-chan-form van-ban">@Loi</p>
+                                    <p class="loi-chan-form">@Loi</p>
                                 }
                                 @if (muc.CoTheLuu)
                                 {
@@ -513,6 +513,11 @@
     // nhau, hay form "+ Thêm …" mở từ một nút, là mục khác.
     private object KhoaForm(QuanLyVuAnMuc muc) => (_chiTiet?.MaVuAn, _khoaChon, muc.GetType(), muc.LaMoi);
 
+    // Form đang mở vẫn là mục vừa lưu/xóa: chính form đó (được giữ lại), hay form của cùng mục (cùng KhoaForm lúc bấm) mà
+    // lần đọc lại sau khi BLL từ chối (ApDung) dựng lại từ dữ liệu mới vì form chưa sửa.
+    private bool VanMo(QuanLyVuAnMuc muc, object khoaForm)
+        => _muc == muc || (_muc is { } dangMo && KhoaForm(dangMo).Equals(khoaForm));
+
     // Vẽ trạng thái hiện tại (hết bận, thẻ kiểm tra vừa có) trước khi chờ người dùng trả lời: giữa một luồng Blazor không
     // tự vẽ lại.
     private Task<bool> HoiAsync(string noiDung, string tieuDe, bool nguyHiem = false)
@@ -640,6 +645,7 @@
             return;
         }
         _chuaLuuDuoc = false;
+        var khoaForm = KhoaForm(muc);
         var vuAnMoi = _chiTiet is null; // form "Vụ án mới"
         int? ma = _chiTiet?.MaVuAn;
         var khoa = "tt";
@@ -661,9 +667,9 @@
                 await MoVuAnAsync(ma!.Value, khoa, ct);
             },
             thongBao: "Đã lưu.");
-        if (!daLuu && _muc == muc)
+        if (!daLuu && VanMo(muc, khoaForm))
         {
-            _chuaLuuDuoc = muc.DaSua;
+            _chuaLuuDuoc = _muc!.DaSua;
             _loiChanForm = Loi;
         }
     });
@@ -676,6 +682,7 @@
         if (!await HoiAsync(muc.CauHoiXoa!, "Xác nhận xóa", nguyHiem: true) || lan != _lanTai || _muc != muc)
             return;
         var khoaCha = muc.KhoaCha;
+        var khoaForm = KhoaForm(muc);
         var daXoa = await ChayTrenVuAnAsync(v.MaVuAn, async ct =>
             {
                 await muc.XoaAsync(Cases, ct);
@@ -683,7 +690,7 @@
             },
             docLai: ct => MoVuAnAsync(v.MaVuAn, khoaCha, ct),
             thongBao: "Đã xóa.");
-        if (!daXoa && _muc == muc)
+        if (!daXoa && VanMo(muc, khoaForm))
             _loiChanForm = Loi;
     });
 
