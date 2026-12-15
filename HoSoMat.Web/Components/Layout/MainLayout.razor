@@ -13,6 +13,11 @@
                     <NavLink href="@DuongDan.QuanLyVuAn">Quản lý vụ án</NavLink>
                     <NavLink href="@DuongDan.XuongBienKich">Xưởng biên kịch AI</NavLink>
                 </AuthorizeView>
+                <AuthorizeView Roles="@VaiTroTen.QuanTri" Context="quanTri">
+                    <NavLink href="@DuongDan.QuanLyTaiKhoan">Quản lý tài khoản</NavLink>
+                    <NavLink href="@DuongDan.CauHinhAI">Cấu hình AI</NavLink>
+                    <NavLink href="@DuongDan.NhatKyAgent">Nhật ký agent</NavLink>
+                </AuthorizeView>
             </nav>
             <div class="tai-khoan-tren">
                 <TenNguoiDung />

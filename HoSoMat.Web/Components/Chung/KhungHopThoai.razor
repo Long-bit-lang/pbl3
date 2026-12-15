@@ -33,6 +33,8 @@
                     else
                     {
                         <input id="hop-thoai-o-nhap" class="form-control mb-3" maxlength="@cauHoi.DoDaiToiDa"
+                               type="@(cauHoi.LaMatKhau ? "password" : "text")"
+                               autocomplete="@(cauHoi.LaMatKhau ? "new-password" : null)"
                                @bind="_chuNhap" @bind:event="oninput" @ref="_oNhap" />
                     }
                 }
@@ -65,11 +67,11 @@
         Nav.LocationChanged += KhiChuyenTrang;
     }
 
-    // Gọi trong lúc trang gọi HopThoai (cùng mạch): đặt chữ mặc định trước lần vẽ hộp mới.
+    // Gọi trong lúc trang gọi HopThoai (cùng mạch): đặt chữ mặc định trước lần vẽ hộp mới. Hộp đóng thì xóa chữ đã
+    // nhập (có thể là mật khẩu): câu trả lời đã được lấy ra trước khi TraLoi báo thay đổi.
     private void KhiThayDoi()
     {
-        if (HopThoai.CauHoi is { } cauHoi)
-            _chuNhap = cauHoi.GiaTriMacDinh;
+        _chuNhap = HopThoai.CauHoi?.GiaTriMacDinh ?? "";
         _canDatTieuDiem = HopThoai.CauHoi is not null;
         _ = InvokeAsync(StateHasChanged);
     }

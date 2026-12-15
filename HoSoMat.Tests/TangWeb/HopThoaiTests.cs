@@ -40,4 +40,20 @@ public class HopThoaiTests
         hopThoai.TraLoi(hopThoai.CauHoi, "");
         Assert.Equal("", await hoiMoi);
     }
+
+    // Ô mật khẩu luôn một dòng (khung vẽ <input type=password autocomplete=new-password> chỉ cho ô một dòng).
+    [Fact]
+    public async Task NhapChuoi_LaMatKhau_LuonMotDong_TraMatKhauDaNhap()
+    {
+        var hopThoai = new HopThoai();
+        var hoi = hopThoai.NhapChuoiAsync("Mật khẩu mới", "Đặt lại mật khẩu", nhieuDong: true, doDaiToiDa: 72,
+            laMatKhau: true);
+        var cauHoi = hopThoai.CauHoi!;
+        Assert.True(cauHoi.LaMatKhau);
+        Assert.False(cauHoi.NhieuDong);
+        Assert.Equal(72, cauHoi.DoDaiToiDa);
+
+        hopThoai.TraLoi(cauHoi, "MatKhau@123");
+        Assert.Equal("MatKhau@123", await hoi);
+    }
 }

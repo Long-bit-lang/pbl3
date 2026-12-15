@@ -27,6 +27,12 @@ public static class DuongDan
     public static string MoVuAn(int maVuAn) => $"{QuanLyVuAn}/{maVuAn}";
     public static string MoBanNhap(int maBanNhap) => $"{XuongBienKich}/{maBanNhap}";
 
+    // Trang quản trị: nằm ngoài /tai-khoan vì trang dưới đó render tĩnh, không tương tác được.
+    public const string QuanTri = "/quan-tri";
+    public const string QuanLyTaiKhoan = QuanTri + "/tai-khoan";
+    public const string CauHinhAI = QuanTri + "/cau-hinh-ai";
+    public const string NhatKyAgent = QuanTri + "/nhat-ky-agent";
+
     /// <summary>
     /// Địa chỉ quay lại sau khi đăng nhập: chỉ nhận đường dẫn nội bộ ("/..."), chặn chuyển hướng mở sang trang khác
     /// ("//ten-mien", "/\ten-mien", "https://...", hay "/&lt;tab&gt;/ten-mien" mà trình duyệt bỏ ký tự điều khiển

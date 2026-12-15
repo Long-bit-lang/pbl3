@@ -38,10 +38,14 @@ public sealed class HopThoai
     /// <param name="nhan">Nhãn của ô nhập.</param>
     /// <param name="nhieuDong">Ô nhiều dòng: Enter xuống dòng chứ không đồng ý.</param>
     /// <param name="doDaiToiDa">Số ký tự tối đa của ô nhập, bằng giới hạn của BLL.</param>
+    /// <param name="laMatKhau">
+    /// Ô mật khẩu mới (một dòng, autocomplete="new-password" để trình quản lý mật khẩu không điền mật khẩu của chính
+    /// người đang dùng); chữ đã nhập bị xóa khỏi khung ngay khi hộp đóng.
+    /// </param>
     public Task<string?> NhapChuoiAsync(string nhan, string tieuDe, string giaTriMacDinh = "", bool nhieuDong = false,
-        int? doDaiToiDa = null)
+        int? doDaiToiDa = null, bool laMatKhau = false)
         => HoiAsync(new(LoaiHopThoai.NhapChuoi, tieuDe, nhan, "Đồng ý", GiaTriMacDinh: giaTriMacDinh,
-            NhieuDong: nhieuDong, DoDaiToiDa: doDaiToiDa));
+            NhieuDong: nhieuDong && !laMatKhau, DoDaiToiDa: doDaiToiDa, LaMatKhau: laMatKhau));
 
     private Task<string?> HoiAsync(CauHoiHopThoai cauHoi)
     {
@@ -73,4 +77,5 @@ internal enum LoaiHopThoai { XacNhan, ThongBao, Loi, NhapChuoi }
 /// <param name="NoiDung">Câu hỏi, lời thông báo, hay nhãn của ô nhập (NhapChuoi).</param>
 /// <param name="NguyHiem">Thao tác khó hoàn tác (xóa, bỏ cuộc): nút đỏ, tiêu điểm đặt sẵn ở nút Hủy.</param>
 internal sealed record CauHoiHopThoai(LoaiHopThoai Loai, string TieuDe, string NoiDung, string NutDongY,
-    bool NguyHiem = false, string GiaTriMacDinh = "", bool NhieuDong = false, int? DoDaiToiDa = null);
+    bool NguyHiem = false, string GiaTriMacDinh = "", bool NhieuDong = false, int? DoDaiToiDa = null,
+    bool LaMatKhau = false);
