@@ -1,39 +1,76 @@
 namespace HoSoMat.Web.Components.Chung;
 
 /// <summary>
-/// Hộp thoại xác nhận dùng chung của một mạch Blazor (scoped). Trang gọi <see cref="XacNhanAsync"/>;
-/// <c>KhungHopThoai</c> trong layout vẽ hộp thoại và chuyển câu trả lời về.
+/// Hộp thoại dùng chung của một mạch Blazor (scoped): xác nhận, thông báo, báo lỗi, nhập một chuỗi. Trang gọi một hàm
+/// ...Async rồi chờ; <c>KhungHopThoai</c> trong layout vẽ hộp thoại và chuyển câu trả lời về. Mỗi lúc chỉ có một hộp:
+/// hộp mới thay chỗ hộp đang mở, và hộp cũ nhận câu trả lời như khi bấm Hủy. Rời trang khi hộp còn mở cũng là Hủy, nên
+/// trang đang chờ không bị treo. Không giữ cờ bận của trang trong lúc chờ (ChayAsync); trang tự giữ cờ của luồng thao
+/// tác để nút đã bấm không mở luồng thứ hai.
 /// </summary>
 public sealed class HopThoai
 {
-    private TaskCompletionSource<bool>? _traLoi;
+    private TaskCompletionSource<string?>? _traLoi;
 
-    internal CauHoiXacNhan? CauHoi { get; private set; }
+    internal CauHoiHopThoai? CauHoi { get; private set; }
 
     internal event Action? ThayDoi;
 
     /// <summary>
-    /// true nếu người dùng bấm nút đồng ý; false nếu bấm Hủy, nhấn Esc, rời trang, hoặc có câu hỏi khác thay chỗ.
+    /// true nếu người dùng bấm nút đồng ý; false nếu bấm Hủy, nhấn Esc, rời trang, hoặc có hộp khác thay chỗ.
     /// </summary>
-    public Task<bool> XacNhanAsync(string noiDung, string tieuDe = "Xác nhận", string nutDongY = "Đồng ý",
+    /// <param name="nguyHiem">Thao tác khó hoàn tác (xóa, bỏ cuộc): nút đỏ, tiêu điểm đặt sẵn ở nút Hủy.</param>
+    public async Task<bool> XacNhanAsync(string noiDung, string tieuDe = "Xác nhận", string nutDongY = "Đồng ý",
         bool nguyHiem = false)
+        => await HoiAsync(new(LoaiHopThoai.XacNhan, tieuDe, noiDung, nutDongY, nguyHiem)) is not null;
+
+    /// <summary>Thông báo có một nút Đóng (Enter hay Esc cũng đóng); xong khi hộp đóng.</summary>
+    public Task ThongBaoAsync(string noiDung, string tieuDe = "Thông báo")
+        => HoiAsync(new(LoaiHopThoai.ThongBao, tieuDe, noiDung, "Đóng"));
+
+    /// <summary>Báo lỗi có một nút Đóng (Enter hay Esc cũng đóng); xong khi hộp đóng.</summary>
+    public Task LoiAsync(string noiDung, string tieuDe = "Lỗi")
+        => HoiAsync(new(LoaiHopThoai.Loi, tieuDe, noiDung, "Đóng"));
+
+    /// <summary>
+    /// Nhập một chuỗi: trả chữ đã nhập (có thể rỗng) khi bấm Đồng ý; null khi bấm Hủy, nhấn Esc, rời trang, hoặc có
+    /// hộp khác thay chỗ. Người gọi tự kiểm tra chữ nhập.
+    /// </summary>
+    /// <param name="nhan">Nhãn của ô nhập.</param>
+    /// <param name="nhieuDong">Ô nhiều dòng: Enter xuống dòng chứ không đồng ý.</param>
+    /// <param name="doDaiToiDa">Số ký tự tối đa của ô nhập, bằng giới hạn của BLL.</param>
+    public Task<string?> NhapChuoiAsync(string nhan, string tieuDe, string giaTriMacDinh = "", bool nhieuDong = false,
+        int? doDaiToiDa = null)
+        => HoiAsync(new(LoaiHopThoai.NhapChuoi, tieuDe, nhan, "Đồng ý", GiaTriMacDinh: giaTriMacDinh,
+            NhieuDong: nhieuDong, DoDaiToiDa: doDaiToiDa));
+
+    private Task<string?> HoiAsync(CauHoiHopThoai cauHoi)
     {
-        _traLoi?.TrySetResult(false);
-        _traLoi = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-        CauHoi = new CauHoiXacNhan(tieuDe, noiDung, nutDongY, nguyHiem);
+        _traLoi?.TrySetResult(null);
+        _traLoi = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        CauHoi = cauHoi;
         ThayDoi?.Invoke();
         return _traLoi.Task;
     }
 
-    internal void TraLoi(bool dongY)
+    /// <summary>
+    /// Đóng hộp đang mở. <paramref name="traLoi"/> null là Hủy; khác null là Đồng ý hay Đóng (kèm chữ đã nhập). Bấm
+    /// đúp chỉ trả lời một lần: lần sau không còn hộp nào để đóng.
+    /// </summary>
+    internal void TraLoi(string? traLoi)
     {
-        var traLoi = _traLoi;
+        var cho = _traLoi;
+        if (cho is null)
+            return;
         _traLoi = null;
         CauHoi = null;
         ThayDoi?.Invoke();
-        traLoi?.TrySetResult(dongY);
+        cho.TrySetResult(traLoi);
     }
 }
 
+internal enum LoaiHopThoai { XacNhan, ThongBao, Loi, NhapChuoi }
+
+/// <param name="NoiDung">Câu hỏi, lời thông báo, hay nhãn của ô nhập (NhapChuoi).</param>
 /// <param name="NguyHiem">Thao tác khó hoàn tác (xóa, bỏ cuộc): nút đỏ, tiêu điểm đặt sẵn ở nút Hủy.</param>
-internal sealed record CauHoiXacNhan(string TieuDe, string NoiDung, string NutDongY, bool NguyHiem);
+internal sealed record CauHoiHopThoai(LoaiHopThoai Loai, string TieuDe, string NoiDung, string NutDongY,
+    bool NguyHiem = false, string GiaTriMacDinh = "", bool NhieuDong = false, int? DoDaiToiDa = null);

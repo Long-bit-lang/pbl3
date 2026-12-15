@@ -58,6 +58,13 @@ window.hoSoMat = (() => {
             setTimeout(thu);
         },
 
+        // Ô nhập của hộp nhập chuỗi: đặt tiêu điểm và chọn sẵn chữ mặc định để gõ đè được ngay.
+        chonHet(e) {
+            if (!e) return;
+            e.focus();
+            e.select();
+        },
+
         // Khung cuộn flex-direction: column-reverse: scrollTop 0 là đáy (tin mới nhất).
         cuonXuongCuoi(e) { if (e) e.scrollTop = 0; },
     };

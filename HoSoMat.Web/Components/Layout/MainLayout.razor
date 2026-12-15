@@ -8,6 +8,11 @@
                 <NavLink href="" Match="NavLinkMatch.All">Sảnh vụ án</NavLink>
                 <NavLink href="@DuongDan.LichSu">Lịch sử &amp; xếp hạng</NavLink>
                 <NavLink href="@DuongDan.HoSo">Hồ sơ cá nhân</NavLink>
+                @* Chỉ ẩn/hiện menu; quyền thật do BLL kiểm tra ở mỗi thao tác. *@
+                <AuthorizeView Roles="@VaiTroTen.BienKich" Context="bienKich">
+                    <NavLink href="@DuongDan.QuanLyVuAn">Quản lý vụ án</NavLink>
+                    <NavLink href="@DuongDan.XuongBienKich">Xưởng biên kịch AI</NavLink>
+                </AuthorizeView>
             </nav>
             <div class="tai-khoan-tren">
                 <TenNguoiDung />

@@ -20,6 +20,13 @@ public static class DuongDan
     public static string KetQua(int maLuotChoi) => $"/luot-choi/{maLuotChoi}/ket-qua";
     public static string ThamVan(int maLuotChoi, int maNhanVat) => $"/luot-choi/{maLuotChoi}/tham-van/{maNhanVat}";
 
+    // Trang của biên kịch: mã trên địa chỉ là vụ án / bản nháp đang mở (không có = chỉ danh sách).
+    public const string QuanLyVuAn = "/quan-ly-vu-an";
+    public const string XuongBienKich = "/xuong-bien-kich";
+
+    public static string MoVuAn(int maVuAn) => $"{QuanLyVuAn}/{maVuAn}";
+    public static string MoBanNhap(int maBanNhap) => $"{XuongBienKich}/{maBanNhap}";
+
     /// <summary>
     /// Địa chỉ quay lại sau khi đăng nhập: chỉ nhận đường dẫn nội bộ ("/..."), chặn chuyển hướng mở sang trang khác
     /// ("//ten-mien", "/\ten-mien", "https://...", hay "/&lt;tab&gt;/ten-mien" mà trình duyệt bỏ ký tự điều khiển

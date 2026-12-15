@@ -1,4 +1,4 @@
-@* Vẽ hộp thoại xác nhận của HopThoai (đặt một lần trong layout). *@
+@* Vẽ hộp thoại của HopThoai (đặt một lần trong layout): xác nhận, thông báo, báo lỗi, nhập một chuỗi. *@
 @implements IDisposable
 @inject HopThoai HopThoai
 @inject NavigationManager Nav
@@ -9,25 +9,59 @@
     <div class="nen-hop-thoai">
         @* aria-modal không chặn được Tab: Tab ra khỏi hộp sẽ chạm hai span này và bị đưa vòng về nút ở đầu kia. Span đầu
            cũng là lối Tab từ trang đi vào hộp, nên với hộp nguy hiểm nó dẫn tới Hủy chứ không tới nút nguy hiểm. *@
-        <span tabindex="0" @onfocus="() => DatTieuDiemAsync(cauHoi.NguyHiem ? _nutHuy : _nutDongY)"></span>
-        <div class="hop-thoai" role="alertdialog" aria-modal="true" aria-labelledby="hop-thoai-tieu-de"
-             aria-describedby="hop-thoai-noi-dung" @onkeydown="KhiBamPhim">
-            <h2 id="hop-thoai-tieu-de">@cauHoi.TieuDe</h2>
-            <p id="hop-thoai-noi-dung">@cauHoi.NoiDung</p>
-            <div class="nut-hop-thoai">
-                <button type="button" class="btn btn-outline-secondary" @ref="_nutHuy"
-                        @onclick="() => HopThoai.TraLoi(false)">Hủy</button>
-                <button type="button" class="btn @(cauHoi.NguyHiem ? "btn-danger" : "btn-primary")" @ref="_nutDongY"
-                        @onclick="() => HopThoai.TraLoi(true)">@cauHoi.NutDongY</button>
+        <span tabindex="0" @onfocus="() => DatTieuDiemAsync(DiemDau(cauHoi))"></span>
+        @if (cauHoi.Loai == LoaiHopThoai.NhapChuoi)
+        {
+            <div class="hop-thoai" role="dialog" aria-modal="true" aria-labelledby="hop-thoai-tieu-de"
+                 @onkeydown="KhiBamPhim">
+                <h2 id="hop-thoai-tieu-de">@cauHoi.TieuDe</h2>
+                @* Enter trong ô một dòng gửi biểu mẫu (= Đồng ý); ô nhiều dòng thì Enter xuống dòng. *@
+                <form @onsubmit="() => HopThoai.TraLoi(_chuNhap)">
+                    <label class="form-label" for="hop-thoai-o-nhap">@cauHoi.NoiDung</label>
+                    @if (cauHoi.NhieuDong)
+                    {
+                        <textarea id="hop-thoai-o-nhap" class="form-control mb-3" rows="5" maxlength="@cauHoi.DoDaiToiDa"
+                                  @bind="_chuNhap" @bind:event="oninput" @ref="_oNhap"></textarea>
+                    }
+                    else
+                    {
+                        <input id="hop-thoai-o-nhap" class="form-control mb-3" maxlength="@cauHoi.DoDaiToiDa"
+                               @bind="_chuNhap" @bind:event="oninput" @ref="_oNhap" />
+                    }
+                    <div class="nut-hop-thoai">
+                        <button type="button" class="btn btn-outline-secondary" @ref="_nutHuy"
+                                @onclick="() => HopThoai.TraLoi(null)">Hủy</button>
+                        <button type="submit" class="btn btn-primary" @ref="_nutDongY">@cauHoi.NutDongY</button>
+                    </div>
+                </form>
             </div>
-        </div>
-        <span tabindex="0" @onfocus="() => DatTieuDiemAsync(_nutHuy)"></span>
+        }
+        else
+        {
+            <div class="hop-thoai" role="alertdialog" aria-modal="true" aria-labelledby="hop-thoai-tieu-de"
+                 aria-describedby="hop-thoai-noi-dung" @onkeydown="KhiBamPhim">
+                <h2 id="hop-thoai-tieu-de">@cauHoi.TieuDe</h2>
+                <p id="hop-thoai-noi-dung" class="@(cauHoi.Loai == LoaiHopThoai.Loi ? "text-danger" : null)">@cauHoi.NoiDung</p>
+                <div class="nut-hop-thoai">
+                    @if (cauHoi.Loai == LoaiHopThoai.XacNhan)
+                    {
+                        <button type="button" class="btn btn-outline-secondary" @ref="_nutHuy"
+                                @onclick="() => HopThoai.TraLoi(null)">Hủy</button>
+                    }
+                    <button type="button" class="btn @(cauHoi.NguyHiem ? "btn-danger" : "btn-primary")" @ref="_nutDongY"
+                            @onclick="@(() => HopThoai.TraLoi(""))">@cauHoi.NutDongY</button>
+                </div>
+            </div>
+        }
+        <span tabindex="0" @onfocus="() => DatTieuDiemAsync(DiemCuoi(cauHoi))"></span>
     </div>
 }
 
 @code {
     private ElementReference _nutHuy;
     private ElementReference _nutDongY;
+    private ElementReference _oNhap;
+    private string _chuNhap = "";
     private bool _canDatTieuDiem;
     private bool _canTraTieuDiem; // đã kéo tiêu điểm vào hộp: trả lại khi hộp đóng
 
@@ -37,8 +71,11 @@
         Nav.LocationChanged += KhiChuyenTrang;
     }
 
+    // Gọi trong lúc trang gọi HopThoai (cùng mạch): đặt chữ mặc định trước lần vẽ hộp mới.
     private void KhiThayDoi()
     {
+        if (HopThoai.CauHoi is { } cauHoi)
+            _chuNhap = cauHoi.GiaTriMacDinh;
         _canDatTieuDiem = HopThoai.CauHoi is not null;
         _ = InvokeAsync(StateHasChanged);
     }
@@ -50,14 +87,25 @@
         if (HopThoai.CauHoi is null)
             return;
         _canTraTieuDiem = false;
-        HopThoai.TraLoi(false);
+        HopThoai.TraLoi(null);
     }
 
     private void KhiBamPhim(KeyboardEventArgs e)
     {
         if (e.Key == "Escape")
-            HopThoai.TraLoi(false);
+            HopThoai.TraLoi(null); // hộp thông báo, báo lỗi: Esc cũng là Đóng
     }
+
+    // Span đầu: Tab từ trang vào hộp, hay Shift+Tab từ phần tử đầu tiên của hộp (vòng về nút cuối).
+    private ElementReference DiemDau(CauHoiHopThoai cauHoi) => cauHoi.NguyHiem ? _nutHuy : _nutDongY;
+
+    // Span cuối: Tab từ nút cuối, vòng về phần tử đầu tiên của hộp.
+    private ElementReference DiemCuoi(CauHoiHopThoai cauHoi) => cauHoi.Loai switch
+    {
+        LoaiHopThoai.XacNhan => _nutHuy,
+        LoaiHopThoai.NhapChuoi => _oNhap,
+        _ => _nutDongY,
+    };
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -68,8 +116,10 @@
             _canDatTieuDiem = false;
             _canTraTieuDiem = true; // trước khi chờ JS: hộp có thể đóng ngay trong lúc chờ
             await ThuAsync(() => JS.InvokeVoidAsync("hoSoMat.nhoTieuDiem"));
-            // Cố ý khác đặc tả (Enter = Đồng ý): hộp nguy hiểm đặt tiêu điểm ở Hủy để lỡ nhấn Enter thì chỉ là hủy.
-            await DatTieuDiemAsync(cauHoi.NguyHiem ? _nutHuy : _nutDongY);
+            if (cauHoi.Loai == LoaiHopThoai.NhapChuoi)
+                await ThuAsync(() => JS.InvokeVoidAsync("hoSoMat.chonHet", _oNhap));
+            else // Cố ý khác đặc tả (Enter = Đồng ý): hộp nguy hiểm đặt tiêu điểm ở Hủy để lỡ nhấn Enter thì chỉ là hủy.
+                await DatTieuDiemAsync(cauHoi.NguyHiem ? _nutHuy : _nutDongY);
         }
         else if (_canTraTieuDiem)
         {
@@ -79,7 +129,7 @@
         }
     }
 
-    private Task DatTieuDiemAsync(ElementReference nut) => ThuAsync(() => nut.FocusAsync());
+    private Task DatTieuDiemAsync(ElementReference phanTu) => ThuAsync(() => phanTu.FocusAsync());
 
     // Đặt hay trả tiêu điểm chỉ là tiện ích: khung nằm ngoài ErrorBoundary của trang, ngoại lệ lọt ra làm sập cả mạch.
     private static async Task ThuAsync(Func<ValueTask> lenh)
@@ -90,7 +140,7 @@
         }
         catch (Exception ex) when (ex is JSDisconnectedException or JSException or TaskCanceledException)
         {
-            // Mạch đã ngắt, trình duyệt không trả lời, nút vừa bị gỡ (hộp đã đóng) hay hosomat.js chưa tải.
+            // Mạch đã ngắt, trình duyệt không trả lời, phần tử vừa bị gỡ (hộp đã đóng) hay hosomat.js chưa tải.
         }
     }
 

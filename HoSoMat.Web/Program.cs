@@ -42,8 +42,11 @@ builder.Services.AddHoSoMatDAL(chuoiKetNoi)
     .AddHoSoMatBLL()
     .AddHoSoMatAI(ketNoiAI);
 
+// Mỗi ô nhập gửi cả giá trị trong một tin SignalR (mặc định tối đa 32 KB): JSON bản nháp, bối cảnh vụ án hay ký ức
+// dài của biên kịch vượt mức đó thì mạch bị ngắt.
 builder.Services.AddRazorComponents()
-    .AddInteractiveServerComponents(o => o.DetailedErrors = builder.Environment.IsDevelopment());
+    .AddInteractiveServerComponents(o => o.DetailedErrors = builder.Environment.IsDevelopment())
+    .AddHubOptions(o => o.MaximumReceiveMessageSize = 512 * 1024);
 
 // Đăng nhập bằng cookie. Mỗi yêu cầu HTTP dựng lại phiên từ CSDL (XacThucCookie), mỗi mạch Blazor dựng lại phiên
 // khi mở (Components/KhoiPhucPhien) và kiểm tra lại mỗi phút (XacThucMach).
