@@ -1,20 +1,17 @@
-/* Nhãn nhỏ màu phụ phía trên mỗi ô, cách ô trước 10px. */
+/* Mỗi ô: nhãn nhỏ màu phụ (nhan-truong, cách ô trước 10px) phía trên ô nhập. */
 .truong {
     display: block;
-    margin-top: 10px;
 }
 
-.truong > span {
-    display: block;
-    margin-bottom: .2rem;
-    font-size: .8125rem;
-    color: var(--mau-phu);
+/* Chân form dính đáy màn hình (cao 59px, 88px khi có dòng lỗi): ô nhận tiêu điểm (Tab, ô nhập sai) được cuộn lên trên
+   nó, không nằm khuất bên dưới. Ô nhiều dòng thì trình duyệt bỏ qua giá trị này: xem QuanLyVuAn.razor.js. */
+.form-control,
+.form-select,
+.form-check-input {
+    scroll-margin-bottom: 6rem;
 }
 
-.o-tuoi {
-    max-width: 8rem;
-}
-
+.o-tuoi,
 .o-gio {
     max-width: 8rem;
 }
@@ -32,8 +29,9 @@ p {
     margin-top: .75rem;
 }
 
-.canh-bao {
-    color: var(--mau-canh-bao);
+.loi-nhap {
+    margin: .25rem 0 0;
+    color: var(--mau-loi);
     font-size: .8125rem;
 }
 
