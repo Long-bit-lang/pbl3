@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <base href="/" />
+    <link rel="stylesheet" href="bootstrap/bootstrap.min.css" />
+    <link rel="stylesheet" href="app.css" />
+    <link rel="icon" type="image/png" href="favicon.png" />
+    <HeadOutlet @rendermode="CheDoHienThi" />
+</head>
+
+<body>
+    <Routes @rendermode="CheDoHienThi" />
+    <script src="_framework/blazor.web.js"></script>
+</body>
+
+</html>
+
+@code {
+    [CascadingParameter] private HttpContext HttpContext { get; set; } = default!;
+
+    // Trang tài khoản render tĩnh vì phải ghi cookie vào phản hồi HTTP, trang lỗi vì ứng dụng có thể đang hỏng; mọi
+    // trang khác chạy tương tác trong mạch Blazor. Tắt prerender để mỗi trang chỉ khởi tạo một lần (trong mạch, sau
+    // khi KhoiPhucPhien đã dựng phiên đăng nhập).
+    private IComponentRenderMode? CheDoHienThi =>
+        DuongDan.LaTrangTinh(HttpContext.Request.Path) ? null : new InteractiveServerRenderMode(prerender: false);
+}

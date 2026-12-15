@@ -1,0 +1,8 @@
+@* Mạch chưa (hoặc không còn) đăng nhập: tải lại trang đăng nhập qua HTTP, kèm địa chỉ để quay lại. *@
+@inject NavigationManager Nav
+
+@code {
+    protected override void OnInitialized()
+        => Nav.NavigateTo($"{DuongDan.DangNhap}?ReturnUrl={Uri.EscapeDataString("/" + Nav.ToBaseRelativePath(Nav.Uri))}",
+            forceLoad: true);
+}

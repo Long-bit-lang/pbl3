@@ -108,6 +108,25 @@ dotnet run --project HoSoMat.GUI
 
 Hoặc mở `HoSoMat.sln` bằng Visual Studio 2022, đặt `HoSoMat.GUI` làm *Startup Project* rồi nhấn **F5**.
 
+### Bản web (đang chuyển dần từ WPF sang)
+
+`HoSoMat.Web` (Blazor Server) dùng chung CSDL, nghiệp vụ và AI với bản WPF. Hiện có đăng nhập, đăng ký, đăng xuất
+và sảnh vụ án; các màn hình còn lại đang được chuyển sang.
+
+```powershell
+Copy-Item HoSoMat.Web\appsettings.example.json HoSoMat.Web\appsettings.json   # rồi sửa chuỗi kết nối như bước 2
+dotnet run --project HoSoMat.Web
+```
+
+Mở <http://localhost:5080>. Thay cho tệp cấu hình có thể đặt biến môi trường, ví dụ
+`$env:HOSOMAT_ConnectionStrings__HoSoMatDB = "Server=localhost\SQLEXPRESS;Database=HoSoMatDB;Trusted_Connection=True;TrustServerCertificate=True"`.
+
+**Chạy công khai** (môi trường khác `Development`, ví dụ bản publish): nếu `quantri` vẫn còn mật khẩu công khai
+`QuanTri@123`, ứng dụng **không khởi động** cho tới khi đặt mật khẩu mới qua biến môi trường
+`HOSOMAT_TaiKhoanMau__QuanTri`; lần khởi động đó đổi mật khẩu `quantri` sang giá trị này. `bienkich` và `nguoichoi`
+còn mật khẩu công khai thì nhận mật khẩu ở `HOSOMAT_TaiKhoanMau__BienKich` / `HOSOMAT_TaiKhoanMau__NguoiChoi`, bỏ trống
+thì nhận mật khẩu ngẫu nhiên. Không ghi các mật khẩu này vào tệp.
+
 ## 3. Tài khoản mặc định
 
 | Tên đăng nhập | Mật khẩu | Vai trò |
@@ -116,7 +135,8 @@ Hoặc mở `HoSoMat.sln` bằng Visual Studio 2022, đặt `HoSoMat.GUI` làm *
 | `bienkich` | `BienKich@123` | Biên kịch |
 | `quantri` | `QuanTri@123` | Quản trị |
 
-Đây là mật khẩu công khai của dữ liệu mẫu: **hãy đổi** trong màn hình **Hồ sơ cá nhân** sau khi đăng nhập lần đầu.
+Đây là mật khẩu công khai của dữ liệu mẫu: **hãy đổi** trong màn hình **Hồ sơ cá nhân** sau khi đăng nhập lần đầu
+(bản web chạy công khai tự đổi, xem mục *Bản web* ở trên).
 Màn hình đăng nhập đang in sẵn ba tài khoản này để tiện chạy thử; muốn bỏ thì xóa dòng ghi chú cuối trong
 `HoSoMat.GUI/Views/DangNhapView.xaml`.
 
@@ -142,9 +162,10 @@ Bảng xếp hạng chỉ cộng điểm của lượt kết luận đầu tiên
 dotnet test
 ```
 
-Kiểm thử dùng SQLite trong bộ nhớ và đối tượng giả: không cần SQL Server, Ollama hay khóa Claude.
+Kiểm thử dùng SQLite trong bộ nhớ và đối tượng giả: không cần SQL Server, Ollama hay khóa Claude. Nhóm `TangWeb`
+chạy ứng dụng web trong bộ nhớ và gửi yêu cầu HTTP như trình duyệt (đăng nhập, cookie, chống giả mạo biểu mẫu).
 
-Nhóm `TichHop` (6 ca) mặc định **bị bỏ qua**. Muốn chạy trên SQL Server thật, đặt biến `HOSOMAT_SQLSERVER` (trong
+Nhóm `TichHop` mặc định **bị bỏ qua**. Muốn chạy trên SQL Server thật, đặt biến `HOSOMAT_SQLSERVER` (trong
 PowerShell chỉ viết một dấu `\`):
 
 ```powershell
@@ -174,7 +195,8 @@ Sau đó cập nhật `database/schema.sql` cho khớp, kể cả thêm một d�
 | `HoSoMat.BLL` | Nghiệp vụ: đăng nhập, lượt chơi, chấm điểm, soạn và kiểm tra vụ án, quản trị |
 | `HoSoMat.AI` | Kết nối Ollama/Claude, công cụ và 4 agent: nghi phạm, trợ lý, thẩm phán, biên kịch |
 | `HoSoMat.GUI` | Giao diện WPF theo MVVM; điểm khởi động của ứng dụng |
-| `HoSoMat.Tests` | Kiểm thử xUnit cho DTO/DAL/BLL/AI |
+| `HoSoMat.Web` | Giao diện web Blazor Server (đang chuyển từ WPF sang) |
+| `HoSoMat.Tests` | Kiểm thử xUnit cho DTO/DAL/BLL/AI/Web |
 | `database/` | Script tạo CSDL SQL Server |
 
 Luật thắng/thua và điểm số do mã C# quyết định, không do mô hình AI.

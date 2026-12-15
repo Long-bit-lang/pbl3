@@ -13,6 +13,8 @@ public partial class GameService
 {
     /// <summary>Giới hạn độ dài lập luận để hồ sơ gửi agent thẩm phán không quá lớn.</summary>
     private const int DoDaiLapLuanToiDa = 4000;
+    internal const string GoiYChungKhiLoi =
+        "Hãy đọc lại sổ tay, khám phá kỹ từng địa điểm và trò chuyện thêm với các nhân vật.";
 
     // =====================================================================
     // UC09 – Gợi ý
@@ -28,8 +30,22 @@ public partial class GameService
     public async Task<GoiYDTO> YeuCauGoiYAsync(int maLuotChoi, CancellationToken ct = default)
     {
         var toi = NguoiDungHienTai();
+        using var luotAI = _gioiHanAI.Giu(toi.MaTaiKhoan);
         var (capDo, manhMoiTang) = await TruLuotGoiYAsync(toi, maLuotChoi, ct);
-        var (noiDung, laDuPhong) = await SoanGoiYAsync(toi, maLuotChoi, capDo);
+
+        // Lượt đã trừ: soạn lỗi (vd CSDL chập chờn khi đọc cấu hình, hạn mức, sổ tay) vẫn trả gợi ý chung thay vì để
+        // người chơi mất lượt mà không nhận gì.
+        string noiDung;
+        bool laDuPhong;
+        try
+        {
+            (noiDung, laDuPhong) = await SoanGoiYAsync(toi, maLuotChoi, capDo);
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[GameService] Không soạn được gợi ý đã trừ lượt: {ex}");
+            (noiDung, laDuPhong) = (GoiYChungKhiLoi, true);
+        }
 
         await using (var uow = _uowFactory.Tao())
         {
@@ -201,6 +217,7 @@ public partial class GameService
             throw new NghiepVuException($"Lập luận cần tối thiểu {LuatChoi.DoDaiLapLuanToiThieu} ký tự.");
         if (noiDungLapLuan.Length > DoDaiLapLuanToiDa)
             throw new NghiepVuException($"Lập luận tối đa {DoDaiLapLuanToiDa} ký tự.");
+        using var luotAI = _gioiHanAI.Giu(toi.MaTaiKhoan);
 
         var thoiDiemKetLuan = DateTime.Now;
         bool dungHungThu;

@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>HoSoMat.Web</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\HoSoMat.DTO\HoSoMat.DTO.csproj" />
+    <ProjectReference Include="..\HoSoMat.DAL\HoSoMat.DAL.csproj" />
+    <ProjectReference Include="..\HoSoMat.BLL\HoSoMat.BLL.csproj" />
+    <ProjectReference Include="..\HoSoMat.AI\HoSoMat.AI.csproj" />
+  </ItemGroup>
+
+</Project>

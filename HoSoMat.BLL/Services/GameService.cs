@@ -23,6 +23,7 @@ public partial class GameService
     private readonly INpcAgent _npcAgent;
     private readonly IAssistantAgent _troLyAgent;
     private readonly IJudgeAgent _thamPhanAgent;
+    private readonly GioiHanYeuCauAI _gioiHanAI;
 
     public GameService(
         IUnitOfWorkFactory uowFactory,
@@ -31,7 +32,8 @@ public partial class GameService
         INhatKyAgentService nhatKy,
         INpcAgent npcAgent,
         IAssistantAgent troLyAgent,
-        IJudgeAgent thamPhanAgent)
+        IJudgeAgent thamPhanAgent,
+        GioiHanYeuCauAI gioiHanAI)
     {
         _uowFactory = uowFactory ?? throw new ArgumentNullException(nameof(uowFactory));
         _phien = phien ?? throw new ArgumentNullException(nameof(phien));
@@ -40,6 +42,7 @@ public partial class GameService
         _npcAgent = npcAgent ?? throw new ArgumentNullException(nameof(npcAgent));
         _troLyAgent = troLyAgent ?? throw new ArgumentNullException(nameof(troLyAgent));
         _thamPhanAgent = thamPhanAgent ?? throw new ArgumentNullException(nameof(thamPhanAgent));
+        _gioiHanAI = gioiHanAI ?? throw new ArgumentNullException(nameof(gioiHanAI));
     }
 
     // =====================================================================
@@ -134,7 +137,7 @@ public partial class GameService
     }
 
     /// <summary>Lượt chơi vừa kết thúc bởi một yêu cầu khác (thẻ trình duyệt hoặc cửa sổ khác).</summary>
-    private const string LuotVuaKetThuc =
+    internal const string LuotVuaKetThuc =
         "Lượt chơi vừa kết thúc ở một thẻ hoặc cửa sổ khác. Hãy xem kết quả trong Lịch sử.";
 
     // =====================================================================

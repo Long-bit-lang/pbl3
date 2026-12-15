@@ -15,6 +15,11 @@ public class TaiKhoanDTO
     public DateTime? KhoaDen { get; set; }
     public DateTime NgayTao { get; set; }
     public DateTime? LanDangNhapCuoi { get; set; }
+    /// <summary>
+    /// Dấu phiên do AuthService điền: đổi khi mật khẩu hoặc vai trò đổi. Web lưu nó trong cookie đăng nhập và so lại
+    /// với CSDL, nên đặt lại mật khẩu hay đổi vai trò làm các phiên cũ hết hiệu lực.
+    /// </summary>
+    public string DauPhien { get; set; } = "";
 
     public bool LaNguoiChoi => TenVaiTro == VaiTroTen.NguoiChoi;
     public bool LaBienKich => TenVaiTro == VaiTroTen.BienKich;

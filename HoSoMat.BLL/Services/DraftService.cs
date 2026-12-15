@@ -18,6 +18,8 @@ public class DraftService
 {
     /// <summary>Giới hạn độ dài bối cảnh trong yêu cầu gửi cho agent biên kịch (tránh prompt quá dài).</summary>
     public const int DoDaiBoiCanhYeuCauToiDa = 4000;
+    public const int DoDaiThoiDaiToiDa = 100;
+    public const int DoDaiGhiChuThemToiDa = 2000;
     public const int DoDaiGhiChuDuyetToiDa = 500;
 
     private readonly IUnitOfWorkFactory _uowFactory;
@@ -25,19 +27,22 @@ public class DraftService
     private readonly CaseValidator _validator;
     private readonly ICaseWriterAgent _bienKichAgent;
     private readonly INhatKyAgentService _nhatKy;
+    private readonly GioiHanYeuCauAI _gioiHanAI;
 
     public DraftService(
         IUnitOfWorkFactory uowFactory,
         PhienLamViec phien,
         CaseValidator validator,
         ICaseWriterAgent bienKichAgent,
-        INhatKyAgentService nhatKy)
+        INhatKyAgentService nhatKy,
+        GioiHanYeuCauAI gioiHanAI)
     {
         _uowFactory = uowFactory ?? throw new ArgumentNullException(nameof(uowFactory));
         _phien = phien ?? throw new ArgumentNullException(nameof(phien));
         _validator = validator ?? throw new ArgumentNullException(nameof(validator));
         _bienKichAgent = bienKichAgent ?? throw new ArgumentNullException(nameof(bienKichAgent));
         _nhatKy = nhatKy ?? throw new ArgumentNullException(nameof(nhatKy));
+        _gioiHanAI = gioiHanAI ?? throw new ArgumentNullException(nameof(gioiHanAI));
     }
 
     // =====================================================================
@@ -52,6 +57,7 @@ public class DraftService
     {
         var toi = YeuCauBienKich();
         KiemTraYeuCau(yeuCau);
+        using var luotAI = _gioiHanAI.Giu(toi.MaTaiKhoan);
 
         if (!await _nhatKy.ConLuotAsync(toi.MaTaiKhoan, LoaiAgent.BienKich, ct))
             throw new NghiepVuException("Agent biên kịch đang tắt hoặc bạn đã dùng hết lượt sinh vụ án hôm nay. " +
@@ -106,6 +112,11 @@ public class DraftService
             throw new NghiepVuException("Vui lòng nhập bối cảnh cho vụ án.");
         if (boiCanh.Length > DoDaiBoiCanhYeuCauToiDa)
             throw new NghiepVuException($"Bối cảnh tối đa {DoDaiBoiCanhYeuCauToiDa} ký tự.");
+        // Cả hai đi thẳng vào prompt của agent: giới hạn ở đây, không chỉ ở giao diện.
+        if ((yeuCau.ThoiDai ?? "").Trim().Length > DoDaiThoiDaiToiDa)
+            throw new NghiepVuException($"Thời đại tối đa {DoDaiThoiDaiToiDa} ký tự.");
+        if ((yeuCau.GhiChuThem ?? "").Trim().Length > DoDaiGhiChuThemToiDa)
+            throw new NghiepVuException($"Ghi chú thêm tối đa {DoDaiGhiChuThemToiDa} ký tự.");
         if (yeuCau.SoNghiPham < CaseValidator.SoNghiPhamToiThieu || yeuCau.SoNghiPham > CaseValidator.SoNghiPhamToiDa)
             throw new NghiepVuException($"Số nghi phạm phải từ {CaseValidator.SoNghiPhamToiThieu} đến {CaseValidator.SoNghiPhamToiDa}.");
         if (yeuCau.DoKho < 1 || yeuCau.DoKho > 5)

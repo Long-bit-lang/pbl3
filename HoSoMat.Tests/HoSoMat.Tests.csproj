@@ -14,12 +14,14 @@
     </PackageReference>
     <PackageReference Include="Moq" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\HoSoMat.DTO\HoSoMat.DTO.csproj" />
     <ProjectReference Include="..\HoSoMat.DAL\HoSoMat.DAL.csproj" />
     <ProjectReference Include="..\HoSoMat.BLL\HoSoMat.BLL.csproj" />
     <ProjectReference Include="..\HoSoMat.AI\HoSoMat.AI.csproj" />
+    <ProjectReference Include="..\HoSoMat.Web\HoSoMat.Web.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />

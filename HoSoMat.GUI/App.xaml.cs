@@ -43,7 +43,7 @@ public partial class App : Application
         try
         {
             _dichVu = DungDichVu(DocCauHinh());
-            // Desktop: một phạm vi DI cho cả cửa sổ = một phiên đăng nhập (PhienLamViec và service nghiệp vụ là scoped).
+            // Desktop: một phạm vi DI cho cả cửa sổ, dùng lại qua đăng xuất/đăng nhập (PhienLamViec và service nghiệp vụ là scoped).
             _phamVi = _dichVu.CreateScope();
             vmChinh = _phamVi.ServiceProvider.GetRequiredService<MainViewModel>();
             MainWindow = _phamVi.ServiceProvider.GetRequiredService<MainWindow>();

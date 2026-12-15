@@ -1,0 +1,49 @@
+@page "/tai-khoan/dang-ky"
+@layout TaiKhoanLayout
+@inject AuthService Auth
+@inject NavigationManager Nav
+
+<PageTitle>Đăng ký – Hồ Sơ Mật</PageTitle>
+
+<EditForm Model="NhapLieu" method="post" OnSubmit="DangKyAsync" FormName="dang-ky" class="the-tai-khoan">
+    <h2>Đăng ký người chơi</h2>
+    @if (_loi is not null)
+    {
+        <div class="alert alert-danger" role="alert">@_loi</div>
+    }
+    <label class="form-label" for="ten">Tên đăng nhập</label>
+    <InputText id="ten" class="form-control mb-3" @bind-Value="NhapLieu.TenDangNhap" autocomplete="username" autofocus />
+    <label class="form-label" for="ho-ten">Họ tên</label>
+    <InputText id="ho-ten" class="form-control mb-3" @bind-Value="NhapLieu.HoTen" autocomplete="name" />
+    <label class="form-label" for="email">Email (không bắt buộc)</label>
+    <InputText id="email" type="email" class="form-control mb-3" @bind-Value="NhapLieu.Email" autocomplete="email" />
+    <label class="form-label" for="mat-khau">Mật khẩu</label>
+    <InputText id="mat-khau" type="password" class="form-control mb-3" @bind-Value="NhapLieu.MatKhau"
+               autocomplete="new-password" />
+    <label class="form-label" for="xac-nhan">Nhập lại mật khẩu</label>
+    <InputText id="xac-nhan" type="password" class="form-control mb-3" @bind-Value="NhapLieu.XacNhanMatKhau"
+               autocomplete="new-password" />
+    <button type="submit" class="btn btn-primary w-100">Đăng ký</button>
+    <p class="mt-3 mb-0">Đã có tài khoản? <a href="@DuongDan.DangNhap">Đăng nhập</a></p>
+</EditForm>
+
+@code {
+    [SupplyParameterFromForm] private DangKyDTO NhapLieu { get; set; } = new();
+
+    private string? _loi;
+
+    private async Task DangKyAsync()
+    {
+        try
+        {
+            await Auth.DangKyAsync(NhapLieu);
+        }
+        catch (NghiepVuException ex)
+        {
+            _loi = ex.Message;
+            return;
+        }
+
+        Nav.NavigateTo($"{DuongDan.DangNhap}?da-dang-ky=true", forceLoad: true);
+    }
+}

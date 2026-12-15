@@ -1,0 +1,73 @@
+@page "/tai-khoan/dang-nhap"
+@layout TaiKhoanLayout
+@using HoSoMat.Web.XacThuc
+@using Microsoft.AspNetCore.Authentication
+@using Microsoft.AspNetCore.Authentication.Cookies
+@inject AuthService Auth
+@inject NavigationManager Nav
+
+<PageTitle>Đăng nhập – Hồ Sơ Mật</PageTitle>
+
+<EditForm Model="NhapLieu" method="post" OnSubmit="DangNhapAsync" FormName="dang-nhap" class="the-tai-khoan">
+    <h2>Đăng nhập</h2>
+    @if (_thongBao is not null)
+    {
+        <div class="alert alert-success">@_thongBao</div>
+    }
+    @if (_loi is not null)
+    {
+        <div class="alert alert-danger" role="alert">@_loi</div>
+    }
+    <label class="form-label" for="ten">Tên đăng nhập</label>
+    <InputText id="ten" class="form-control mb-3" @bind-Value="NhapLieu.TenDangNhap" autocomplete="username" autofocus />
+    <label class="form-label" for="mat-khau">Mật khẩu</label>
+    <InputText id="mat-khau" type="password" class="form-control mb-3" @bind-Value="NhapLieu.MatKhau"
+               autocomplete="current-password" />
+    <div class="form-check mb-3">
+        <InputCheckbox id="ghi-nho" class="form-check-input" @bind-Value="NhapLieu.GhiNho" />
+        <label class="form-check-label" for="ghi-nho">Ghi nhớ trên máy này (7 ngày)</label>
+    </div>
+    <button type="submit" class="btn btn-primary w-100">Đăng nhập</button>
+    <p class="mt-3 mb-0">Chưa có tài khoản? <a href="@DuongDan.DangKy">Đăng ký</a></p>
+</EditForm>
+
+@code {
+    [CascadingParameter] private HttpContext HttpContext { get; set; } = default!;
+    [SupplyParameterFromForm] private DuLieuDangNhap NhapLieu { get; set; } = new();
+    [SupplyParameterFromQuery] private string? ReturnUrl { get; set; }
+    [SupplyParameterFromQuery(Name = "da-dang-ky")] private bool DaDangKy { get; set; }
+
+    private string? _loi;
+    private string? _thongBao;
+
+    protected override void OnInitialized()
+    {
+        if (DaDangKy)
+            _thongBao = "Đăng ký thành công. Hãy đăng nhập.";
+    }
+
+    private async Task DangNhapAsync()
+    {
+        TaiKhoanDTO taiKhoan;
+        try
+        {
+            taiKhoan = await Auth.DangNhapAsync(NhapLieu.TenDangNhap ?? "", NhapLieu.MatKhau ?? "");
+        }
+        catch (NghiepVuException ex)
+        {
+            _loi = ex.Message;
+            return;
+        }
+
+        await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, ClaimsPhien.Tao(taiKhoan),
+            new AuthenticationProperties { IsPersistent = NhapLieu.GhiNho });
+        Nav.NavigateTo(DuongDan.NoiBo(ReturnUrl), forceLoad: true);
+    }
+
+    private sealed class DuLieuDangNhap
+    {
+        public string? TenDangNhap { get; set; }
+        public string? MatKhau { get; set; }
+        public bool GhiNho { get; set; }
+    }
+}

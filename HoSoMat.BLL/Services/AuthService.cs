@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using HoSoMat.BLL.Exceptions;
 using HoSoMat.BLL.Validators;
 using HoSoMat.DAL.Entities;
@@ -108,8 +110,9 @@ public class AuthService
 
         if (!await KhopMatKhauAsync(matKhau, taiKhoan.MatKhauHash))
         {
-            // Lần thử này là lần thứ 5 (theo bộ đếm đã đọc) thì nó vừa khóa tài khoản ở trên.
-            if (taiKhoan.SoLanSaiMatKhau + 1 >= LuatChoi.SoLanSaiMatKhauToiDa)
+            // Báo theo trạng thái trong CSDL sau lần thử, không theo bộ đếm đã đọc ở bước 2: lần thử song song có thể
+            // đã khóa tài khoản, hoặc lần đăng nhập đúng song song đã đặt lại bộ đếm.
+            if (await uow.TaiKhoan.LayKhoaDenAsync(taiKhoan.MaTaiKhoan, ct) > bayGio)
                 throw new NghiepVuException(
                     $"Bạn đã nhập sai mật khẩu {LuatChoi.SoLanSaiMatKhauToiDa} lần liên tiếp. " +
                     $"Tài khoản bị tạm khóa {LuatChoi.SoPhutKhoaTaiKhoan} phút.");
@@ -131,6 +134,26 @@ public class AuthService
     public void DangXuat()
     {
         _phien.DangXuat();
+    }
+
+    /// <summary>
+    /// Dựng lại phiên từ CSDL theo mã tài khoản và dấu phiên lưu lúc đăng nhập (web: mỗi yêu cầu HTTP, mỗi mạch Blazor
+    /// và mỗi lần kiểm tra định kỳ). Tài khoản không còn, bị quản trị viên khóa, hoặc đã đổi mật khẩu/vai trò (dấu phiên
+    /// khác) thì phiên này bị đăng xuất và trả null. Khóa tạm do người khác nhập sai mật khẩu không cắt phiên đang dùng.
+    /// </summary>
+    public async Task<TaiKhoanDTO?> KhoiPhucPhienAsync(int maTaiKhoan, string? dauPhien, CancellationToken ct = default)
+    {
+        await using var uow = _uowFactory.Tao();
+        var taiKhoan = await uow.TaiKhoan.LayTheoIdAsync(maTaiKhoan, ct);
+        if (taiKhoan is null || !taiKhoan.TrangThai || TinhDauPhien(taiKhoan) != dauPhien)
+        {
+            _phien.DangXuat();
+            return null;
+        }
+
+        var nguoiDung = MapTaiKhoan(taiKhoan);
+        _phien.DatNguoiDung(nguoiDung);
+        return nguoiDung;
     }
 
     /// <summary>UC12 – Người dùng đang đăng nhập cập nhật họ tên và email của chính mình.</summary>
@@ -158,8 +181,11 @@ public class AuthService
         return dto;
     }
 
-    /// <summary>UC12 – Đổi mật khẩu: phải nhập đúng mật khẩu hiện tại; mật khẩu mới hợp lệ và khớp xác nhận.</summary>
-    public async Task DoiMatKhauAsync(string matKhauCu, string matKhauMoi, string xacNhan,
+    /// <summary>
+    /// UC12 – Đổi mật khẩu: phải nhập đúng mật khẩu hiện tại; mật khẩu mới hợp lệ và khớp xác nhận. Trả về người dùng
+    /// với dấu phiên mới (đã ghi vào phiên này); web phải cấp lại cookie, các phiên khác của tài khoản hết hiệu lực.
+    /// </summary>
+    public async Task<TaiKhoanDTO> DoiMatKhauAsync(string matKhauCu, string matKhauMoi, string xacNhan,
         CancellationToken ct = default)
     {
         var nguoiDung = _phien.YeuCauDangNhap();
@@ -180,6 +206,10 @@ public class AuthService
 
         taiKhoan.MatKhauHash = await BamMatKhauAsync(matKhauMoi);
         await uow.SaveChangesAsync(ct);
+
+        var dto = MapTaiKhoan(taiKhoan);
+        _phien.DatNguoiDung(dto);
+        return dto;
     }
 
     // ----------------------------------------------------------------------------------
@@ -194,11 +224,11 @@ public class AuthService
     }
 
     // BCrypt tốn khoảng 0,1–0,3 giây CPU: chạy trên thread pool để giao diện WPF không bị đứng.
-    private static Task<string> BamMatKhauAsync(string matKhau)
+    internal static Task<string> BamMatKhauAsync(string matKhau)
         => Task.Run(() => BCrypt.Net.BCrypt.HashPassword(matKhau, DoKhoBCrypt));
 
     /// <summary>So khớp mật khẩu với chuỗi băm; chuỗi băm hỏng được coi là không khớp.</summary>
-    private static Task<bool> KhopMatKhauAsync(string matKhau, string matKhauHash)
+    internal static Task<bool> KhopMatKhauAsync(string matKhau, string matKhauHash)
         => Task.Run(() =>
         {
             try
@@ -215,8 +245,13 @@ public class AuthService
             }
         });
 
+    /// <summary>Băm (vai trò, chuỗi băm mật khẩu): BCrypt sinh muối mới mỗi lần đổi mật khẩu nên dấu luôn đổi theo.</summary>
+    private static string TinhDauPhien(TaiKhoan tk)
+        => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{tk.MaVaiTro}|{tk.MatKhauHash}")), 0, 12);
+
     private static TaiKhoanDTO MapTaiKhoan(TaiKhoan tk) => new()
     {
+        DauPhien = TinhDauPhien(tk),
         MaTaiKhoan = tk.MaTaiKhoan,
         TenDangNhap = tk.TenDangNhap,
         HoTen = tk.HoTen,

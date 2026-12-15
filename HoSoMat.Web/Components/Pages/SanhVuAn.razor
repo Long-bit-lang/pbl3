@@ -1,0 +1,56 @@
+@page "/"
+@attribute [Authorize]
+@inject GameService Game
+
+<PageTitle>Sảnh vụ án – Hồ Sơ Mật</PageTitle>
+
+<h1>Sảnh vụ án</h1>
+
+@if (_loi is not null)
+{
+    <div class="alert alert-danger">@_loi</div>
+}
+else if (_vuAns is null)
+{
+    <p>Đang tải…</p>
+}
+else if (_vuAns.Count == 0)
+{
+    <p>Chưa có vụ án nào được xuất bản.</p>
+}
+else
+{
+    <div class="danh-sach-vu-an">
+        @foreach (var vuAn in _vuAns)
+        {
+            <article class="the-vu-an">
+                <h2>@vuAn.TenVuAn</h2>
+                <p class="tom-tat">@vuAn.TomTat</p>
+                <p class="chi-tiet">
+                    Độ khó @vuAn.DoKho/5 · @vuAn.SoNghiPham nghi phạm · Tác giả @vuAn.TenNguoiTao
+                    @if (vuAn.DiemCaoNhat is int diem)
+                    {
+                        <span> · Điểm cao nhất của bạn: @diem</span>
+                    }
+                </p>
+            </article>
+        }
+    </div>
+}
+
+@code {
+    private List<VuAnTomTatDTO>? _vuAns;
+    private string? _loi;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _vuAns = await Game.LayDanhSachVuAnAsync();
+        }
+        catch (NghiepVuException ex)
+        {
+            _loi = ex.Message;
+        }
+    }
+}

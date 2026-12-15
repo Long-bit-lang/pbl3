@@ -1,0 +1,19 @@
+@page "/loi"
+@using System.Diagnostics
+
+<PageTitle>Lỗi – Hồ Sơ Mật</PageTitle>
+
+<h1>Đã xảy ra lỗi</h1>
+<p>Máy chủ không xử lý được yêu cầu. Hãy thử lại sau ít phút.</p>
+@if (!string.IsNullOrEmpty(_maYeuCau))
+{
+    <p class="text-muted">Mã yêu cầu (gửi cho quản trị viên nếu lỗi lặp lại): <code>@_maYeuCau</code></p>
+}
+
+@code {
+    [CascadingParameter] private HttpContext? HttpContext { get; set; }
+
+    private string? _maYeuCau;
+
+    protected override void OnInitialized() => _maYeuCau = Activity.Current?.Id ?? HttpContext?.TraceIdentifier;
+}

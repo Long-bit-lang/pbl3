@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-Hồ Sơ Mật: a detective game for PBL3, built with WPF on .NET 8, SQL Server and EF Core 8, with LLM-driven NPCs served by Ollama by default, or Claude API as an option. Identifiers, comments, UI text and exception messages are all in Vietnamese. Keep that convention, for example `MaTaiKhoan`, `LuotChoi`, `KhoiTaoAsync`, `NghiepVuException`.
+Hồ Sơ Mật: a detective game for PBL3, built with WPF on .NET 8, SQL Server and EF Core 8, with LLM-driven NPCs served by Ollama by default, or Claude API as an option. It is being moved to the web (`HoSoMat.Web`, Blazor Server); the WPF app stays until every screen is ported, then it is deleted. Identifiers, comments, UI text and exception messages are all in Vietnamese. Keep that convention, for example `MaTaiKhoan`, `LuotChoi`, `KhoiTaoAsync`, `NghiepVuException`.
 
 ## Commands
 
@@ -10,6 +10,7 @@ Run these from the folder that contains `HoSoMat.sln`:
 
 - Build: `dotnet build`
 - Run the app (Windows only): `dotnet run --project HoSoMat.GUI`. Before the first run, copy `HoSoMat.GUI/appsettings.example.json` to `appsettings.json`. That file is gitignored, and its config values can be overridden with env vars prefixed `HOSOMAT_`.
+- Run the web app: `dotnet run --project HoSoMat.Web` (http://localhost:5080, `Development` via launchSettings). Same config scheme, with `HoSoMat.Web/appsettings.example.json`.
 - All tests: `dotnet test`. They use in-memory SQLite and fakes, so they need no SQL Server, Ollama or API key.
 - Single test: `dotnet test --filter "FullyQualifiedName~GameThamVanTests"`, or for one method `--filter "FullyQualifiedName~ClassName.MethodName"`.
 - SQL Server integration tests (`HoSoMat.Tests/TichHop`, `[FactSqlServer]`) are skipped unless `HOSOMAT_SQLSERVER` is set to a connection string with no `Database=` part, e.g. `Server=localhost\SQLEXPRESS;Trusted_Connection=True;TrustServerCertificate=True`. Each test creates and drops a `HoSoMat_KT_*` database.
@@ -19,19 +20,19 @@ NuGet versions are centralized in `Directory.Packages.props`: csproj files use `
 
 ## Architecture
 
-Layers: DTO ← DAL ← BLL ← AI ← GUI, with Tests referencing everything. Two points are not obvious:
+Layers: DTO ← DAL ← BLL ← AI ← GUI/Web, with Tests (net8.0) referencing DTO, DAL, BLL, AI and Web; the WPF GUI is not testable from there. Two points are not obvious:
 
 - **Dependency inversion for AI.** BLL defines the agent interfaces in `HoSoMat.BLL/Abstractions/IAgents.cs`: `INpcAgent`, `IAssistantAgent`, `IJudgeAgent`, `ICaseWriterAgent`, `IKiemTraKetNoiAI`. `HoSoMat.AI` references BLL and implements them. BLL never references AI.
 - **Win/lose and scoring are decided in C#, never by the LLM.** `HoSoMat.BLL/Services/CongThucDiem.cs` and `HoSoMat.DTO/HangSo.cs` (`LuatChoi`) hold that logic. The judge agent only grades the reasoning, on a 0–100 scale.
 
 DI wiring: `HoSoMat.GUI/App.xaml.cs` is the composition root. It calls `AddHoSoMatDAL(conn).AddHoSoMatBLL().AddHoSoMatAI(cfg)`, each defined in an `*ServiceCollectionExtensions.cs` file in its own project, and builds with `ValidateOnBuild` and `ValidateScopes`.
 
-- **One DI scope per logged-in user.** `PhienLamViec` (the current user) and every service that reads it (`AuthService`, `GameService`, `CaseService`, `DraftService`, `AdminService`) are Scoped; stateless services stay singletons. The desktop app opens one scope for its window; a web host must open one per user connection. Never register these as singletons or cache them in a singleton.
+- **One DI scope per window (desktop) or per Blazor circuit / HTTP request (web), reused across logout/login.** `PhienLamViec` (the current user) and every service that reads it (`AuthService`, `GameService`, `CaseService`, `DraftService`, `AdminService`) are Scoped; stateless services stay singletons. Never register these as singletons or cache them in a singleton; a scoped service must not cache per-user data, or must reset it on `PhienLamViec.NguoiDungThayDoi`.
 - **Concurrent requests are expected.** Guard read-modify-write on shared rows with a conditional `ExecuteUpdateAsync` (compare-and-set), as `LuotChoiRepository.TangSoGoiYAsync` does for hint charging, rather than load-modify-save.
 
 ### DAL
 
-- Services use `IDbContextFactory<HoSoMatDbContext>` together with `IUnitOfWorkFactory`/`UnitOfWork`, which holds the repositories, `SaveChangesAsync` and transactions. There is no long-lived DbContext.
+- BLL services take only `IUnitOfWorkFactory`/`UnitOfWork` (repositories, `SaveChangesAsync`, transactions) and must not reference EF Core types; `IDbContextFactory<HoSoMatDbContext>` is used inside the DAL and by the composition roots at startup. There is no long-lived DbContext.
 - `HoSoMatDbInitializer.KhoiTaoAsync` runs at startup. On SQL Server it runs `MigrateAsync`. If the DB was created from an older `database/schema.sql` that wrote no migration history, it first writes a baseline row for the first migration. On other providers, i.e. SQLite in tests, it uses `EnsureCreated` plus a portable view. It then seeds data idempotently (`Seed/DuLieuMau`).
 - `database/schema.sql`, the migrations and `SqlScripts.cs` (view `vw_BangXepHang`, proc `sp_KiemTraHanMucAI`) must stay in sync. A schema change means updating all three, including a new row in the `__EFMigrationsHistory` insert at the end of `schema.sql`.
 - Notebook notes (`LuotChoi.GhiChu`) and received hints (`GoiYDaNhan`) are stored per play in the DB.
@@ -50,8 +51,16 @@ DI wiring: `HoSoMat.GUI/App.xaml.cs` is the composition root. It calls `AddHoSoM
 - `ViewLocator` maps `ViewModels.XxxViewModel` to `Views.XxxView` by naming convention. A new screen only needs a correctly named VM/View pair.
 - Business errors are thrown as `NghiepVuException`, and the global handler in `App.xaml.cs` shows the message as is. Culture is vi-VN.
 
+### Web (Blazor Server, `HoSoMat.Web`)
+
+- **Render modes** are chosen per page in `Components/App.razor` (`DuongDan.LaTrangTinh`): `/tai-khoan/*` and `/loi` render static SSR, because signing in/out writes the cookie through `HttpContext`; every other page is `InteractiveServer` with prerendering off, so a page initializes once, inside the circuit. `TaiKhoanLayout` force-reloads an account page that the interactive router opened.
+- **Session.** The cookie carries only the account id and `DauPhien` (a hash of role + password hash). `AuthService.KhoiPhucPhienAsync` rebuilds `PhienLamViec` from the DB on every HTTP request (`XacThuc/XacThucCookie`), when a circuit opens (`Components/KhoiPhucPhien`, which holds back the Router until it is done) and every minute (`XacThuc/XacThucMach`). Locking an account or changing its password or role therefore ends its existing sessions.
+- Pages call BLL services from the circuit and show `NghiepVuException.Message`. `GioiHanYeuCauAI` (singleton) allows one AI request per account at a time, across tabs.
+- Outside `Development`, startup runs `BaoVeTaiKhoanMau`: seed accounts still on their published passwords get new ones, and it refuses to start without `TaiKhoanMau:QuanTri` (env `HOSOMAT_TaiKhoanMau__QuanTri`).
+- Form POSTs under `/tai-khoan` are rate-limited per IP; forwarded headers are trusted from localhost only (the Cloudflare tunnel runs on the same machine).
+
 ### Tests
 
-`HoSoMat.Tests/HoTroKiemThu/CsdlKiemThu.cs` seeds an in-memory SQLite template once (BCrypt is slow) and copies it for each test. Fake agents are in `HoTroKiemThu/TacNhanGia.cs`, and the AI-layer test helpers (fake LLM clients) are in `TangAI/HoTro/`. Folders: `TangDuLieu` (DAL), `TangNghiepVu` (BLL), `TangAI`, `CauHinhDI`, `TichHop`.
+`HoSoMat.Tests/HoTroKiemThu/CsdlKiemThu.cs` seeds an in-memory SQLite template once (BCrypt is slow) and copies it for each test. Fake agents are in `HoTroKiemThu/TacNhanGia.cs`, and the AI-layer test helpers (fake LLM clients) are in `TangAI/HoTro/`. Folders: `TangDuLieu` (DAL), `TangNghiepVu` (BLL), `TangAI`, `TangWeb` (the web app in a `WebApplicationFactory` over its own SQLite copy; `TrinhDuyetThu` posts Blazor forms with their antiforgery token), `CauHinhDI`, `TichHop`. SQLite triggers (`RAISE(IGNORE)`) simulate a concurrent request winning a compare-and-set (`CapNhatCoDieuKienTests`).
 
 Default seed accounts: `nguoichoi`/`NguoiChoi@123`, `bienkich`/`BienKich@123`, `quantri`/`QuanTri@123`.

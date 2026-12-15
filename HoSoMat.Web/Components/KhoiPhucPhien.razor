@@ -1,0 +1,29 @@
+@* Mạch Blazor có phạm vi DI riêng nên PhienLamViec của nó trống lúc mở. Dựng lại phiên từ cookie trước khi hiển thị
+   bất kỳ trang nào (trang gọi dịch vụ nghiệp vụ cần biết người dùng hiện tại); phiên không còn hợp lệ thì đăng xuất
+   mạch. Làm ở đây chứ không ở CircuitHandler vì trang có thể bắt đầu render trong lúc handler còn chờ CSDL. *@
+@using HoSoMat.Web.XacThuc
+@inject AuthenticationStateProvider XacThuc
+@inject AuthService Auth
+
+@if (_xong)
+{
+    @ChildContent
+}
+
+@code {
+    [CascadingParameter] private HttpContext? HttpContext { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private bool _xong;
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Render tĩnh (trang tài khoản, trang lỗi): XacThucCookie đã dựng phiên cho yêu cầu HTTP này.
+        if (HttpContext is null
+            && ClaimsPhien.Doc((await XacThuc.GetAuthenticationStateAsync()).User) is { } phien
+            && await Auth.KhoiPhucPhienAsync(phien.MaTaiKhoan, phien.DauPhien) is null
+            && XacThuc is XacThucMach mach)
+            mach.DangXuat();
+        _xong = true;
+    }
+}

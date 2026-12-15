@@ -80,4 +80,7 @@ public class TaiKhoanRepository : ITaiKhoanRepository
                 .SetProperty(t => t.SoLanSaiMatKhau, (byte)0)
                 .SetProperty(t => t.KhoaDen, (DateTime?)null)
                 .SetProperty(t => t.LanDangNhapCuoi, bayGio), ct);
+
+    public Task<DateTime?> LayKhoaDenAsync(int maTaiKhoan, CancellationToken ct = default)
+        => _db.TaiKhoans.Where(t => t.MaTaiKhoan == maTaiKhoan).Select(t => t.KhoaDen).FirstOrDefaultAsync(ct);
 }

@@ -1,0 +1,140 @@
+:root {
+    --mau-nen: #f4f1ea;
+    --mau-chu: #1f2328;
+    --mau-phu: #6c757d;
+    --mau-dau-moc: #7a1f1f;
+    --mau-thanh-tren: #1d2433;
+    --mau-vien: #d8d2c4;
+}
+
+body {
+    background: var(--mau-nen);
+    color: var(--mau-chu);
+}
+
+/* FocusOnNavigate đặt tiêu điểm vào h1 sau mỗi lần chuyển trang (cho trình đọc màn hình), không cần viền. */
+h1:focus {
+    outline: none;
+}
+
+/* --- Khung chính --- */
+.thanh-tren {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem 1.5rem;
+    padding: .75rem 1.5rem;
+    background: var(--mau-thanh-tren);
+    color: #fff;
+}
+
+.thanh-tren a {
+    color: #fff;
+    text-decoration: none;
+}
+
+.thuong-hieu {
+    font-weight: 700;
+    font-size: 1.25rem;
+    letter-spacing: .05em;
+    text-transform: uppercase;
+}
+
+.menu {
+    display: flex;
+    gap: 1rem;
+    flex: 1;
+}
+
+.menu a {
+    opacity: .75;
+}
+
+.menu a.active,
+.menu a:hover {
+    opacity: 1;
+    text-decoration: underline;
+}
+
+.nguoi-dung {
+    opacity: .75;
+}
+
+.noi-dung {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 1.5rem 1rem;
+}
+
+/* --- Sảnh vụ án --- */
+.danh-sach-vu-an {
+    display: grid;
+    gap: 1rem;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+}
+
+.the-vu-an {
+    background: #fff;
+    border: 1px solid var(--mau-vien);
+    border-left: 4px solid var(--mau-dau-moc);
+    border-radius: .375rem;
+    padding: 1rem 1.25rem;
+}
+
+.the-vu-an h2 {
+    font-size: 1.15rem;
+}
+
+.the-vu-an .chi-tiet {
+    color: var(--mau-phu);
+    font-size: .875rem;
+    margin: 0;
+}
+
+/* --- Trang tài khoản --- */
+.khung-tai-khoan {
+    max-width: 420px;
+    margin: 3rem auto;
+    padding: 0 1rem;
+}
+
+.thuong-hieu-lon {
+    text-align: center;
+    color: var(--mau-dau-moc);
+    font-weight: 800;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    margin-bottom: 1.5rem;
+}
+
+.the-tai-khoan {
+    background: #fff;
+    border: 1px solid var(--mau-vien);
+    border-radius: .5rem;
+    padding: 1.5rem;
+}
+
+.the-tai-khoan h2 {
+    font-size: 1.35rem;
+    margin-bottom: 1rem;
+}
+
+/* --- Lỗi chưa xử lý trong mạch Blazor (blazor.web.js tự hiện khung này) --- */
+#blazor-error-ui {
+    display: none;
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    z-index: 1000;
+    padding: .6rem 2.5rem .7rem 1.25rem;
+    background: #fff3cd;
+    box-shadow: 0 -1px 2px rgba(0, 0, 0, .2);
+}
+
+#blazor-error-ui .dismiss {
+    cursor: pointer;
+    position: absolute;
+    right: .75rem;
+    top: .5rem;
+}

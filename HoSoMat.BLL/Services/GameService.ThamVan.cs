@@ -71,6 +71,7 @@ public partial class GameService
             throw new NghiepVuException("Vui lòng nhập câu hỏi cho nhân vật.");
         if (noiDungHoi.Length > LuatChoi.DoDaiCauHoiToiDa)
             throw new NghiepVuException($"Câu hỏi quá dài (tối đa {LuatChoi.DoDaiCauHoiToiDa} ký tự).");
+        using var luotAI = _gioiHanAI.Giu(toi.MaTaiKhoan);
 
         // Bước 1–3: một UoW ngắn, đóng lại trước khi gọi agent (không giữ kết nối/giao dịch khi chờ AI).
         var luotHoi = await GhiCauHoiAsync(toi, maLuotChoi, maNhanVat, noiDungHoi, maManhMoiDinhKem, ct);

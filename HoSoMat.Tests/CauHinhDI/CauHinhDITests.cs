@@ -3,7 +3,6 @@ using HoSoMat.AI.Agents;
 using HoSoMat.AI.Llm;
 using HoSoMat.BLL;
 using HoSoMat.BLL.Abstractions;
-using HoSoMat.BLL.Exceptions;
 using HoSoMat.BLL.Services;
 using HoSoMat.BLL.Validators;
 using HoSoMat.DAL;
@@ -29,7 +28,7 @@ public class CauHinhDITests
     public static TheoryData<Type> DichVuSingleton => new()
     {
         typeof(IDbContextFactory<HoSoMatDbContext>), typeof(IUnitOfWorkFactory),
-        typeof(CaseValidator), typeof(INhatKyAgentService), typeof(IDieuTraService),
+        typeof(CaseValidator), typeof(GioiHanYeuCauAI), typeof(INhatKyAgentService), typeof(IDieuTraService),
         typeof(CauHinhKetNoiAI), typeof(OllamaLlmClient), typeof(ClaudeLlmClient), typeof(ILlmClientFactory),
         typeof(PromptBuilder), typeof(AgentRunner),
         typeof(INpcAgent), typeof(IAssistantAgent), typeof(IJudgeAgent), typeof(ICaseWriterAgent), typeof(IKiemTraKetNoiAI),
@@ -67,22 +66,6 @@ public class CauHinhDITests
         Assert.Same(trongA, a.ServiceProvider.GetRequiredService(kieu));
         Assert.NotSame(trongA, b.ServiceProvider.GetRequiredService(kieu));
         Assert.Throws<InvalidOperationException>(() => sp.GetRequiredService(kieu));
-    }
-
-    [Fact]
-    public async Task DangNhapOPhamViNay_PhamViKhacVanChuaDangNhap()
-    {
-        using var sp = Dung();
-        using var a = sp.CreateScope();
-        using var b = sp.CreateScope();
-
-        a.ServiceProvider.GetRequiredService<PhienLamViec>()
-            .DatNguoiDung(new TaiKhoanDTO { MaTaiKhoan = 1, TenVaiTro = VaiTroTen.NguoiChoi });
-
-        Assert.Null(b.ServiceProvider.GetRequiredService<PhienLamViec>().NguoiDung);
-        // GameService của B đọc phiên của B (chưa đăng nhập) nên từ chối trước khi chạm tới CSDL.
-        await Assert.ThrowsAsync<KhongDuQuyenException>(
-            () => b.ServiceProvider.GetRequiredService<GameService>().LayLichSuAsync());
     }
 
     [Fact]

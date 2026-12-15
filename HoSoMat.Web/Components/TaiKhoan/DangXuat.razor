@@ -1,0 +1,26 @@
+@page "/tai-khoan/dang-xuat"
+@layout TaiKhoanLayout
+@using Microsoft.AspNetCore.Authentication
+@using Microsoft.AspNetCore.Authentication.Cookies
+@inject NavigationManager Nav
+
+<PageTitle>Đăng xuất – Hồ Sơ Mật</PageTitle>
+
+@* Đăng xuất bằng POST có mã chống giả mạo (trang khác không thể đăng xuất hộ người dùng). *@
+<form method="post" @onsubmit="DangXuatAsync" @formname="dang-xuat" class="the-tai-khoan">
+    <AntiforgeryToken />
+    <h2>Đăng xuất</h2>
+    <p>Bạn muốn đăng xuất khỏi Hồ Sơ Mật?</p>
+    <button type="submit" class="btn btn-primary w-100">Đăng xuất</button>
+    <p class="mt-3 mb-0"><a href="">Quay lại</a></p>
+</form>
+
+@code {
+    [CascadingParameter] private HttpContext HttpContext { get; set; } = default!;
+
+    private async Task DangXuatAsync()
+    {
+        await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+        Nav.NavigateTo(DuongDan.DangNhap, forceLoad: true);
+    }
+}

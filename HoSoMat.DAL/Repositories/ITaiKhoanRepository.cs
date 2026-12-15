@@ -24,4 +24,6 @@ public interface ITaiKhoanRepository
         CancellationToken ct = default);
     /// <summary>Đăng nhập thành công: đặt lại bộ đếm sai, gỡ khóa tạm, ghi thời điểm đăng nhập (chạy ngay).</summary>
     Task DatLaiSauDangNhapAsync(int maTaiKhoan, DateTime bayGio, CancellationToken ct = default);
+    /// <summary>Thời điểm hết khóa tạm đọc thẳng từ CSDL (bỏ qua thực thể đang theo dõi, có thể đã cũ).</summary>
+    Task<DateTime?> LayKhoaDenAsync(int maTaiKhoan, CancellationToken ct = default);
 }

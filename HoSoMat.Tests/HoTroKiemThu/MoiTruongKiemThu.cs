@@ -14,14 +14,15 @@ public sealed class MoiTruongKiemThu : IDisposable
         DieuTra = new DieuTraService(Csdl.UowFactory);
         Auth = new AuthService(Csdl.UowFactory, Phien);
         Admin = new AdminService(Csdl.UowFactory, Phien, KetNoi);
-        Game = new GameService(Csdl.UowFactory, Phien, DieuTra, NhatKy, Npc, TroLy, ThamPhan);
+        Game = new GameService(Csdl.UowFactory, Phien, DieuTra, NhatKy, Npc, TroLy, ThamPhan, GioiHanAI);
         VuAn = new CaseService(Csdl.UowFactory, Phien, new CaseValidator());
-        BanNhap = new DraftService(Csdl.UowFactory, Phien, new CaseValidator(), BienKich, NhatKy);
+        BanNhap = new DraftService(Csdl.UowFactory, Phien, new CaseValidator(), BienKich, NhatKy, GioiHanAI);
     }
 
     public CsdlKiemThu Csdl { get; } = CsdlKiemThu.CoDuLieuMau();
     public MaMau Ma => CsdlKiemThu.Ma;
     public PhienLamViec Phien { get; } = new();
+    public GioiHanYeuCauAI GioiHanAI { get; } = new();
 
     public NpcAgentGia Npc { get; } = new();
     public TroLyAgentGia TroLy { get; } = new();

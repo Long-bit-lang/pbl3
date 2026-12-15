@@ -1,0 +1,14 @@
+@implements IDisposable
+@inject PhienLamViec Phien
+
+<span class="nguoi-dung">@Phien.NguoiDung?.HoTen</span>
+
+@code {
+    // Phiên được dựng lại mỗi phút trên luồng nền (họ tên có thể đã đổi): vẽ lại trên luồng của mạch. Tách thành
+    // component riêng để chỉ dòng tên vẽ lại, không kéo theo cả layout và trang đang mở.
+    protected override void OnInitialized() => Phien.NguoiDungThayDoi += KhiThayDoi;
+
+    private void KhiThayDoi(object? sender, EventArgs e) => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Phien.NguoiDungThayDoi -= KhiThayDoi;
+}

@@ -1,0 +1,22 @@
+@inherits LayoutComponentBase
+@inject NavigationManager Nav
+
+<main class="khung-tai-khoan">
+    <h1 class="thuong-hieu-lon">Hồ Sơ Mật</h1>
+    @if (HttpContext is not null)
+    {
+        @Body
+    }
+</main>
+
+@code {
+    [CascadingParameter] private HttpContext? HttpContext { get; set; }
+
+    // Trang tài khoản phải chạy tĩnh trên máy chủ (cần HttpContext để ghi cookie). Nếu bộ định tuyến tương tác mở nó
+    // trong mạch Blazor (bấm liên kết từ trang khác) thì tải lại trang qua HTTP.
+    protected override void OnParametersSet()
+    {
+        if (HttpContext is null)
+            Nav.Refresh(forceReload: true);
+    }
+}
