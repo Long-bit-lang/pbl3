@@ -1,0 +1,83 @@
+fieldset {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.dau-the {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .25rem 1rem;
+}
+
+h2 {
+    margin: 0;
+    font-size: 1.25rem;
+    color: var(--mau-nhan-chu);
+}
+
+.form-check {
+    margin: 0;
+}
+
+/* Cả hàng chữ "Bật AI" bấm được: ô vuông 16px quá nhỏ để chạm. */
+.form-check-label {
+    padding: .2rem 0;
+}
+
+.mo-ta {
+    margin: .15rem 0 0;
+}
+
+/* Ba ô số chung một hàng; thẻ hẹp (điện thoại dưới khoảng 370px) thì xuống hàng để ô vẫn hiện đủ số dài nhất (7 chữ số). */
+.ba-o {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(6rem, 1fr));
+    gap: 0 .5rem;
+}
+
+.canh-bao-claude {
+    margin: .6rem 0 0;
+}
+
+.nhom-nut {
+    margin-top: 1rem;
+}
+
+.thanh-cho {
+    margin-top: .75rem;
+}
+
+/* Lỗi, thông báo, kết quả kiểm tra (địa chỉ máy chủ, tên model dài không có dấu cách): xuống dòng, không tràn thẻ. */
+.dong {
+    margin: .6rem 0 0;
+    font-size: .875rem;
+    overflow-wrap: anywhere;
+}
+
+.chu-loi {
+    color: var(--mau-loi);
+}
+
+.chu-dat {
+    color: var(--mau-thanh-cong);
+}
+
+.ds-model {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .4rem;
+    margin-top: .35rem;
+}
+
+.ds-model .btn {
+    overflow-wrap: anywhere;
+}
+
+.cap-nhat {
+    margin: .75rem 0 0;
+    font-size: .75rem;
+}

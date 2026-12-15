@@ -1,0 +1,112 @@
+@page "/quan-tri/cau-hinh-ai"
+@attribute [Authorize(Roles = VaiTroTen.QuanTri)]
+@inherits TrangCoBan
+@inject AdminService Admin
+@inject HopThoai HopThoai
+@inject IJSRuntime JS
+
+<PageTitle>Cấu hình AI – Hồ Sơ Mật</PageTitle>
+
+@* Rời trang (menu, Back, Đăng xuất) khi còn thẻ có thay đổi chưa lưu thì hỏi một lần. Đóng thẻ hay tải lại thì trình
+   duyệt chỉ hỏi được bằng câu chung của nó. *@
+<NavigationLock OnBeforeInternalNavigation="KhiSapRoiAsync" ConfirmExternalNavigation="@(_theDaSua.Count > 0)" />
+
+<h1 id="tieu-de-trang">Cấu hình AI</h1>
+
+<ThongDiep DangBan="DangBan" Loi="@Loi" ThongBao="@ThongBao" KhiDong="XoaThongDiep" />
+
+<p class="chu-phu">
+    Mỗi loại agent chọn mô hình riêng. Thay đổi chỉ có hiệu lực sau khi bấm Lưu; nút Kiểm tra kết nối dùng giá trị đang
+    nhập.
+</p>
+
+@* Bản desktop nói về máy đang mở ứng dụng; trên web Ollama và khóa Claude nằm ở máy chủ. *@
+<div class="the huong-dan">
+    <div>
+        <h2>Ollama – mặc định, chạy trên máy chủ, miễn phí</h2>
+        <ol class="chu-phu">
+            <li>Cài Ollama (ollama.com).</li>
+            <li>Chạy dịch vụ: <code>ollama serve</code></li>
+            <li>Tải model: <code>ollama pull qwen3:8b</code></li>
+        </ol>
+        <p class="chu-phu">Máy chủ cấu hình yếu có thể dùng qwen3:4b và tăng thời gian chờ.</p>
+    </div>
+    <div>
+        <h2>Claude API – tùy chọn, tính phí</h2>
+        <p class="chu-phu">
+            Tính tiền theo số token vào và ra; một câu hỏi có thể tốn nhiều lượt gọi. Đặt biến môi trường
+            <code>ANTHROPIC_API_KEY</code> trên máy chủ trước khi khởi động máy chủ web (khóa không được lưu). Gợi ý:
+            claude-haiku-5-5 cho nghi phạm và trợ lý, claude-opus-5-5 cho thẩm phán và biên kịch.
+        </p>
+    </div>
+</div>
+
+@if (_dsCauHinh is not null)
+{
+    <div class="luoi-the">
+        @foreach (var cauHinh in _dsCauHinh)
+        {
+            <CauHinhAIThe @key="cauHinh.LoaiAgent" CauHinh="cauHinh" KhiRoiTrang="KhiRoiTrang" MoTaLoi="MoTaLoi"
+                          KhiDoiDaSua="daSua => DanhDauDaSua(cauHinh.LoaiAgent, daSua)" />
+        }
+    </div>
+}
+else if (_chuaTaiDuoc)
+{
+    @* Lỗi nằm ở dòng đỏ đầu trang. Nút vẫn hiện (bị khóa) trong lúc thử lại để tiêu điểm trở về đó nếu lại lỗi. *@
+    <div class="the chua-tai">
+        <p class="chu-phu">Chưa tải được cấu hình AI.</p>
+        <button type="button" class="btn btn-outline-secondary" disabled="@DangBan" @onclick="ThuLaiAsync">Thử lại</button>
+    </div>
+}
+else
+{
+    <p class="chu-phu">Đang tải…</p>
+}
+
+@code {
+    private List<CauHinhAIDTO>? _dsCauHinh; // null: chưa tải được
+    private bool _chuaTaiDuoc; // lần tải gần nhất bị lỗi
+    private readonly HashSet<string> _theDaSua = []; // loại agent của các thẻ có thay đổi chưa lưu
+    private bool _traTieuDiemSauKhiVe;
+
+    protected override async Task OnInitializedAsync() => _chuaTaiDuoc = !await ChayAsync(TaiAsync);
+
+    private async Task ThuLaiAsync()
+    {
+        _chuaTaiDuoc = !await ChayVaVeAsync(TaiAsync);
+        _traTieuDiemSauKhiVe = !_chuaTaiDuoc;
+    }
+
+    // Thử lại được thì nút Thử lại biến mất ở lần vẽ kế tiếp. Lần trả tiêu điểm của ChayVaVeAsync chạy trước lần vẽ đó,
+    // lúc Chromium còn giữ tiêu điểm trên nút bị khóa nên nó thôi; nút mất thì tiêu điểm rơi về <body>. Gọi lại sau lần
+    // vẽ để hosomat.js đặt tiêu điểm vào h1 như khi nơi cũ không còn.
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_traTieuDiemSauKhiVe)
+            return;
+        _traTieuDiemSauKhiVe = false;
+        await GoiJs.ThuAsync(() => JS.InvokeVoidAsync("hoSoMat.traTieuDiem", KhiRoiTrang, true));
+    }
+
+    private async Task TaiAsync(CancellationToken ct) => _dsCauHinh = await Admin.LayCauHinhAIAsync(ct);
+
+    private void DanhDauDaSua(string loaiAgent, bool daSua)
+    {
+        if (daSua)
+            _theDaSua.Add(loaiAgent);
+        else
+            _theDaSua.Remove(loaiAgent);
+    }
+
+    // Đi tới chính địa chỉ đang đứng (bấm lại "Cấu hình AI" trên menu): Blazor giữ nguyên trang, không mất gì nên không hỏi.
+    private async Task KhiSapRoiAsync(LocationChangingContext ctx)
+    {
+        if (_theDaSua.Count == 0 || Nav.ToAbsoluteUri(ctx.TargetLocation) == Nav.ToAbsoluteUri(Nav.Uri))
+            return;
+        var ten = string.Join(", ", LoaiAgent.TatCa.Where(_theDaSua.Contains).Select(HienThi.Chu));
+        if (!await HopThoai.XacNhanAsync($"Cấu hình {ten} có thay đổi chưa lưu. Bỏ các thay đổi đó?", "Chưa lưu",
+                nguyHiem: true))
+            ctx.PreventNavigation();
+    }
+}

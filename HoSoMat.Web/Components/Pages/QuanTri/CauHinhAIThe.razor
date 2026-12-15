@@ -1,0 +1,278 @@
+@* Một thẻ của trang Cấu hình AI (một loại agent). Thẻ tự giữ cờ bận, dòng lỗi và dòng thông báo, nên các thẻ chạy độc
+   lập và cùng lúc (lưu thẻ này trong lúc thẻ kia kiểm tra kết nối) mà không bật thanh bận của trang. Ô nhập gắn @bind
+   theo sự kiện change: nút bấm luôn làm ô mất tiêu điểm (gửi giá trị) trước khi sự kiện click tới. *@
+@using System.Globalization
+@inject AdminService Admin
+@inject IJSRuntime JS
+
+<section class="the the-agent" aria-labelledby="@(_id)-ten">
+    <fieldset disabled="@_dangBan">
+        <div class="dau-the">
+            <h2 id="@(_id)-ten">@HienThi.Chu(CauHinh.LoaiAgent)</h2>
+            <div class="form-check">
+                <input id="@(_id)-bat-ai" class="form-check-input" type="checkbox" @bind="_batAI"
+                       @bind:after="BaoDaSuaAsync" />
+                <label class="form-check-label" for="@(_id)-bat-ai">Bật AI</label>
+            </div>
+        </div>
+        <p class="chu-phu mo-ta">@MoTa</p>
+
+        <label class="nhan-truong" for="@(_id)-nha-cung-cap">Nhà cung cấp</label>
+        <select id="@(_id)-nha-cung-cap" class="form-select" @bind="_nhaCungCap" @bind:after="DoiNhaCungCapAsync">
+            @foreach (var nhaCungCap in NhaCungCapAI.TatCa)
+            {
+                <option value="@nhaCungCap">@nhaCungCap</option>
+            }
+        </select>
+
+        <label class="nhan-truong" for="@(_id)-model">Model</label>
+        <input id="@(_id)-model" class="form-control" list="@(_id)-goi-y" maxlength="50" autocomplete="off"
+               autocapitalize="off" spellcheck="false" @bind="_model" @bind:after="BaoDaSuaAsync" />
+        <datalist id="@(_id)-goi-y">
+            @foreach (var goiY in GoiY)
+            {
+                <option value="@goiY"></option>
+            }
+        </datalist>
+
+        <div class="ba-o">
+            <div>
+                <label class="nhan-truong" for="@(_id)-token">Token tối đa</label>
+                <input id="@(_id)-token" class="form-control" inputmode="numeric" maxlength="6" autocomplete="off"
+                       title="MaxTokens: từ 64 đến 128000" @bind="_maxTokens" @bind:after="BaoDaSuaAsync" />
+            </div>
+            <div>
+                <label class="nhan-truong" for="@(_id)-luot">Lượt/ngày</label>
+                <input id="@(_id)-luot" class="form-control" inputmode="numeric" maxlength="7" autocomplete="off"
+                       title="Số lượt gọi mô hình tối đa mỗi ngày" @bind="_soLuot" @bind:after="BaoDaSuaAsync" />
+            </div>
+            <div>
+                <label class="nhan-truong" for="@(_id)-cho">Chờ (giây)</label>
+                <input id="@(_id)-cho" class="form-control" inputmode="numeric" maxlength="3" autocomplete="off"
+                       title="Thời gian chờ tối đa một lần chạy agent: từ 5 đến 600 giây" @bind="_thoiGianCho"
+                       @bind:after="BaoDaSuaAsync" />
+            </div>
+        </div>
+
+        @if (LaClaude)
+        {
+            <p class="chu-canh-bao canh-bao-claude">
+                Claude tính phí theo token; token tối đa dưới 4096 sẽ được tự nâng lên 4096.
+            </p>
+        }
+
+        <div class="nhom-nut">
+            <button type="button" class="btn btn-primary" @onclick="LuuAsync">Lưu</button>
+            <button type="button" class="btn btn-outline-secondary" @onclick="KiemTraAsync">Kiểm tra kết nối</button>
+        </div>
+        @if (_dangBan)
+        {
+            <div class="thanh-cho" role="progressbar" aria-label="Đang xử lý"></div>
+        }
+
+        @if (_loi is not null)
+        {
+            <p class="dong chu-loi" role="alert">@_loi</p>
+        }
+        @* Vùng role="status" luôn có sẵn, chỉ chữ bên trong đổi: vùng chèn vào cùng lúc với chữ thì trình đọc màn hình
+           thường không đọc. Kết quả kiểm tra ở vùng riêng: lưu xong (kết quả được giữ) không đọc lại nó. *@
+        <div role="status">
+            @if (_thongBao is not null)
+            {
+                <p class="dong chu-dat">@_thongBao</p>
+            }
+        </div>
+        <div role="status">
+            @if (_ketQua is { } ketQua)
+            {
+                <p class="dong @(ketQua.ThanhCong ? "chu-dat" : "chu-loi")">@ketQua.ThongDiep</p>
+            }
+        </div>
+        @if (_ketQua is { DanhSachModel.Count: > 0 } coModel)
+        {
+            <p id="@(_id)-co-san" class="chu-phu dong">Model có sẵn (bấm để chọn, rồi bấm Lưu):</p>
+            <div class="ds-model" role="group" aria-labelledby="@(_id)-co-san">
+                @foreach (var model in coModel.DanhSachModel)
+                {
+                    <button type="button" class="btn btn-sm btn-outline-secondary" aria-label="@($"Chọn model {model}")"
+                            @onclick="() => ChonModelAsync(model)">@model</button>
+                }
+            </div>
+        }
+
+        <p class="chu-phu cap-nhat">
+            @(_ngayCapNhat is { } ngay ? $"Cập nhật lần cuối: {ngay:dd/MM/yyyy HH:mm}" : "Đang hiện giá trị mặc định (chưa lưu)")
+        </p>
+    </fieldset>
+</section>
+
+@code {
+    private static readonly string[] GoiYOllama = [MacDinhAI.ModelOllama, "qwen3:4b", "qwen3:14b", "llama3.1:8b"];
+    private static readonly string[] GoiYClaude =
+        [MacDinhAI.ModelClaudeGoiNhieu, "claude-sonnet-5-5", MacDinhAI.ModelClaudeManh];
+
+    /// <summary>Cấu hình đọc lúc mở trang. Sau đó thẻ tự giữ giá trị (lưu xong thì nạp lại từ kết quả của BLL).</summary>
+    [Parameter, EditorRequired] public CauHinhAIDTO CauHinh { get; set; } = default!;
+
+    /// <summary>Bị hủy khi rời trang: hủy lần kiểm tra kết nối đang chạy, thôi cập nhật giao diện.</summary>
+    [Parameter] public CancellationToken KhiRoiTrang { get; set; }
+
+    /// <summary>Câu báo lỗi của trang (TrangCoBan.MoTaLoi): lỗi nghiệp vụ nguyên văn, lỗi khác ghi nhật ký.</summary>
+    [Parameter, EditorRequired] public Func<Exception, string> MoTaLoi { get; set; } = default!;
+
+    /// <summary>Thẻ vừa có (true) hay vừa hết (false) thay đổi chưa lưu.</summary>
+    [Parameter] public EventCallback<bool> KhiDoiDaSua { get; set; }
+
+    private string _id = "";
+    private string _nhaCungCap = "";
+    private string _model = "";
+    // Ô số để dạng chuỗi để báo lỗi rõ ràng khi nhập sai, thay vì lặng lẽ giữ giá trị cũ.
+    private string _maxTokens = "";
+    private string _soLuot = "";
+    private string _thoiGianCho = "";
+    private bool _batAI;
+    private DateTime? _ngayCapNhat; // null: CSDL chưa có dòng của loại agent này, đang hiện giá trị mặc định
+    private (string, string, string, string, string, bool) _daLuu; // giá trị của lần nạp hay lưu gần nhất
+    private bool _daBaoDaSua;
+    private KetQuaKetNoiAIDTO? _ketQua; // lần kiểm tra kết nối gần nhất
+    private bool _dangBan;
+    private string? _loi;
+    private string? _thongBao;
+
+    private bool DaRoi => KhiRoiTrang.IsCancellationRequested;
+    private bool LaClaude => _nhaCungCap == NhaCungCapAI.Claude;
+    private (string, string, string, string, string, bool) GiaTri
+        => (_nhaCungCap, _model, _maxTokens, _soLuot, _thoiGianCho, _batAI);
+
+    private string MoTa => CauHinh.LoaiAgent switch
+    {
+        LoaiAgent.NPC => "Nhập vai nhân vật khi người chơi thẩm vấn.",
+        LoaiAgent.TroLy => "Đưa gợi ý điều tra trong sổ tay.",
+        LoaiAgent.ThamPhan => "Chấm lập luận khi người chơi nộp kết luận.",
+        LoaiAgent.BienKich => "Sinh bản nháp vụ án trong xưởng biên kịch.",
+        _ => "",
+    };
+
+    // Gợi ý cho ô Model (vẫn gõ được tên khác): theo nhà cung cấp, cộng các model của lần kiểm tra gần nhất.
+    private IEnumerable<string> GoiY
+        => (LaClaude ? GoiYClaude : GoiYOllama).Concat(_ketQua?.DanhSachModel ?? []).Distinct();
+
+    /// <summary>Model đặt sẵn khi đổi nhà cung cấp: Claude mạnh cho thẩm phán và biên kịch, rẻ cho agent gọi nhiều.</summary>
+    internal static string ModelMacDinh(string nhaCungCap, string loaiAgent)
+        => nhaCungCap != NhaCungCapAI.Claude ? MacDinhAI.ModelOllama
+            : loaiAgent is LoaiAgent.ThamPhan or LoaiAgent.BienKich ? MacDinhAI.ModelClaudeManh
+            : MacDinhAI.ModelClaudeGoiNhieu;
+
+    internal static int DocSo(string chuoi, string tenTruong)
+        => int.TryParse(chuoi.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var so)
+            ? so
+            : throw new NghiepVuException($"{tenTruong} phải là số nguyên.");
+
+    protected override void OnInitialized()
+    {
+        _id = "cau-hinh-" + CauHinh.LoaiAgent.ToLowerInvariant();
+        NapTu(CauHinh);
+    }
+
+    private void NapTu(CauHinhAIDTO cauHinh)
+    {
+        _nhaCungCap = cauHinh.NhaCungCap;
+        _model = cauHinh.Model;
+        _maxTokens = cauHinh.MaxTokens.ToString(CultureInfo.InvariantCulture);
+        _soLuot = cauHinh.SoLuotToiDaMoiNgay.ToString(CultureInfo.InvariantCulture);
+        _thoiGianCho = cauHinh.ThoiGianChoGiay.ToString(CultureInfo.InvariantCulture);
+        _batAI = cauHinh.BatAI;
+        _ngayCapNhat = cauHinh.MaCauHinh == 0 ? null : cauHinh.NgayCapNhat;
+        _daLuu = GiaTri;
+    }
+
+    // Báo trang (để hỏi trước khi rời đi) chỉ khi thẻ đổi giữa "có" và "không có" thay đổi chưa lưu.
+    private async Task BaoDaSuaAsync()
+    {
+        var daSua = GiaTri != _daLuu;
+        if (daSua == _daBaoDaSua || DaRoi)
+            return;
+        _daBaoDaSua = daSua;
+        await KhiDoiDaSua.InvokeAsync(daSua);
+    }
+
+    // Chỉ chạy khi người dùng chọn (không chạy khi nạp từ CSDL): model về mặc định, kết quả kiểm tra cũ bỏ đi.
+    private Task DoiNhaCungCapAsync()
+    {
+        _ketQua = null;
+        _model = ModelMacDinh(_nhaCungCap, CauHinh.LoaiAgent);
+        return BaoDaSuaAsync();
+    }
+
+    private Task ChonModelAsync(string model)
+    {
+        if (_dangBan)
+            return Task.CompletedTask;
+        _model = model;
+        return BaoDaSuaAsync();
+    }
+
+    // Lần lưu đã gửi thì chạy hết, kể cả khi người dùng rời trang (chỉ thôi cập nhật giao diện).
+    private Task LuuAsync() => ChayAsync(async () =>
+    {
+        var cauHinh = await Admin.CapNhatCauHinhAIAsync(new CauHinhAIDTO
+        {
+            LoaiAgent = CauHinh.LoaiAgent,
+            NhaCungCap = _nhaCungCap,
+            Model = _model,
+            MaxTokens = DocSo(_maxTokens, "Số token tối đa"),
+            SoLuotToiDaMoiNgay = DocSo(_soLuot, "Số lượt tối đa mỗi ngày"),
+            ThoiGianChoGiay = DocSo(_thoiGianCho, "Thời gian chờ"),
+            BatAI = _batAI,
+        });
+        if (DaRoi)
+            return;
+        NapTu(cauHinh); // giá trị đã chuẩn hóa; kết quả kiểm tra gần nhất vẫn giữ
+        await BaoDaSuaAsync();
+    }, "Đã lưu cấu hình.");
+
+    private Task KiemTraAsync() => ChayAsync(async () =>
+    {
+        _ketQua = null;
+        using var huy = CancellationTokenSource.CreateLinkedTokenSource(KhiRoiTrang);
+        _ketQua = await Admin.KiemTraKetNoiAsync(_nhaCungCap, _model, huy.Token);
+    });
+
+    /// <summary>
+    /// Chạy một thao tác của thẻ: bỏ qua nếu thẻ đang bận, xóa hai dòng cũ, khóa thẻ tới khi xong. Khóa nút làm nút vừa
+    /// bấm mất tiêu điểm: nhớ chỗ đó rồi trả lại khi xong (hosomat.js), như TrangCoBan.ChayVaVeAsync.
+    /// </summary>
+    private async Task ChayAsync(Func<Task> thaoTac, string? thongBaoThanhCong = null)
+    {
+        if (_dangBan)
+            return;
+        _dangBan = true;
+        _loi = _thongBao = null;
+        var daNho = false;
+        try
+        {
+            var viec = thaoTac();
+            if (!viec.IsCompleted)
+            {
+                daNho = true;
+                _ = GoiJs.ThuAsync(() => JS.InvokeVoidAsync("hoSoMat.nhoTieuDiem", KhiRoiTrang, true));
+            }
+            await viec;
+            _thongBao = thongBaoThanhCong;
+        }
+        catch (OperationCanceledException) when (DaRoi)
+        {
+            // Rời trang giữa lúc kiểm tra kết nối: không còn ai để báo.
+        }
+        catch (Exception ex)
+        {
+            _loi = MoTaLoi(ex); // lỗi lạ vẫn được ghi nhật ký, kể cả khi đã rời trang
+        }
+        finally
+        {
+            _dangBan = false;
+        }
+        if (daNho && !DaRoi)
+            _ = GoiJs.ThuAsync(() => JS.InvokeVoidAsync("hoSoMat.traTieuDiem", KhiRoiTrang, true));
+    }
+}
