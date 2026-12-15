@@ -1,13 +1,17 @@
 using System.Text.RegularExpressions;
+using HoSoMat.BLL.Exceptions;
 using HoSoMat.BLL.Services;
 using HoSoMat.BLL.Validators;
 using HoSoMat.DAL;
 using HoSoMat.DAL.Entities;
 using HoSoMat.DAL.Repositories;
+using HoSoMat.DAL.Seed;
 using HoSoMat.DTO;
 using HoSoMat.Tests.HoTroKiemThu;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 
 namespace HoSoMat.Tests.TichHop;
 
@@ -26,13 +30,13 @@ public class SqlServerTests
         await HoSoMatDbInitializer.KhoiTaoAsync(csdl);
 
         await using var db = csdl.CreateDbContext();
-        Assert.Single(await db.Database.GetAppliedMigrationsAsync());
+        Assert.Equal(db.Database.GetMigrations(), await db.Database.GetAppliedMigrationsAsync());
         Assert.Equal((3, 3, 1, 5, 24, 4), (db.VaiTros.Count(), db.TaiKhoans.Count(), db.VuAns.Count(),
             db.NhanVats.Count(), db.KyUcs.Count(), db.CauHinhAIs.Count()));
     }
 
     [FactSqlServer]
-    public async Task KhoiTao_CsdlTaoBangSchemaSql_GhiBaselineVaNapDuLieuMau()
+    public async Task KhoiTao_CsdlTaoBangSchemaSql_DaGhiLichSuMigration_NapDuLieuMau()
     {
         await using var csdl = new CsdlSqlServer();
         await csdl.TaoTuScriptAsync();
@@ -40,9 +44,50 @@ public class SqlServerTests
         await HoSoMatDbInitializer.KhoiTaoAsync(csdl);
 
         await using var db = csdl.CreateDbContext();
-        Assert.Single(await db.Database.GetAppliedMigrationsAsync());
-        Assert.Empty(await db.Database.GetPendingMigrationsAsync());
+        Assert.Equal(db.Database.GetMigrations(), await db.Database.GetAppliedMigrationsAsync());
         Assert.Equal((3, 4, 1), (db.VaiTros.Count(), db.CauHinhAIs.Count(), db.VuAns.Count()));
+        await GhiVaDocGhiChuVaGoiYAsync(csdl);   // script khớp mô hình EF ở các cột/bảng mới
+    }
+
+    [FactSqlServer]
+    public async Task KhoiTao_CsdlTaoBangSchemaSqlCu_GhiBaselineRoiApMigrationSau()
+    {
+        await using var csdl = new CsdlSqlServer();
+        // Như CSDL tạo bằng schema.sql bản cũ: lược đồ của migration đầu tiên, chưa có bảng lịch sử migration.
+        await using (var db = csdl.CreateDbContext())
+        {
+            await db.GetService<IMigrator>().MigrateAsync(db.Database.GetMigrations().First());
+            await db.Database.ExecuteSqlRawAsync("DROP TABLE __EFMigrationsHistory");
+        }
+
+        await HoSoMatDbInitializer.KhoiTaoAsync(csdl);
+
+        await using var sau = csdl.CreateDbContext();
+        Assert.Equal(sau.Database.GetMigrations(), await sau.Database.GetAppliedMigrationsAsync());
+        Assert.Equal(1, sau.VuAns.Count());
+        await GhiVaDocGhiChuVaGoiYAsync(csdl);
+    }
+
+    /// <summary>Ghi rồi đọc lại LuotChoi.GhiChu và GoiYDaNhan (do migration thứ hai thêm).</summary>
+    private static async Task GhiVaDocGhiChuVaGoiYAsync(CsdlSqlServer csdl)
+    {
+        await using (var db = csdl.CreateDbContext())
+        {
+            var luot = new LuotChoi
+            {
+                MaTaiKhoan = db.TaiKhoans.Single(t => t.TenDangNhap == "nguoichoi").MaTaiKhoan,
+                MaVuAn = db.VuAns.Single().MaVuAn,
+                GhiChu = new string('ư', 5000),
+            };
+            luot.GoiYDaNhans.Add(new GoiYDaNhan { CapDo = 1, NoiDung = "Gợi ý thử.", LaDuPhong = true });
+            db.LuotChois.Add(luot);
+            await db.SaveChangesAsync();
+        }
+
+        await using var doc = csdl.CreateDbContext();
+        var daLuu = doc.LuotChois.Include(l => l.GoiYDaNhans).Single();
+        Assert.Equal(new string('ư', 5000), daLuu.GhiChu);
+        Assert.Equal(("Gợi ý thử.", true), (daLuu.GoiYDaNhans.Single().NoiDung, daLuu.GoiYDaNhans.Single().LaDuPhong));
     }
 
     [FactSqlServer]
@@ -101,6 +146,45 @@ public class SqlServerTests
         var dong = (await uow.BangXepHang.LayAsync()).Single();
 
         Assert.Equal((900, 1, 2), (dong.TongDiem, dong.SoVuDaPha, dong.SoLuotChoi));
+    }
+
+    [FactSqlServer]
+    public async Task CapNhatCoDieuKien_DangNhapGoiYKetThucLuot()
+    {
+        await using var csdl = new CsdlSqlServer();
+        await HoSoMatDbInitializer.KhoiTaoAsync(csdl);
+        var uowFactory = new UnitOfWorkFactory(csdl);
+
+        // Đăng nhập: bộ đếm tăng bằng UPDATE ... CASE; lần thứ 5 khóa tạm, kể cả với mật khẩu đúng sau đó.
+        var auth = new AuthService(uowFactory, new PhienLamViec());
+        for (var i = 1; i < LuatChoi.SoLanSaiMatKhauToiDa; i++)
+            await Assert.ThrowsAsync<NghiepVuException>(() => auth.DangNhapAsync("nguoichoi", "sai-mat-khau"));
+        var lan5 = await Assert.ThrowsAsync<NghiepVuException>(() => auth.DangNhapAsync("nguoichoi", "sai-mat-khau"));
+        Assert.Contains("tạm khóa", lan5.Message);
+        await Assert.ThrowsAsync<NghiepVuException>(() => auth.DangNhapAsync("nguoichoi", DuLieuMau.MatKhauNguoiChoi));
+        await auth.DangNhapAsync("bienkich", DuLieuMau.MatKhauBienKich);
+
+        // Gợi ý và kết thúc lượt: so khớp rồi ghi trong cùng một lệnh UPDATE.
+        int maLuot;
+        await using (var db = csdl.CreateDbContext())
+        {
+            Assert.NotNull(db.TaiKhoans.Single(t => t.TenDangNhap == "nguoichoi").KhoaDen);
+            Assert.NotNull(db.TaiKhoans.Single(t => t.TenDangNhap == "bienkich").LanDangNhapCuoi);
+            var luot = new LuotChoi
+            {
+                MaTaiKhoan = db.TaiKhoans.Single(t => t.TenDangNhap == "nguoichoi").MaTaiKhoan,
+                MaVuAn = db.VuAns.Single().MaVuAn,
+            };
+            db.LuotChois.Add(luot);
+            await db.SaveChangesAsync();
+            maLuot = luot.MaLuotChoi;
+        }
+        await using var uow = uowFactory.Tao();
+
+        Assert.True(await uow.LuotChoi.TangSoGoiYAsync(maLuot, 0));
+        Assert.False(await uow.LuotChoi.TangSoGoiYAsync(maLuot, 0));
+        Assert.True(await uow.LuotChoi.KetThucAsync(maLuot, TrangThaiLuotChoi.Thang, DateTime.Now, 700));
+        Assert.False(await uow.LuotChoi.KetThucAsync(maLuot, TrangThaiLuotChoi.Bo, DateTime.Now, null));
     }
 
     [FactSqlServer]

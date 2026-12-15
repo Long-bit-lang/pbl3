@@ -90,4 +90,28 @@ public class LuotChoiRepository : ILuotChoiRepository
         => _db.KetLuans
             .Include(k => k.NhanVatBiBuocToi)
             .FirstOrDefaultAsync(k => k.MaLuotChoi == maLuotChoi, ct);
+
+    // ===================== Gợi ý =====================
+
+    public async Task<bool> TangSoGoiYAsync(int maLuotChoi, byte soGoiYHienTai, CancellationToken ct = default)
+        => await _db.LuotChois
+            .Where(l => l.MaLuotChoi == maLuotChoi
+                        && l.TrangThai == TrangThaiLuotChoi.DangChoi
+                        && l.SoGoiYDaDung == soGoiYHienTai)
+            .ExecuteUpdateAsync(s => s.SetProperty(l => l.SoGoiYDaDung, (byte)(soGoiYHienTai + 1)), ct) == 1;
+
+    public Task<List<GoiYDaNhan>> LayGoiYDaNhanAsync(int maLuotChoi, CancellationToken ct = default)
+        => _db.GoiYDaNhans
+            .Where(g => g.MaLuotChoi == maLuotChoi)
+            .OrderBy(g => g.CapDo)
+            .ToListAsync(ct);
+
+    public async Task<bool> KetThucAsync(int maLuotChoi, string trangThai, DateTime ketThuc, int? diem,
+        CancellationToken ct = default)
+        => await _db.LuotChois
+            .Where(l => l.MaLuotChoi == maLuotChoi && l.TrangThai == TrangThaiLuotChoi.DangChoi)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(l => l.TrangThai, trangThai)
+                .SetProperty(l => l.KetThuc, (DateTime?)ketThuc)
+                .SetProperty(l => l.Diem, diem), ct) == 1;
 }

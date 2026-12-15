@@ -1,6 +1,5 @@
 using System.Collections.ObjectModel;
 using System.Diagnostics;
-using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using HoSoMat.BLL.Services;
@@ -10,21 +9,17 @@ using HoSoMat.GUI.Services;
 
 namespace HoSoMat.GUI.ViewModels;
 
-/// <summary>Sổ tay điều tra (UC08) và gợi ý của trợ lý (UC09).</summary>
+/// <summary>Sổ tay điều tra (UC08) và gợi ý của trợ lý (UC09). Ghi chú và gợi ý đã nhận nằm trong CSDL.</summary>
 public partial class SoTayViewModel : ViewModelBase
 {
-    // Gợi ý không được lưu trong CSDL: giữ lại trong phiên chạy để rời màn hình không mất lượt đã trả điểm.
-    private static readonly Dictionary<(int MaTaiKhoan, int MaLuotChoi), List<SoTayGoiY>> GoiYDaNhan = new();
-
-    // Yêu cầu gợi ý đang chạy (lượt đã bị trừ ngay khi gửi): sổ tay mở lại chờ chung yêu cầu này,
-    // không cho xin thêm để khỏi bị trừ hai lần.
+    // Yêu cầu gợi ý đang chạy (lượt đã bị trừ ngay khi gửi): sổ tay mở lại chờ chung yêu cầu này
+    // thay vì cho xin thêm khi chưa có kết quả.
     private static readonly Dictionary<(int MaTaiKhoan, int MaLuotChoi), Task<GoiYDTO>> GoiYDangCho = new();
 
     private readonly GameService _game;
     private readonly PhienLamViec _phien;
     private readonly IDieuHuong _dieuHuong;
     private readonly IHopThoai _hopThoai;
-    private readonly GhiChuCucBo _ghiChuCucBo;
 
     private int _maTaiKhoan;
     private int _maLuot;
@@ -32,14 +27,12 @@ public partial class SoTayViewModel : ViewModelBase
     private bool _daDocGhiChu;   // chưa đọc được ghi chú cũ thì không ghi đè
     private bool _daRoi;
 
-    public SoTayViewModel(GameService game, PhienLamViec phien, IDieuHuong dieuHuong, IHopThoai hopThoai,
-        GhiChuCucBo ghiChuCucBo)
+    public SoTayViewModel(GameService game, PhienLamViec phien, IDieuHuong dieuHuong, IHopThoai hopThoai)
     {
         _game = game;
         _phien = phien;
         _dieuHuong = dieuHuong;
         _hopThoai = hopThoai;
-        _ghiChuCucBo = ghiChuCucBo;
     }
 
     public override string TieuDe => "Sổ tay điều tra";
@@ -85,26 +78,12 @@ public partial class SoTayViewModel : ViewModelBase
 
         return ChayAsync(async () =>
         {
-            string? loiGhiChu = null;
-            try
-            {
-                GhiChu = _ghiChuDaLuu = _ghiChuCucBo.Doc(_maTaiKhoan, _maLuot);
-                _daDocGhiChu = true;
-                TrangThaiGhiChu = "";
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                loiGhiChu = "Không đọc được ghi chú đã lưu: " + ex.Message;
-            }
-
             var hienTruong = await _game.LayHienTruongAsync(ma);
             if (_daRoi) return;
             TenVuAn = hienTruong.TenVuAn;
             DangDieuTra = hienTruong.LuotChoi.TrangThai == TrangThaiLuotChoi.DangChoi;
 
-            await TaiSoTayAsync();
-            HienGoiYDaNhan();
-            if (loiGhiChu is not null) ThongBaoLoi = loiGhiChu;
+            await TaiSoTayAsync(docGhiChu: true);
 
             // Yêu cầu gửi trước khi rời sổ tay vẫn đang chạy: chờ tiếp và hiện kết quả ở màn này.
             if (GoiYDangCho.TryGetValue((_maTaiKhoan, _maLuot), out var dangCho)) await ChoGoiYAsync(dangCho);
@@ -112,12 +91,31 @@ public partial class SoTayViewModel : ViewModelBase
         });
     }
 
+    /// <summary>Rời bằng menu, Quay lại, Đăng xuất hay đóng cửa sổ: lưu ghi chú khi phiên đăng nhập còn hiệu lực.</summary>
+    public override bool CoTheRoi()
+    {
+        try
+        {
+            LuuGhiChuNeuDoi();
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine(ex);
+            if (!_hopThoai.XacNhan($"Không lưu được ghi chú: {ex.Message}\nVẫn rời sổ tay và bỏ phần ghi chú chưa lưu?",
+                    "Ghi chú"))
+                return false;
+            _daDocGhiChu = false;   // đã chấp nhận bỏ: KhiRoi không thử lưu lại
+            return true;
+        }
+    }
+
     public override void KhiRoi()
     {
         _daRoi = true;
         try
         {
-            LuuGhiChuNeuDoi();
+            LuuGhiChuNeuDoi();   // rời sang Thẩm vấn/Kết luận ngay từ sổ tay (không qua CoTheRoi)
         }
         catch (Exception ex)
         {
@@ -129,10 +127,17 @@ public partial class SoTayViewModel : ViewModelBase
     partial void OnGhiChuChanged(string value)
         => TrangThaiGhiChu = value == _ghiChuDaLuu ? "" : "Chưa lưu";
 
-    private async Task TaiSoTayAsync()
+    /// <summary>Tải sổ tay (gồm gợi ý đã nhận); <paramref name="docGhiChu"/> = true thì nạp cả ghi chú đã lưu.</summary>
+    private async Task TaiSoTayAsync(bool docGhiChu = false)
     {
         var soTay = await _game.LaySoTayAsync(_maLuot);
         if (_daRoi) return;
+
+        if (docGhiChu)
+        {
+            GhiChu = _ghiChuDaLuu = soTay.GhiChu;
+            _daDocGhiChu = true;
+        }
 
         DsNhom.Clear();
         foreach (var nhom in soTay.ManhMois
@@ -142,6 +147,10 @@ public partial class SoTayViewModel : ViewModelBase
 
         DsNhanVat.Clear();
         foreach (var nhanVat in soTay.NhanVats) DsNhanVat.Add(nhanVat);
+
+        DsGoiY.Clear();
+        foreach (var goiY in soTay.GoiYs) DsGoiY.Add(new SoTayGoiY(goiY.CapDo, goiY.NoiDung, goiY.LaDuPhong));
+        ChuaCoGoiY = DsGoiY.Count == 0;
 
         SoManhMoi = soTay.ManhMois.Count;
         KhongCoManhMoi = SoManhMoi == 0;
@@ -157,14 +166,6 @@ public partial class SoTayViewModel : ViewModelBase
         return LoaiManhMoi.TatCa.Count;
     }
 
-    private void HienGoiYDaNhan()
-    {
-        DsGoiY.Clear();
-        if (GoiYDaNhan.TryGetValue((_maTaiKhoan, _maLuot), out var ds))
-            foreach (var goiY in ds) DsGoiY.Add(goiY);
-        ChuaCoGoiY = DsGoiY.Count == 0;
-    }
-
     private bool CoTheXinGoiY() => DangDieuTra && SoGoiYConLai > 0 && !DangChoGoiY;
 
     [RelayCommand(CanExecute = nameof(CoTheXinGoiY))]
@@ -177,8 +178,10 @@ public partial class SoTayViewModel : ViewModelBase
 
         await ChayAsync(async () =>
         {
-            var khoa = (_maTaiKhoan, _maLuot);
-            var yeuCau = GuiYeuCauGoiYAsync(khoa);
+            var maLuot = _maLuot;
+            var khoa = (_maTaiKhoan, maLuot);
+            // Không cho hủy: lượt gợi ý bị tính ngay khi gửi; BLL lưu gợi ý kể cả khi người chơi đã rời sổ tay.
+            var yeuCau = Task.Run(() => _game.YeuCauGoiYAsync(maLuot));
             GoiYDangCho[khoa] = yeuCau;
             try
             {
@@ -191,17 +194,7 @@ public partial class SoTayViewModel : ViewModelBase
         });
     }
 
-    /// <summary>Gọi trợ lý và nhớ nội dung gợi ý, kể cả khi người chơi đã rời sổ tay.</summary>
-    private async Task<GoiYDTO> GuiYeuCauGoiYAsync((int MaTaiKhoan, int MaLuotChoi) khoa)
-    {
-        // Không cho hủy: lượt gợi ý đã bị tính ngay khi gửi yêu cầu.
-        var goiY = await Task.Run(() => _game.YeuCauGoiYAsync(khoa.MaLuotChoi));
-        if (!GoiYDaNhan.TryGetValue(khoa, out var ds)) GoiYDaNhan[khoa] = ds = new List<SoTayGoiY>();
-        ds.Add(new SoTayGoiY(LuatChoi.SoGoiYToiDa - goiY.SoGoiYConLai, goiY.NoiDung, goiY.LaDuPhong));
-        return goiY;
-    }
-
-    /// <summary>Chờ một yêu cầu gợi ý (vừa gửi, hoặc gửi trước khi rời sổ tay) rồi hiện kết quả.</summary>
+    /// <summary>Chờ một yêu cầu gợi ý (vừa gửi, hoặc gửi trước khi rời sổ tay) rồi tải lại sổ tay.</summary>
     private async Task ChoGoiYAsync(Task<GoiYDTO> yeuCau)
     {
         DangChoGoiY = true;
@@ -224,8 +217,7 @@ public partial class SoTayViewModel : ViewModelBase
             }
             if (_daRoi) return;
 
-            HienGoiYDaNhan();
-            await TaiSoTayAsync();
+            await TaiSoTayAsync();   // gợi ý vừa nhận đã được lưu cùng các gợi ý trước
             if (goiY.ManhMoiMoi is not null)
                 ThongBao = $"Trợ lý đã thêm manh mối vào sổ tay: {goiY.ManhMoiMoi.TenManhMoi}";
         }
@@ -242,11 +234,14 @@ public partial class SoTayViewModel : ViewModelBase
         return Task.CompletedTask;
     });
 
+    /// <summary>Lưu ghi chú nếu đã đổi. Chờ đồng bộ vì rời màn hình và đóng cửa sổ là sự kiện đồng bộ.</summary>
     private void LuuGhiChuNeuDoi()
     {
         if (!_daDocGhiChu || GhiChu == _ghiChuDaLuu) return;
-        _ghiChuCucBo.Luu(_maTaiKhoan, _maLuot, GhiChu);
-        _ghiChuDaLuu = GhiChu;
+        var noiDung = GhiChu;
+        // Task.Run: chờ ngoài luồng giao diện để không khóa chết với SynchronizationContext của WPF.
+        Task.Run(() => _game.LuuGhiChuAsync(_maLuot, noiDung)).GetAwaiter().GetResult();
+        _ghiChuDaLuu = noiDung;
         TrangThaiGhiChu = "Đã lưu";
     }
 

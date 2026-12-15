@@ -190,6 +190,38 @@ public sealed class GameGoiYVaKetLuanTests : IDisposable
     }
 
     [Fact]
+    public async Task KetLuan_BiKetLuanTuTheKhacGhiDeLucChoThamPhan_KhongChotLuot()
+    {
+        var luot = await BatDauDuManhMoi();
+        // Thẻ khác nộp kết luận (buộc tội Quân) chen vào lúc thẩm phán đang chấm bản buộc tội Lộc.
+        _mt.ThamPhan.KhiGoi = () => _mt.Csdl.Sua(db =>
+        {
+            var kl = db.KetLuans.Single();
+            (kl.MaNhanVatBiBuocToi, kl.DungHungThu, kl.ThoiGian) = (Ma.Quan, false, kl.ThoiGian.AddSeconds(1));
+        });
+
+        var loi = await Assert.ThrowsAsync<NghiepVuException>(() => _mt.Game.KetLuanAsync(luot, Ma.Loc, LapLuanNgan));
+
+        Assert.Contains("kết luận nộp sau được dùng", loi.Message);
+        Assert.Equal((TrangThaiLuotChoi.DangChoi, (int?)null), (DocLuot().TrangThai, DocLuot().Diem));
+        var kl = _mt.Csdl.Doc(db => db.KetLuans.Single());
+        Assert.Equal((Ma.Quan, (byte?)null), (kl.MaNhanVatBiBuocToi, kl.DiemLapLuan));
+    }
+
+    [Fact]
+    public async Task KetThuc_LuotDaKetThuc_KhongGhiDeKetQua()
+    {
+        var luot = await BatDauDuManhMoi();
+        await _mt.Game.KetLuanAsync(luot, Ma.Loc, LapLuanNgan);
+
+        await using var uow = _mt.Csdl.UowFactory.Tao();
+
+        Assert.False(await uow.LuotChoi.KetThucAsync(luot, TrangThaiLuotChoi.Bo, DateTime.Now, null));
+        Assert.Equal(TrangThaiLuotChoi.Thang, DocLuot().TrangThai);
+        Assert.NotNull(DocLuot().Diem);
+    }
+
+    [Fact]
     public async Task LayKetQua_DangChoiHoacBoCuoc_BaoLoi()
     {
         var luot = await BatDau();

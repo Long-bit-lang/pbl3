@@ -23,6 +23,7 @@ public partial class App : Application
         "Server=localhost;Database=HoSoMatDB;Trusted_Connection=True;TrustServerCertificate=True";
 
     private ServiceProvider? _dichVu;
+    private IServiceScope? _phamVi;
     private bool _dangBaoLoi;
 
     // Đặt văn hóa ở constructor: thay đổi CultureInfo bên trong phương thức async sẽ không được giữ lại.
@@ -42,8 +43,10 @@ public partial class App : Application
         try
         {
             _dichVu = DungDichVu(DocCauHinh());
-            vmChinh = _dichVu.GetRequiredService<MainViewModel>();
-            MainWindow = _dichVu.GetRequiredService<MainWindow>();
+            // Desktop: một phạm vi DI cho cả cửa sổ = một phiên đăng nhập (PhienLamViec và service nghiệp vụ là scoped).
+            _phamVi = _dichVu.CreateScope();
+            vmChinh = _phamVi.ServiceProvider.GetRequiredService<MainViewModel>();
+            MainWindow = _phamVi.ServiceProvider.GetRequiredService<MainWindow>();
             MainWindow.Show();
         }
         catch (Exception ex)
@@ -61,6 +64,7 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        _phamVi?.Dispose();
         _dichVu?.Dispose();
         base.OnExit(e);
     }
@@ -90,14 +94,14 @@ public partial class App : Application
             .AddHoSoMatBLL()
             .AddHoSoMatAI(ketNoiAI);
 
-        services.AddSingleton<IDieuHuong, DieuHuong>();
         services.AddSingleton<IHopThoai, HopThoai>();
-        services.AddSingleton(_ => new GhiChuCucBo());
-        services.AddSingleton<MainViewModel>();
-        services.AddSingleton<MainWindow>();
+        // Scoped: DieuHuong nhận IServiceProvider của phạm vi nên ViewModel tạo ra dùng đúng phiên đăng nhập.
+        services.AddScoped<IDieuHuong, DieuHuong>();
+        services.AddScoped<MainViewModel>();
+        services.AddScoped<MainWindow>();
         // ViewModel màn hình KHÔNG đăng ký: DieuHuong tạo mới bằng ActivatorUtilities.
 
-        return services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true });
+        return services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
     }
 
     /// <summary>Ngày giờ, số trong binding và DatePicker hiển thị theo kiểu Việt Nam.</summary>

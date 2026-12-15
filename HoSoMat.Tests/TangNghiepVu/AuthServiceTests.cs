@@ -82,6 +82,42 @@ public sealed class AuthServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task DangNhapDung_OLanThuThu5_VaoDuocVaGoKhoa()
+    {
+        _mt.Csdl.ThemTaiKhoan(Ten);
+        SuaTaiKhoan(t => t.SoLanSaiMatKhau = 4);
+
+        await _mt.Auth.DangNhapAsync(Ten, CsdlKiemThu.MatKhauThu);
+
+        var tk = DocTaiKhoan();
+        Assert.Equal(0, tk.SoLanSaiMatKhau);
+        Assert.Null(tk.KhoaDen);
+    }
+
+    [Fact]
+    public async Task GhiNhanLanThu_HaiYeuCauCungDocBoDemCu_KhongGhiDeNhau()
+    {
+        var ma = _mt.Csdl.ThemTaiKhoan(Ten);
+        SuaTaiKhoan(t => t.SoLanSaiMatKhau = 3);
+        var bayGio = DateTime.Now;
+        var khoaDen = bayGio.AddMinutes(LuatChoi.SoPhutKhoaTaiKhoan);
+
+        // Hai yêu cầu đăng nhập song song cùng đọc bộ đếm = 3; cả hai lần thử đều phải được tính.
+        await using var a = _mt.Csdl.UowFactory.Tao();
+        await using var b = _mt.Csdl.UowFactory.Tao();
+        Assert.Equal(3, (await a.TaiKhoan.LayTheoIdAsync(ma))!.SoLanSaiMatKhau);
+        Assert.Equal(3, (await b.TaiKhoan.LayTheoIdAsync(ma))!.SoLanSaiMatKhau);
+        Assert.True(await a.TaiKhoan.GhiNhanLanThuMatKhauAsync(ma, LuatChoi.SoLanSaiMatKhauToiDa, bayGio, khoaDen));
+        Assert.True(await b.TaiKhoan.GhiNhanLanThuMatKhauAsync(ma, LuatChoi.SoLanSaiMatKhauToiDa, bayGio, khoaDen));
+
+        var tk = DocTaiKhoan();
+        Assert.Equal(khoaDen, tk.KhoaDen);
+        Assert.Equal(0, tk.SoLanSaiMatKhau);
+        // Đang khóa: lần thử tiếp theo bị từ chối trước khi so mật khẩu.
+        Assert.False(await a.TaiKhoan.GhiNhanLanThuMatKhauAsync(ma, LuatChoi.SoLanSaiMatKhauToiDa, bayGio, khoaDen));
+    }
+
+    [Fact]
     public async Task DangNhap_HetThoiGianKhoa_VaoDuoc()
     {
         _mt.Csdl.ThemTaiKhoan(Ten);

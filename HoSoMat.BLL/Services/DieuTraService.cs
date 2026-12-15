@@ -297,6 +297,7 @@ public class DieuTraService : IDieuTraService
         var thaiDos = await uow.LuotChoi.LayTatCaThaiDoAsync(luot.MaLuotChoi, ct);
         var daThamVan = (await uow.ThamVan.LayNhanVatDaThamVanAsync(luot.MaLuotChoi, ct)).ToHashSet();
         int soCauHoi = await uow.ThamVan.DemCauHoiAsync(luot.MaLuotChoi, ct);
+        var goiYs = await uow.LuotChoi.LayGoiYDaNhanAsync(luot.MaLuotChoi, ct);
 
         return new SoTayDTO
         {
@@ -308,7 +309,15 @@ public class DieuTraService : IDieuTraService
                                .ToList(),
             SoCauHoiDaHoi = soCauHoi,
             SoGoiYDaDung = luot.SoGoiYDaDung,
-            SoGoiYConLai = Math.Max(0, LuatChoi.SoGoiYToiDa - luot.SoGoiYDaDung)
+            SoGoiYConLai = Math.Max(0, LuatChoi.SoGoiYToiDa - luot.SoGoiYDaDung),
+            GhiChu = luot.GhiChu ?? "",
+            GoiYs = goiYs.Select(g => new GoiYDaNhanDTO
+            {
+                CapDo = g.CapDo,
+                NoiDung = g.NoiDung,
+                LaDuPhong = g.LaDuPhong,
+                ThoiGian = g.ThoiGian
+            }).ToList()
         };
     }
 

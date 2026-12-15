@@ -128,6 +128,23 @@ public class SoTayDTO
     public int SoCauHoiDaHoi { get; set; }
     public int SoGoiYDaDung { get; set; }
     public int SoGoiYConLai { get; set; }
+
+    // Hai mục dưới chỉ để hiển thị cho người chơi: công cụ xem_so_tay không gửi chúng cho mô hình.
+    /// <summary>Ghi chú riêng của người chơi ("" nếu chưa ghi).</summary>
+    public string GhiChu { get; set; } = "";
+    /// <summary>
+    /// Gợi ý đã nhận, theo cấp độ. Có thể ít hơn <see cref="SoGoiYDaDung"/>: gợi ý đã trừ lượt nhưng trợ lý
+    /// còn đang soạn, hoặc lượt chơi từ trước khi gợi ý được lưu vào CSDL.
+    /// </summary>
+    public List<GoiYDaNhanDTO> GoiYs { get; set; } = new();
+}
+
+public class GoiYDaNhanDTO
+{
+    public int CapDo { get; set; }
+    public string NoiDung { get; set; } = "";
+    public bool LaDuPhong { get; set; }
+    public DateTime ThoiGian { get; set; }
 }
 
 public class GoiYDTO

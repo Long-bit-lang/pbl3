@@ -15,8 +15,9 @@ public static class HoSoMatDbInitializer
     public const string PhienBanEfCore = "8.0.34";
 
     /// <summary>
-    /// SQL Server: nếu CSDL đã được tạo bằng database/schema.sql (có bảng VaiTro nhưng chưa có lịch sử migration)
-    /// thì ghi migration đầu tiên là "đã áp dụng" (baseline) rồi mới <c>MigrateAsync()</c>; ngược lại <c>MigrateAsync()</c>.
+    /// SQL Server: <c>MigrateAsync()</c>. database/schema.sql hiện tại tự ghi lịch sử migration nên không cần gì thêm;
+    /// CSDL tạo bằng bản schema.sql cũ (có bảng VaiTro nhưng chưa có lịch sử) được ghi migration đầu tiên là
+    /// "đã áp dụng" (baseline) trước, để <c>MigrateAsync()</c> chỉ áp các migration sau đó.
     /// CSDL khác (SQLite khi kiểm thử): <c>EnsureCreatedAsync()</c> + tạo view vw_BangXepHang bằng SQL di động.
     /// Sau đó nạp dữ liệu: luôn nạp dữ liệu cơ bản (VaiTro, CauHinhAI, câu dự phòng dùng chung);
     /// <paramref name="napDuLieuMau"/> = true thì nạp thêm tài khoản mặc định và vụ án mẫu.
@@ -45,9 +46,9 @@ public static class HoSoMatDbInitializer
     }
 
     /// <summary>
-    /// CSDL tạo bằng schema.sql đã có đủ bảng/view/thủ tục nhưng chưa có lịch sử migration:
-    /// tạo bảng __EFMigrationsHistory (nếu chưa có) và ghi migration đầu tiên là đã áp dụng,
-    /// để MigrateAsync() không tạo lại các bảng đã tồn tại.
+    /// CSDL tạo bằng bản schema.sql cũ (trước khi script tự ghi lịch sử) có đủ bảng/view/thủ tục của migration
+    /// đầu tiên nhưng chưa có lịch sử migration: tạo bảng __EFMigrationsHistory (nếu chưa có) và ghi migration
+    /// đầu tiên là đã áp dụng, để MigrateAsync() không tạo lại các bảng đã tồn tại mà chỉ áp các migration sau.
     /// </summary>
     private static async Task GhiBaselineNeuTaoTuScriptAsync(HoSoMatDbContext db, CancellationToken ct)
     {

@@ -21,6 +21,7 @@ public class LuotChoiConfiguration : CauHinhThucTheCoSo<LuotChoi>
         builder.Property(x => x.TrangThai).HasMaxLength(20).IsUnicode(false)
             .HasDefaultValue(TrangThaiLuotChoi.DangChoi);       // VARCHAR(20) DEFAULT 'DangChoi'
         builder.Property(x => x.SoGoiYDaDung).HasDefaultValue((byte)0);
+        // GhiChu: NVARCHAR(MAX) NULL – ghi chú riêng của người chơi (độ dài do BLL giới hạn)
 
         builder.HasIndex(x => new { x.MaTaiKhoan, x.TrangThai }).HasDatabaseName("IX_LuotChoi_TaiKhoan");
 

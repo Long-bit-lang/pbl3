@@ -61,4 +61,23 @@ public class TaiKhoanRepository : ITaiKhoanRepository
 
     public Task<int> DemTheoVaiTroAsync(string tenVaiTro, CancellationToken ct = default)
         => _db.TaiKhoans.CountAsync(t => t.TrangThai && t.VaiTro.TenVaiTro == tenVaiTro, ct);
+
+    // Mọi vế phải của SET đọc giá trị cũ của dòng, nên hai SetProperty cùng so một bộ đếm.
+    public async Task<bool> GhiNhanLanThuMatKhauAsync(int maTaiKhoan, int soLanToiDa, DateTime bayGio,
+        DateTime khoaDen, CancellationToken ct = default)
+        => await _db.TaiKhoans
+            .Where(t => t.MaTaiKhoan == maTaiKhoan && (t.KhoaDen == null || t.KhoaDen <= bayGio))
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(t => t.SoLanSaiMatKhau,
+                    t => t.SoLanSaiMatKhau + 1 >= soLanToiDa ? (byte)0 : (byte)(t.SoLanSaiMatKhau + 1))
+                .SetProperty(t => t.KhoaDen,
+                    t => t.SoLanSaiMatKhau + 1 >= soLanToiDa ? (DateTime?)khoaDen : null), ct) == 1;
+
+    public Task DatLaiSauDangNhapAsync(int maTaiKhoan, DateTime bayGio, CancellationToken ct = default)
+        => _db.TaiKhoans
+            .Where(t => t.MaTaiKhoan == maTaiKhoan)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(t => t.SoLanSaiMatKhau, (byte)0)
+                .SetProperty(t => t.KhoaDen, (DateTime?)null)
+                .SetProperty(t => t.LanDangNhapCuoi, bayGio), ct);
 }

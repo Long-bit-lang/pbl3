@@ -14,4 +14,14 @@ public interface ITaiKhoanRepository
     Task<List<TaiKhoan>> TimKiemAsync(string? tuKhoa, string? tenVaiTro, CancellationToken ct = default);
     /// <summary>Số tài khoản đang hoạt động thuộc vai trò.</summary>
     Task<int> DemTheoVaiTroAsync(string tenVaiTro, CancellationToken ct = default);
+
+    /// <summary>
+    /// Ghi nhận một lần thử mật khẩu bằng một câu UPDATE nguyên tử (chạy ngay, không chờ SaveChanges), nên các
+    /// lần thử song song không ghi đè bộ đếm của nhau: tăng bộ đếm; lần thứ <paramref name="soLanToiDa"/> thì
+    /// khóa đến <paramref name="khoaDen"/> và đặt lại bộ đếm. Trả false, không ghi gì, nếu đang bị khóa tạm.
+    /// </summary>
+    Task<bool> GhiNhanLanThuMatKhauAsync(int maTaiKhoan, int soLanToiDa, DateTime bayGio, DateTime khoaDen,
+        CancellationToken ct = default);
+    /// <summary>Đăng nhập thành công: đặt lại bộ đếm sai, gỡ khóa tạm, ghi thời điểm đăng nhập (chạy ngay).</summary>
+    Task DatLaiSauDangNhapAsync(int maTaiKhoan, DateTime bayGio, CancellationToken ct = default);
 }

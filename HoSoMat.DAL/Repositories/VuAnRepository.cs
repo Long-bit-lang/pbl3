@@ -71,6 +71,7 @@ public class VuAnRepository : IVuAnRepository
         await _db.ManhMoiDaThus.Where(m => maLuot.Contains(m.MaLuotChoi)).ExecuteDeleteAsync(ct);
         await _db.ThaiDoNPCs.Where(t => maLuot.Contains(t.MaLuotChoi)).ExecuteDeleteAsync(ct);
         await _db.KetLuans.Where(k => maLuot.Contains(k.MaLuotChoi)).ExecuteDeleteAsync(ct);
+        await _db.GoiYDaNhans.Where(g => maLuot.Contains(g.MaLuotChoi)).ExecuteDeleteAsync(ct);
         await _db.AgentLogs.Where(a => a.MaLuotChoi != null && maLuot.Contains(a.MaLuotChoi.Value))
             .ExecuteUpdateAsync(s => s.SetProperty(a => a.MaLuotChoi, (int?)null), ct);
         await cacLuot.ExecuteDeleteAsync(ct);

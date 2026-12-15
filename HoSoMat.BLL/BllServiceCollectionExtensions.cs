@@ -5,12 +5,13 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HoSoMat.BLL;
 
-/// <summary>Đăng ký tầng BLL vào DI container (gọi từ composition root của GUI, sau AddHoSoMatDAL).</summary>
+/// <summary>Đăng ký tầng BLL vào DI container (gọi từ composition root, sau AddHoSoMatDAL).</summary>
 public static class BllServiceCollectionExtensions
 {
     /// <summary>
-    /// Mọi service đều là singleton: chúng không giữ trạng thái riêng (mỗi thao tác tự mở một UnitOfWork),
-    /// riêng <see cref="PhienLamViec"/> là phiên đăng nhập dùng chung của cả ứng dụng.
+    /// Service không giữ trạng thái (mỗi thao tác tự mở một UnitOfWork) là singleton. <see cref="PhienLamViec"/> là
+    /// người dùng đang đăng nhập nên là scoped – desktop một phạm vi cho cả cửa sổ, web một phạm vi cho mỗi mạch
+    /// Blazor – và các service đọc người dùng từ phiên cũng là scoped, để người dùng này không thấy phiên của người khác.
     /// Các interface agent (INpcAgent, IAssistantAgent, IJudgeAgent, ICaseWriterAgent, IKiemTraKetNoiAI)
     /// do tầng AI đăng ký (AddHoSoMatAI).
     /// </summary>
@@ -18,19 +19,19 @@ public static class BllServiceCollectionExtensions
     {
         ArgumentNullException.ThrowIfNull(services);
 
-        services.AddSingleton<PhienLamViec>();
         services.AddSingleton<CaseValidator>();
 
-        // Dịch vụ hệ thống dùng cho tầng AI (công cụ của agent, nhật ký, cấu hình)
+        // Dịch vụ hệ thống dùng cho tầng AI (công cụ của agent, nhật ký, cấu hình): nhận người dùng qua tham số.
         services.AddSingleton<INhatKyAgentService, NhatKyAgentService>();
         services.AddSingleton<IDieuTraService, DieuTraService>();
 
-        // Dịch vụ nghiệp vụ cho giao diện
-        services.AddSingleton<AuthService>();
-        services.AddSingleton<GameService>();
-        services.AddSingleton<CaseService>();
-        services.AddSingleton<DraftService>();
-        services.AddSingleton<AdminService>();
+        // Phiên đăng nhập và dịch vụ nghiệp vụ cho giao diện
+        services.AddScoped<PhienLamViec>();
+        services.AddScoped<AuthService>();
+        services.AddScoped<GameService>();
+        services.AddScoped<CaseService>();
+        services.AddScoped<DraftService>();
+        services.AddScoped<AdminService>();
         return services;
     }
 }

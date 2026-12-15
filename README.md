@@ -126,7 +126,8 @@ Màn hình đăng nhập đang in sẵn ba tài khoản này để tiện chạy
 2. Ở **Hiện trường**: đọc bối cảnh, đi qua từng địa điểm và bấm **Xem xét** để thu vật chứng.
 3. **Thẩm vấn** từng nhân vật. Lời khai đầu tiên chưa chắc đã đúng. Hỏi lịch sự để tạo lòng tin; khi có vật chứng
    liên quan, bấm **Đưa bằng chứng** để đối chất. Có những manh mối chỉ lấy được qua lời khai.
-4. **Sổ tay** gom manh mối, cho ghi chú riêng và xin gợi ý (tối đa 3 lần, mỗi lần trừ 50 điểm).
+4. **Sổ tay** gom manh mối, cho ghi chú riêng và xin gợi ý (tối đa 3 lần, mỗi lần trừ 50 điểm). Ghi chú (tự lưu khi
+   rời sổ tay) và các gợi ý đã nhận được lưu trong CSDL theo từng lượt chơi.
 5. Bấm **Kết luận**: chọn nghi phạm, viết lập luận (ít nhất 30 ký tự). Nộp rồi không sửa được.
 
 Thắng khi chỉ đúng hung thủ. Điểm = 500 (đúng hung thủ) + 200 (đủ manh mối bắt buộc) + 3 × điểm lập luận (0–100)
@@ -143,7 +144,7 @@ dotnet test
 
 Kiểm thử dùng SQLite trong bộ nhớ và đối tượng giả: không cần SQL Server, Ollama hay khóa Claude.
 
-Nhóm `TichHop` (5 ca) mặc định **bị bỏ qua**. Muốn chạy trên SQL Server thật, đặt biến `HOSOMAT_SQLSERVER` (trong
+Nhóm `TichHop` (6 ca) mặc định **bị bỏ qua**. Muốn chạy trên SQL Server thật, đặt biến `HOSOMAT_SQLSERVER` (trong
 PowerShell chỉ viết một dấu `\`):
 
 ```powershell
@@ -151,7 +152,18 @@ $env:HOSOMAT_SQLSERVER = "Server=localhost\SQLEXPRESS;Trusted_Connection=True;Tr
 dotnet test
 ```
 
-Mỗi ca tạo một CSDL tạm `HoSoMat_KT_...` rồi xóa. **Lưu ý: nhóm này chưa được chạy trên SQL Server thật lần nào.**
+Mỗi ca tạo một CSDL tạm `HoSoMat_KT_...` rồi xóa. Nhóm này đã chạy đạt trên SQL Server Express (12/2026).
+
+### Đổi lược đồ CSDL
+
+Ứng dụng tự áp migration mới khi khởi động. Khi sửa entity, tạo migration bằng công cụ đã ghim phiên bản trong repo:
+
+```powershell
+dotnet tool restore
+dotnet ef migrations add TenMigration --project HoSoMat.DAL
+```
+
+Sau đó cập nhật `database/schema.sql` cho khớp, kể cả thêm một dòng vào `__EFMigrationsHistory` ở cuối script.
 
 ## 6. Cấu trúc solution
 
@@ -203,5 +215,3 @@ trong **Cấu hình AI** nếu cần.
 rồi xuất bản lại.
 
 **Đăng nhập bị khóa** – sai mật khẩu 5 lần thì bị khóa 15 phút.
-
-Ghi chú trong sổ tay được lưu trên máy tại `%AppData%\HoSoMat`, không nằm trong CSDL.

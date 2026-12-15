@@ -119,6 +119,8 @@ public static class LuatChoi
     public const int NguongTinTuongTietLo = 60;
     public const int DoDaiLapLuanToiThieu = 30;
     public const int DoDaiCauHoiToiDa = 1000;
+    /// <summary>Độ dài tối đa của ghi chú riêng trong sổ tay (mỗi lượt chơi).</summary>
+    public const int DoDaiGhiChuToiDa = 10000;
     public const int SoLanSaiMatKhauToiDa = 5;
     public const int SoPhutKhoaTaiKhoan = 15;
     /// <summary>Số tin nhắn gần nhất đưa vào ngữ cảnh của agent nghi phạm.</summary>

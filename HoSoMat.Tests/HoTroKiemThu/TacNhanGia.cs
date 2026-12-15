@@ -27,10 +27,15 @@ public sealed class TroLyAgentGia : IAssistantAgent
     public List<int> CacCapDo { get; } = new();
     public Exception? Loi { get; set; }
     public string NoiDung { get; set; } = "Gợi ý của AI giả.";
+    /// <summary>Chạy trong lúc "soạn" gợi ý, vd để mô phỏng người chơi rời trang giữa chừng.</summary>
+    public Action? KhiGoi { get; set; }
+    public CancellationToken TokenNhanDuoc { get; private set; }
 
     public Task<string> GoiYAsync(int maTaiKhoan, int maLuotChoi, int capDo, CancellationToken ct = default)
     {
         CacCapDo.Add(capDo);
+        TokenNhanDuoc = ct;
+        KhiGoi?.Invoke();
         return Loi is null ? Task.FromResult(NoiDung) : Task.FromException<string>(Loi);
     }
 }
@@ -40,10 +45,13 @@ public sealed class ThamPhanAgentGia : IJudgeAgent
     public int SoLanGoi { get; private set; }
     public Exception? Loi { get; set; }
     public DanhGiaDTO KetQua { get; set; } = new() { DiemLapLuan = 80, NhanXet = "Lập luận chặt chẽ." };
+    /// <summary>Chạy trong lúc "chấm", vd để mô phỏng thẻ trình duyệt khác nộp kết luận chen vào.</summary>
+    public Action? KhiGoi { get; set; }
 
     public Task<DanhGiaDTO> ChamLapLuanAsync(int maTaiKhoan, int maLuotChoi, CancellationToken ct = default)
     {
         SoLanGoi++;
+        KhiGoi?.Invoke();
         return Loi is null ? Task.FromResult(KetQua) : Task.FromException<DanhGiaDTO>(Loi);
     }
 }

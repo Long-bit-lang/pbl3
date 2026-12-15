@@ -221,7 +221,7 @@ public sealed class CaseServiceTests : IDisposable
 
     /// <summary>
     /// Một lượt chơi thử của biên kịch trên vụ án mẫu, đủ mọi loại bản ghi con (phiên + tin nhắn đính kèm bằng chứng,
-    /// manh mối đã thu, thái độ, kết luận) và một dòng nhật ký agent gắn với lượt.
+    /// manh mối đã thu, thái độ, kết luận, gợi ý đã nhận) và một dòng nhật ký agent gắn với lượt.
     /// </summary>
     private void ChoiThuDayDu()
     {
@@ -239,17 +239,19 @@ public sealed class CaseServiceTests : IDisposable
             });
             db.ThaiDoNPCs.Add(new ThaiDoNPC { MaLuotChoi = luot, MaNhanVat = Ma.Hanh });
             db.KetLuans.Add(new KetLuan { MaLuotChoi = luot, MaNhanVatBiBuocToi = Ma.Hanh, LapLuan = "Thử." });
+            db.GoiYDaNhans.Add(new GoiYDaNhan { MaLuotChoi = luot, CapDo = 1, NoiDung = "Gợi ý thử." });
         });
     }
 
     private int DemDuLieuChoi() => _mt.Csdl.Doc(db => db.LuotChois.Count() + db.PhienThamVans.Count() +
-        db.TinNhans.Count() + db.ManhMoiDaThus.Count() + db.ThaiDoNPCs.Count() + db.KetLuans.Count());
+        db.TinNhans.Count() + db.ManhMoiDaThus.Count() + db.ThaiDoNPCs.Count() + db.KetLuans.Count() +
+        db.GoiYDaNhans.Count());
 
     [Fact]
     public async Task XoaVuAn_ChiCoLuotChoiThuCuaTacGia_XoaCaLuotChoi_GiuNhatKy()
     {
         ChoiThuDayDu();
-        Assert.Equal(6, DemDuLieuChoi());
+        Assert.Equal(7, DemDuLieuChoi());
 
         await _mt.VuAn.XoaVuAnAsync(Ma.VuAn);
 
@@ -280,7 +282,7 @@ public sealed class CaseServiceTests : IDisposable
         var loi = await Assert.ThrowsAsync<NghiepVuException>(() => _mt.VuAn.XoaNhanVatAsync(Ma.Khai));
 
         Assert.Contains("đúng một nạn nhân", loi.Message);
-        Assert.Equal(6, DemDuLieuChoi());
+        Assert.Equal(7, DemDuLieuChoi());
         Assert.Equal(5, _mt.Csdl.Doc(db => db.NhanVats.Count()));
         Assert.NotNull(_mt.Csdl.Doc(db => db.AgentLogs.Single()).MaLuotChoi);
     }
@@ -296,7 +298,7 @@ public sealed class CaseServiceTests : IDisposable
         var loi = await Assert.ThrowsAsync<NghiepVuException>(() => _mt.VuAn.XoaNhanVatAsync(Ma.Hanh));
 
         Assert.Contains("người chơi", loi.Message);
-        Assert.Equal(7, DemDuLieuChoi());
+        Assert.Equal(8, DemDuLieuChoi());
         Assert.Equal(5, _mt.Csdl.Doc(db => db.NhanVats.Count()));
     }
 

@@ -22,68 +22,27 @@ public partial class GameService
     /// Gợi ý tăng dần (tối đa <see cref="LuatChoi.SoGoiYToiDa"/> lần – lần vượt quá báo lỗi, TC14). Cấp độ = số lần đã dùng.
     /// Gọi agent trợ lý nếu AI bật và còn lượt; lỗi → gợi ý dự phòng sinh bằng mã (không nói đáp án).
     /// Ở gợi ý cuối cùng hệ thống trao thêm một manh mối bắt buộc còn thiếu tìm được ở hiện trường (NguonThu = GoiY).
+    /// Lượt gợi ý bị trừ trước khi gọi agent; từ đó yêu cầu chạy tới cùng (không theo <paramref name="ct"/>) và nội dung
+    /// được lưu vào GoiYDaNhan, để gợi ý đã trả điểm không mất khi người chơi rời trang giữa chừng.
     /// </summary>
     public async Task<GoiYDTO> YeuCauGoiYAsync(int maLuotChoi, CancellationToken ct = default)
     {
         var toi = NguoiDungHienTai();
-        int capDo;
-        ManhMoiDaThuDTO? manhMoiTang = null;
+        var (capDo, manhMoiTang) = await TruLuotGoiYAsync(toi, maLuotChoi, ct);
+        var (noiDung, laDuPhong) = await SoanGoiYAsync(toi, maLuotChoi, capDo);
 
-        // Tăng số gợi ý đã dùng (và trao manh mối ở lần cuối) trong một lần lưu, trước khi gọi agent.
         await using (var uow = _uowFactory.Tao())
         {
-            var luot = await TaiLuotChoiDangChoiAsync(uow, toi, maLuotChoi, ct);
-            if (luot.SoGoiYDaDung >= LuatChoi.SoGoiYToiDa)
-                throw new NghiepVuException($"Bạn đã dùng hết {LuatChoi.SoGoiYToiDa} lượt gợi ý của vụ án này.");
-
-            luot.SoGoiYDaDung++;
-            capDo = luot.SoGoiYDaDung;
-
-            if (capDo >= LuatChoi.SoGoiYToiDa)
+            uow.Them(new GoiYDaNhan
             {
-                var daThu = await uow.LuotChoi.LayMaManhMoiDaThuAsync(maLuotChoi, ct);
-                var manhMoiThuong = (await uow.VuAn.LayManhMoiTheoVuAnAsync(luot.MaVuAn, ct))
-                                    .Where(m => m.LaBatBuoc && m.MaDiaDiem.HasValue && !daThu.Contains(m.MaManhMoi))
-                                    .OrderBy(m => m.MaManhMoi)
-                                    .FirstOrDefault();
-                if (manhMoiThuong is not null)
-                {
-                    var banGhi = new ManhMoiDaThu
-                    {
-                        MaLuotChoi = maLuotChoi,
-                        MaManhMoi = manhMoiThuong.MaManhMoi,
-                        NguonThu = NguonThuManhMoi.GoiY,
-                        ThoiGian = DateTime.Now
-                    };
-                    uow.Them(banGhi);
-                    manhMoiTang = DieuTraService.AnhXaManhMoiDaThu(manhMoiThuong, banGhi.NguonThu, banGhi.ThoiGian);
-                }
-            }
-            await uow.SaveChangesAsync(ct);
+                MaLuotChoi = maLuotChoi,
+                CapDo = (byte)capDo,
+                NoiDung = noiDung,
+                LaDuPhong = laDuPhong,
+                ThoiGian = DateTime.Now
+            });
+            await uow.SaveChangesAsync(CancellationToken.None);
         }
-
-        // Gọi agent trợ lý (không giữ UoW trong lúc chờ).
-        string? noiDung = null;
-        var cauHinh = await _nhatKy.LayCauHinhAsync(LoaiAgent.TroLy, ct) ?? new CauHinhAIDTO { LoaiAgent = LoaiAgent.TroLy };
-        if (cauHinh.BatAI && await _nhatKy.ConLuotAsync(toi.MaTaiKhoan, LoaiAgent.TroLy, ct))
-        {
-            try
-            {
-                var goiY = (await _troLyAgent.GoiYAsync(toi.MaTaiKhoan, maLuotChoi, capDo, ct))?.Trim();
-                if (!string.IsNullOrEmpty(goiY)) noiDung = goiY;
-            }
-            catch (OperationCanceledException) when (ct.IsCancellationRequested)
-            {
-                throw;
-            }
-            catch (Exception ex)
-            {
-                Debug.WriteLine($"[GameService] Agent trợ lý lỗi, dùng gợi ý dự phòng: {ex}");
-            }
-        }
-
-        bool laDuPhong = noiDung is null;
-        noiDung ??= await TaoGoiYDuPhongAsync(toi, maLuotChoi, capDo, ct);
 
         return new GoiYDTO
         {
@@ -94,12 +53,74 @@ public partial class GameService
         };
     }
 
-    private async Task<string> TaoGoiYDuPhongAsync(TaiKhoanDTO toi, int maLuotChoi, int capDo, CancellationToken ct)
+    /// <summary>
+    /// Trừ một lượt gợi ý và (ở lần cuối) trao manh mối bắt buộc còn thiếu trong một giao dịch. Việc trừ so khớp rồi
+    /// tăng trong một lệnh UPDATE nên hai yêu cầu cùng lúc (bấm hai lần, hai thẻ trình duyệt) không cùng được tính.
+    /// </summary>
+    private async Task<(int CapDo, ManhMoiDaThuDTO? ManhMoiTang)> TruLuotGoiYAsync(TaiKhoanDTO toi, int maLuotChoi,
+        CancellationToken ct)
     {
+        await using var uow = _uowFactory.Tao();
+        var luot = await TaiLuotChoiDangChoiAsync(uow, toi, maLuotChoi, ct);
+        if (luot.SoGoiYDaDung >= LuatChoi.SoGoiYToiDa)
+            throw new NghiepVuException($"Bạn đã dùng hết {LuatChoi.SoGoiYToiDa} lượt gợi ý của vụ án này.");
+
+        await using var giaoDich = await uow.BatDauGiaoDichAsync(ct);
+        if (!await uow.LuotChoi.TangSoGoiYAsync(maLuotChoi, luot.SoGoiYDaDung, ct))
+            throw new NghiepVuException(
+                "Lượt chơi vừa thay đổi (có yêu cầu gợi ý khác hoặc lượt chơi đã kết thúc). Hãy tải lại sổ tay.");
+        int capDo = luot.SoGoiYDaDung + 1;
+
+        ManhMoiDaThuDTO? manhMoiTang = null;
+        if (capDo >= LuatChoi.SoGoiYToiDa)
+        {
+            var daThu = await uow.LuotChoi.LayMaManhMoiDaThuAsync(maLuotChoi, ct);
+            var manhMoiThuong = (await uow.VuAn.LayManhMoiTheoVuAnAsync(luot.MaVuAn, ct))
+                                .Where(m => m.LaBatBuoc && m.MaDiaDiem.HasValue && !daThu.Contains(m.MaManhMoi))
+                                .OrderBy(m => m.MaManhMoi)
+                                .FirstOrDefault();
+            if (manhMoiThuong is not null)
+            {
+                var banGhi = new ManhMoiDaThu
+                {
+                    MaLuotChoi = maLuotChoi,
+                    MaManhMoi = manhMoiThuong.MaManhMoi,
+                    NguonThu = NguonThuManhMoi.GoiY,
+                    ThoiGian = DateTime.Now
+                };
+                uow.Them(banGhi);
+                await uow.SaveChangesAsync(ct);
+                manhMoiTang = DieuTraService.AnhXaManhMoiDaThu(manhMoiThuong, banGhi.NguonThu, banGhi.ThoiGian);
+            }
+        }
+        await giaoDich.XacNhanAsync(ct);
+        return (capDo, manhMoiTang);
+    }
+
+    /// <summary>
+    /// Nội dung gợi ý: agent trợ lý nếu AI bật và còn lượt; tắt, hết lượt, lỗi hay rỗng thì dự phòng sinh bằng mã.
+    /// Không nhận CancellationToken: lượt đã trừ nên gợi ý phải soạn xong (agent tự giới hạn thời gian chờ).
+    /// </summary>
+    private async Task<(string NoiDung, bool LaDuPhong)> SoanGoiYAsync(TaiKhoanDTO toi, int maLuotChoi, int capDo)
+    {
+        var cauHinh = await _nhatKy.LayCauHinhAsync(LoaiAgent.TroLy) ?? new CauHinhAIDTO { LoaiAgent = LoaiAgent.TroLy };
+        if (cauHinh.BatAI && await _nhatKy.ConLuotAsync(toi.MaTaiKhoan, LoaiAgent.TroLy))
+        {
+            try
+            {
+                var goiY = (await _troLyAgent.GoiYAsync(toi.MaTaiKhoan, maLuotChoi, capDo))?.Trim();
+                if (!string.IsNullOrEmpty(goiY)) return (goiY, false);
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[GameService] Agent trợ lý lỗi, dùng gợi ý dự phòng: {ex}");
+            }
+        }
+
         var nguCanh = new NguCanhCongCu(toi.MaTaiKhoan, maLuotChoi);
-        var conThieu = await _dieuTra.XemManhMoiConThieuAsync(nguCanh, ct);
-        var soTay = await _dieuTra.XemSoTayAsync(nguCanh, ct);
-        return TaoNoiDungGoiYDuPhong(capDo, conThieu, soTay);
+        var conThieu = await _dieuTra.XemManhMoiConThieuAsync(nguCanh);
+        var soTay = await _dieuTra.XemSoTayAsync(nguCanh);
+        return (TaoNoiDungGoiYDuPhong(capDo, conThieu, soTay), true);
     }
 
     /// <summary>
@@ -260,17 +281,25 @@ public partial class GameService
             var luot = await TaiLuotChoiDangChoiAsync(uow, toi, maLuotChoi, ct);
             var ketLuan = await uow.LuotChoi.LayKetLuanAsync(maLuotChoi, ct)
                           ?? throw new NghiepVuException("Không tìm thấy kết luận vừa lưu. Vui lòng kết luận lại.");
+            // Trong lúc chờ thẩm phán, một kết luận nộp từ thẻ khác đã ghi đè bản này: yêu cầu đó sẽ chốt lượt.
+            if (ketLuan.ThoiGian != thoiDiemKetLuan)
+                throw new NghiepVuException(
+                    "Bạn vừa nộp một kết luận khác cho lượt chơi này ở thẻ hoặc cửa sổ khác; kết luận nộp sau được dùng.");
 
             double soPhutChoi = Math.Max(0, (thoiDiemKetLuan - luot.BatDau).TotalMinutes);
             int diem = CongThucDiem.Tinh(dungHungThu, duManhMoi, diemLapLuan, luot.SoGoiYDaDung, soPhutChoi);
+            var trangThai = dungHungThu ? TrangThaiLuotChoi.Thang : TrangThaiLuotChoi.Thua;
 
             ketLuan.DiemLapLuan = (byte)diemLapLuan;
             ketLuan.NhanXetAI = nhanXet;
-            luot.TrangThai = dungHungThu ? TrangThaiLuotChoi.Thang : TrangThaiLuotChoi.Thua;
+            await uow.SaveChangesAsync(ct);
+            // Chốt lượt có điều kiện (còn DangChoi); không chốt được thì thoát mà không xác nhận → hủy điểm vừa ghi.
+            if (!await uow.LuotChoi.KetThucAsync(maLuotChoi, trangThai, thoiDiemKetLuan, diem, ct))
+                throw new NghiepVuException(LuotVuaKetThuc);
+            await giaoDich.XacNhanAsync(ct);
+            luot.TrangThai = trangThai;
             luot.KetThuc = thoiDiemKetLuan;
             luot.Diem = diem;
-            await uow.SaveChangesAsync(ct);
-            await giaoDich.XacNhanAsync(ct);
 
             // Bước 6: kết quả kèm lời thú tội của hung thủ và dòng thời gian thật.
             var ketQua = await TaoKetQuaAsync(uow, luot, ketLuan, ct);

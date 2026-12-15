@@ -4,8 +4,9 @@ using HoSoMat.DTO;
 namespace HoSoMat.BLL.Services;
 
 /// <summary>
-/// Phiên đăng nhập hiện tại của ứng dụng desktop (singleton). Các service đọc người dùng từ đây để
-/// kiểm tra quyền ở tầng nghiệp vụ – không tin vào việc giao diện đã ẩn nút.
+/// Phiên đăng nhập của MỘT người dùng (scoped: desktop một phạm vi DI cho cả cửa sổ, web một phạm vi cho mỗi
+/// mạch Blazor). Các service đọc người dùng từ đây để kiểm tra quyền ở tầng nghiệp vụ – không tin vào việc
+/// giao diện đã ẩn nút.
 /// </summary>
 public class PhienLamViec
 {

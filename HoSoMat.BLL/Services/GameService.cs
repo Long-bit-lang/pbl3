@@ -11,7 +11,7 @@ namespace HoSoMat.BLL.Services;
 /// sảnh vụ án, hiện trường, thẩm vấn – đối chất, sổ tay, gợi ý, kết luận, lịch sử và bảng xếp hạng.
 /// Luật thắng/thua, việc tiết lộ manh mối và điểm số do mã nguồn quyết định; agent AI chỉ sinh lời thoại,
 /// gợi ý, nhận xét và luôn có phương án dự phòng khi AI tắt, hết hạn mức hoặc lỗi.
-/// Tệp này: sảnh, bắt đầu/bỏ cuộc, hiện trường, khám phá, sổ tay, lịch sử, bảng xếp hạng.
+/// Tệp này: sảnh, bắt đầu/bỏ cuộc, hiện trường, khám phá, sổ tay (kèm ghi chú), lịch sử, bảng xếp hạng.
 /// Xem thêm GameService.ThamVan.cs (UC06–UC07) và GameService.KetLuan.cs (UC09–UC10).
 /// </summary>
 public partial class GameService
@@ -128,11 +128,14 @@ public partial class GameService
     {
         var toi = NguoiDungHienTai();
         await using var uow = _uowFactory.Tao();
-        var luot = await TaiLuotChoiDangChoiAsync(uow, toi, maLuotChoi, ct);
-        luot.TrangThai = TrangThaiLuotChoi.Bo;
-        luot.KetThuc = DateTime.Now;
-        await uow.SaveChangesAsync(ct);
+        await TaiLuotChoiDangChoiAsync(uow, toi, maLuotChoi, ct);
+        if (!await uow.LuotChoi.KetThucAsync(maLuotChoi, TrangThaiLuotChoi.Bo, DateTime.Now, null, ct))
+            throw new NghiepVuException(LuotVuaKetThuc);
     }
+
+    /// <summary>Lượt chơi vừa kết thúc bởi một yêu cầu khác (thẻ trình duyệt hoặc cửa sổ khác).</summary>
+    private const string LuotVuaKetThuc =
+        "Lượt chơi vừa kết thúc ở một thẻ hoặc cửa sổ khác. Hãy xem kết quả trong Lịch sử.";
 
     // =====================================================================
     // UC05 – Hiện trường, khám phá địa điểm, thu thập manh mối
@@ -238,12 +241,31 @@ public partial class GameService
     // UC08 – Sổ tay điều tra; UC11 – lịch sử, bảng xếp hạng
     // =====================================================================
 
-    /// <summary>Sổ tay: manh mối đã thu (không có cờ bắt buộc), nghi phạm đã/chưa thẩm vấn, số câu hỏi, số gợi ý.</summary>
+    /// <summary>
+    /// Sổ tay: manh mối đã thu (không có cờ bắt buộc), nghi phạm đã/chưa thẩm vấn, số câu hỏi, số gợi ý,
+    /// gợi ý đã nhận và ghi chú riêng.
+    /// </summary>
     public async Task<SoTayDTO> LaySoTayAsync(int maLuotChoi, CancellationToken ct = default)
     {
         var toi = NguoiDungHienTai();
         // Dùng chung nghiệp vụ với công cụ xem_so_tay (DieuTraService kiểm tra chủ sở hữu lượt chơi).
         return await _dieuTra.XemSoTayAsync(new NguCanhCongCu(toi.MaTaiKhoan, maLuotChoi), ct);
+    }
+
+    /// <summary>
+    /// Lưu ghi chú riêng của lượt chơi (ghi đè; chỉ có khoảng trắng = xóa). Vẫn ghi được sau khi lượt chơi kết thúc.
+    /// </summary>
+    public async Task LuuGhiChuAsync(int maLuotChoi, string? noiDung, CancellationToken ct = default)
+    {
+        var toi = NguoiDungHienTai();
+        var ghiChu = string.IsNullOrWhiteSpace(noiDung) ? null : noiDung;
+        if (ghiChu?.Length > LuatChoi.DoDaiGhiChuToiDa)
+            throw new NghiepVuException($"Ghi chú quá dài (tối đa {LuatChoi.DoDaiGhiChuToiDa} ký tự).");
+
+        await using var uow = _uowFactory.Tao();
+        var luot = await DieuTraService.TaiLuotChoiAsync(uow, toi.MaTaiKhoan, maLuotChoi, ct);
+        luot.GhiChu = ghiChu;
+        await uow.SaveChangesAsync(ct);
     }
 
     /// <summary>Các lượt chơi của tôi, mới nhất trước.</summary>

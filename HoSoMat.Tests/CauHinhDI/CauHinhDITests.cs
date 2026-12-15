@@ -3,6 +3,7 @@ using HoSoMat.AI.Agents;
 using HoSoMat.AI.Llm;
 using HoSoMat.BLL;
 using HoSoMat.BLL.Abstractions;
+using HoSoMat.BLL.Exceptions;
 using HoSoMat.BLL.Services;
 using HoSoMat.BLL.Validators;
 using HoSoMat.DAL;
@@ -25,18 +26,24 @@ public class CauHinhDITests
             .AddHoSoMatAI(new CauHinhKetNoiAI { OllamaUrl = ollamaUrl, AnthropicApiKey = "sk-ant-khoa-gia" })
             .BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
 
-    public static TheoryData<Type> CacDichVu => new()
+    public static TheoryData<Type> DichVuSingleton => new()
     {
         typeof(IDbContextFactory<HoSoMatDbContext>), typeof(IUnitOfWorkFactory),
-        typeof(PhienLamViec), typeof(CaseValidator), typeof(INhatKyAgentService), typeof(IDieuTraService),
-        typeof(AuthService), typeof(GameService), typeof(CaseService), typeof(DraftService), typeof(AdminService),
+        typeof(CaseValidator), typeof(INhatKyAgentService), typeof(IDieuTraService),
         typeof(CauHinhKetNoiAI), typeof(OllamaLlmClient), typeof(ClaudeLlmClient), typeof(ILlmClientFactory),
         typeof(PromptBuilder), typeof(AgentRunner),
         typeof(INpcAgent), typeof(IAssistantAgent), typeof(IJudgeAgent), typeof(ICaseWriterAgent), typeof(IKiemTraKetNoiAI),
     };
 
+    /// <summary>Phiên đăng nhập và các service đọc người dùng từ phiên: mỗi phạm vi (cửa sổ, mạch Blazor) một bản.</summary>
+    public static TheoryData<Type> DichVuTheoPhamVi => new()
+    {
+        typeof(PhienLamViec), typeof(AuthService), typeof(GameService), typeof(CaseService), typeof(DraftService),
+        typeof(AdminService),
+    };
+
     [Theory]
-    [MemberData(nameof(CacDichVu))]
+    [MemberData(nameof(DichVuSingleton))]
     public void ValidateOnBuild_ResolveDuocVaLaSingleton(Type kieu)
     {
         using var sp = Dung();
@@ -45,6 +52,37 @@ public class CauHinhDITests
         using var phamVi = sp.CreateScope();
 
         Assert.Same(a, phamVi.ServiceProvider.GetRequiredService(kieu));
+    }
+
+    [Theory]
+    [MemberData(nameof(DichVuTheoPhamVi))]
+    public void DichVuTheoPhamVi_MoiPhamViMotBan_KhongResolveTuGoc(Type kieu)
+    {
+        using var sp = Dung();
+        using var a = sp.CreateScope();
+        using var b = sp.CreateScope();
+
+        var trongA = a.ServiceProvider.GetRequiredService(kieu);
+
+        Assert.Same(trongA, a.ServiceProvider.GetRequiredService(kieu));
+        Assert.NotSame(trongA, b.ServiceProvider.GetRequiredService(kieu));
+        Assert.Throws<InvalidOperationException>(() => sp.GetRequiredService(kieu));
+    }
+
+    [Fact]
+    public async Task DangNhapOPhamViNay_PhamViKhacVanChuaDangNhap()
+    {
+        using var sp = Dung();
+        using var a = sp.CreateScope();
+        using var b = sp.CreateScope();
+
+        a.ServiceProvider.GetRequiredService<PhienLamViec>()
+            .DatNguoiDung(new TaiKhoanDTO { MaTaiKhoan = 1, TenVaiTro = VaiTroTen.NguoiChoi });
+
+        Assert.Null(b.ServiceProvider.GetRequiredService<PhienLamViec>().NguoiDung);
+        // GameService của B đọc phiên của B (chưa đăng nhập) nên từ chối trước khi chạm tới CSDL.
+        await Assert.ThrowsAsync<KhongDuQuyenException>(
+            () => b.ServiceProvider.GetRequiredService<GameService>().LayLichSuAsync());
     }
 
     [Fact]

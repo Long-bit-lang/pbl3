@@ -360,6 +360,34 @@ namespace HoSoMat.DAL.Migrations
                     b.ToTable("DongThoiGian", (string)null);
                 });
 
+            modelBuilder.Entity("HoSoMat.DAL.Entities.GoiYDaNhan", b =>
+                {
+                    b.Property<int>("MaLuotChoi")
+                        .HasColumnType("int");
+
+                    b.Property<byte>("CapDo")
+                        .HasColumnType("tinyint");
+
+                    b.Property<bool>("LaDuPhong")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("NoiDung")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("ThoiGian")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("SYSDATETIME()");
+
+                    b.HasKey("MaLuotChoi", "CapDo");
+
+                    b.ToTable("GoiYDaNhan", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_GoiYDaNhan_CapDo", "CapDo >= 1");
+                        });
+                });
+
             modelBuilder.Entity("HoSoMat.DAL.Entities.KetLuan", b =>
                 {
                     b.Property<int>("MaKetLuan")
@@ -455,6 +483,9 @@ namespace HoSoMat.DAL.Migrations
 
                     b.Property<int?>("Diem")
                         .HasColumnType("int");
+
+                    b.Property<string>("GhiChu")
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<DateTime?>("KetThuc")
                         .HasColumnType("datetime2");
@@ -973,6 +1004,17 @@ namespace HoSoMat.DAL.Migrations
                     b.Navigation("VuAn");
                 });
 
+            modelBuilder.Entity("HoSoMat.DAL.Entities.GoiYDaNhan", b =>
+                {
+                    b.HasOne("HoSoMat.DAL.Entities.LuotChoi", "LuotChoi")
+                        .WithMany("GoiYDaNhans")
+                        .HasForeignKey("MaLuotChoi")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("LuotChoi");
+                });
+
             modelBuilder.Entity("HoSoMat.DAL.Entities.KetLuan", b =>
                 {
                     b.HasOne("HoSoMat.DAL.Entities.LuotChoi", "LuotChoi")
@@ -1177,6 +1219,8 @@ namespace HoSoMat.DAL.Migrations
 
             modelBuilder.Entity("HoSoMat.DAL.Entities.LuotChoi", b =>
                 {
+                    b.Navigation("GoiYDaNhans");
+
                     b.Navigation("KetLuan");
 
                     b.Navigation("ManhMoiDaThus");

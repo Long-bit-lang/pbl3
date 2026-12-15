@@ -128,7 +128,8 @@ CREATE TABLE LuotChoi (
     TrangThai    VARCHAR(20) NOT NULL DEFAULT 'DangChoi'
                  CHECK (TrangThai IN ('DangChoi','Thang','Thua','Bo')),
     SoGoiYDaDung TINYINT     NOT NULL DEFAULT 0,
-    Diem         INT         NULL
+    Diem         INT         NULL,
+    GhiChu       NVARCHAR(MAX) NULL      -- ghi chú riêng của người chơi trong sổ tay
 );
 
 CREATE TABLE PhienThamVan (
@@ -174,6 +175,16 @@ CREATE TABLE KetLuan (
     DiemLapLuan        TINYINT       NULL CHECK (DiemLapLuan BETWEEN 0 AND 100),
     NhanXetAI          NVARCHAR(MAX) NULL,
     ThoiGian           DATETIME2     NOT NULL DEFAULT SYSDATETIME()
+);
+
+-- Nội dung gợi ý đã trả điểm: mỗi lượt chơi tối đa một gợi ý cho mỗi cấp độ
+CREATE TABLE GoiYDaNhan (
+    MaLuotChoi INT           NOT NULL REFERENCES LuotChoi(MaLuotChoi),
+    CapDo      TINYINT       NOT NULL CHECK (CapDo >= 1),
+    NoiDung    NVARCHAR(MAX) NOT NULL,
+    LaDuPhong  BIT           NOT NULL,
+    ThoiGian   DATETIME2     NOT NULL DEFAULT SYSDATETIME(),
+    PRIMARY KEY (MaLuotChoi, CapDo)
 );
 
 /* ---------- 4. AI ---------- */
@@ -291,4 +302,16 @@ INSERT INTO CauHinhAI (LoaiAgent, NhaCungCap, Model, MaxTokens, SoLuotToiDaMoiNg
 INSERT INTO CauTraLoiDuPhong (MaNhanVat, TinhHuong, NoiDung) VALUES
  (NULL, 'MatKetNoi', N'(Nhân vật im lặng, nhìn ra cửa sổ) ... Tôi cần một chút thời gian để suy nghĩ.'),
  (NULL, 'KhongBiet', N'Tôi không biết gì về chuyện đó cả, thưa thám tử.');
+GO
+
+/* ---------- 9. Lịch sử migration (EF Core) ----------
+   Script này tương đương MỌI migration liệt kê dưới đây, nên ghi sẵn để ứng dụng không chạy lại chúng.
+   Thêm migration mới (HoSoMat.DAL/Migrations) thì sửa script cho khớp VÀ thêm một dòng vào đây. */
+CREATE TABLE __EFMigrationsHistory (
+    MigrationId    NVARCHAR(150) NOT NULL CONSTRAINT PK___EFMigrationsHistory PRIMARY KEY,
+    ProductVersion NVARCHAR(32)  NOT NULL
+);
+INSERT INTO __EFMigrationsHistory (MigrationId, ProductVersion) VALUES
+ (N'20261214190028_KhoiTao',             N'8.0.34'),
+ (N'20261215041522_GhiChuVaGoiYDaNhan', N'8.0.34');
 GO

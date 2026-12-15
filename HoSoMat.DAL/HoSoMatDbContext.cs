@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Conventions;
 namespace HoSoMat.DAL;
 
 /// <summary>
-/// DbContext của CSDL HoSoMatDB: 19 bảng + view vw_BangXepHang.
+/// DbContext của CSDL HoSoMatDB: 20 bảng + view vw_BangXepHang.
 /// Mô hình được cấu hình bằng Fluent API (thư mục Configurations/) để khớp database/schema.sql.
 /// </summary>
 public class HoSoMatDbContext : DbContext
@@ -34,6 +34,7 @@ public class HoSoMatDbContext : DbContext
     public DbSet<ManhMoiDaThu> ManhMoiDaThus => Set<ManhMoiDaThu>();
     public DbSet<ThaiDoNPC> ThaiDoNPCs => Set<ThaiDoNPC>();
     public DbSet<KetLuan> KetLuans => Set<KetLuan>();
+    public DbSet<GoiYDaNhan> GoiYDaNhans => Set<GoiYDaNhan>();
 
     // ---------- 4. AI ----------
     public DbSet<BanNhapVuAn> BanNhapVuAns => Set<BanNhapVuAn>();
@@ -74,6 +75,7 @@ public class HoSoMatDbContext : DbContext
         modelBuilder.ApplyConfiguration(new ManhMoiDaThuConfiguration(laSqlServer));
         modelBuilder.ApplyConfiguration(new ThaiDoNPCConfiguration(laSqlServer));
         modelBuilder.ApplyConfiguration(new KetLuanConfiguration(laSqlServer));
+        modelBuilder.ApplyConfiguration(new GoiYDaNhanConfiguration(laSqlServer));
 
         modelBuilder.ApplyConfiguration(new BanNhapVuAnConfiguration(laSqlServer));
         modelBuilder.ApplyConfiguration(new CauHinhAIConfiguration(laSqlServer));
