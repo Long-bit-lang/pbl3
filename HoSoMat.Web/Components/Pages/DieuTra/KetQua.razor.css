@@ -1,0 +1,223 @@
+.trang-ket-qua {
+    max-width: 920px;
+    margin: 0 auto;
+}
+
+.ket-qua {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: .875rem;
+}
+
+.the h2 {
+    font-size: 1.15rem;
+    margin-bottom: .6rem;
+}
+
+/* Băng kết quả: xanh khi đúng hung thủ, đỏ khi sai (viền theo màu chữ). */
+.bang-ket-qua {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem 1.25rem;
+    padding: 1.125rem 1.5rem;
+    border: 2px solid;
+    border-radius: 10px;
+}
+
+.bang-ket-qua.thanh-cong {
+    color: var(--mau-thanh-cong);
+    background: var(--nen-thanh-cong);
+}
+
+.bang-ket-qua.that-bai {
+    color: var(--mau-loi);
+    background: var(--nen-loi);
+}
+
+.tieu-de-ket-qua {
+    margin: 0;
+    font-family: var(--chu-serif);
+    font-size: 1.75rem;
+    font-weight: 700;
+    line-height: 1.2;
+}
+
+.ten-vu-an {
+    margin: .25rem 0 0;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.diem-lon {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    margin-left: auto;
+}
+
+.so-diem {
+    font-family: var(--chu-serif);
+    font-size: 2.875rem;
+    font-weight: 700;
+    line-height: 1.1;
+    color: var(--mau-nhan-chu);
+}
+
+.hai-cot {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .875rem;
+}
+
+.bang-diem,
+.su-that {
+    margin: 0;
+}
+
+/* Chi tiết điểm: nhãn bên trái (xuống dòng được), giá trị bên phải. */
+.bang-diem .dong {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: .75rem;
+    padding: .2rem 0;
+}
+
+.bang-diem dt {
+    font-weight: 400;
+    overflow-wrap: anywhere;
+}
+
+.bang-diem dd {
+    margin: 0;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.bang-diem dd.phat {
+    color: var(--mau-loi);
+}
+
+.bang-diem .tong {
+    margin-top: .4rem;
+    padding-top: .6rem;
+    border-top: 1px solid var(--mau-vien);
+    font-size: 1.05rem;
+}
+
+.bang-diem .tong dt {
+    font-weight: 600;
+}
+
+.bang-diem .tong dd {
+    color: var(--mau-nhan-chu);
+}
+
+.ghi-chu {
+    margin: .5rem 0 0;
+    font-size: .75rem;
+}
+
+.su-that dt {
+    margin-top: .6rem;
+    font-size: .875rem;
+    font-weight: 400;
+    color: var(--mau-phu);
+}
+
+.su-that dt:first-child {
+    margin-top: 0;
+}
+
+.su-that dd {
+    margin: .2rem 0 0;
+    overflow-wrap: anywhere;
+}
+
+.nghi-pham {
+    font-size: 1.1rem;
+}
+
+.hung-thu {
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: var(--mau-nhan-chu);
+}
+
+/* Lời thú tội: nền giấy ngả màu như lời nhân vật. */
+.loi-thu-toi {
+    background: var(--mau-the-trong);
+    border-left: 4px solid var(--mau-nhan);
+}
+
+.loi-thu-toi p {
+    font-family: var(--chu-serif);
+    font-size: 1.05rem;
+    font-style: italic;
+}
+
+.dong-thoi-gian {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.dong-thoi-gian li {
+    display: flex;
+    gap: .75rem;
+    padding: .5rem 0;
+}
+
+.dong-thoi-gian li + li {
+    border-top: 1px solid var(--mau-vien);
+}
+
+.gio {
+    flex: 0 0 64px;
+    font-weight: 700;
+    color: var(--mau-nhan-chu);
+}
+
+.su-kien {
+    flex: 1;
+    min-width: 0;
+}
+
+.phu-su-kien {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: .5rem;
+    font-size: .75rem;
+    overflow-wrap: anywhere;
+}
+
+.nut-cuoi {
+    justify-content: flex-end;
+    margin-top: 1rem;
+}
+
+.ve-sanh {
+    min-width: 110px;
+}
+
+@media (max-width: 800px) {
+    .hai-cot {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+@media (max-width: 576px) {
+    .bang-ket-qua {
+        padding: 1rem;
+    }
+
+    .tieu-de-ket-qua {
+        font-size: 1.4rem;
+    }
+
+    .so-diem {
+        font-size: 2.25rem;
+    }
+}

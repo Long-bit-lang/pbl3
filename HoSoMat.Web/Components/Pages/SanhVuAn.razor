@@ -1,38 +1,53 @@
 @page "/"
 @attribute [Authorize]
+@inherits TrangCoBan
 @inject GameService Game
 
 <PageTitle>Sảnh vụ án – Hồ Sơ Mật</PageTitle>
 
-<h1>Sảnh vụ án</h1>
+<div class="dau-trang">
+    <div>
+        <h1>Hồ sơ vụ án</h1>
+        <p class="chu-phu mb-0">Chọn một vụ án, khám phá hiện trường, thẩm vấn nghi phạm và vạch mặt hung thủ.</p>
+    </div>
+    <button type="button" class="btn btn-outline-secondary" disabled="@DangBan" @onclick="TaiLaiAsync">Tải lại</button>
+</div>
 
-@if (_loi is not null)
+<ThongDiep DangBan="DangBan" Loi="@Loi" ThongBao="@ThongBao" KhiDong="XoaThongDiep" />
+
+@if (_vuAns is null)
 {
-    <div class="alert alert-danger">@_loi</div>
-}
-else if (_vuAns is null)
-{
-    <p>Đang tải…</p>
+    @if (DangBan)
+    {
+        <p class="chu-phu">Đang tải…</p>
+    }
 }
 else if (_vuAns.Count == 0)
 {
-    <p>Chưa có vụ án nào được xuất bản.</p>
+    <p class="the trong">Chưa có vụ án nào được xuất bản. Hãy quay lại sau.</p>
 }
 else
 {
-    <div class="danh-sach-vu-an">
+    <div class="danh-sach">
         @foreach (var vuAn in _vuAns)
         {
-            <article class="the-vu-an">
-                <h2>@vuAn.TenVuAn</h2>
-                <p class="tom-tat">@vuAn.TomTat</p>
-                <p class="chi-tiet">
-                    Độ khó @vuAn.DoKho/5 · @vuAn.SoNghiPham nghi phạm · Tác giả @vuAn.TenNguoiTao
-                    @if (vuAn.DiemCaoNhat is int diem)
-                    {
-                        <span> · Điểm cao nhất của bạn: @diem</span>
-                    }
-                </p>
+            <article class="the the-vu-an" @key="vuAn.MaVuAn">
+                <div class="hang">
+                    <h2>@vuAn.TenVuAn</h2>
+                    <span class="huy-hieu @LopTrangThai(vuAn.TrangThaiCuaToi)">@HienThi.Chu(vuAn.TrangThaiCuaToi)</span>
+                </div>
+                <div class="hang">
+                    <span class="sao" title="Độ khó @vuAn.DoKho/5" aria-label="Độ khó @vuAn.DoKho trên 5">@HienThi.Sao(vuAn.DoKho)</span>
+                    <span class="chu-phu">@(vuAn.DiemCaoNhat is int diem ? $"Điểm cao nhất: {diem}" : "Chưa có điểm")</span>
+                </div>
+                <p class="tom-tat" title="@vuAn.TomTat">@vuAn.TomTat</p>
+                <p class="chu-phu mb-1">@vuAn.SoNghiPham nghi phạm · Biên kịch: @vuAn.TenNguoiTao</p>
+                @if (vuAn.TrangThaiCuaToi is TrangThaiCuaNguoiChoi.DaPha or TrangThaiCuaNguoiChoi.ThatBai)
+                {
+                    <p class="chu-phu ghi-chu">Xếp hạng chỉ tính lượt kết luận đầu tiên của mỗi vụ án.</p>
+                }
+                <button type="button" class="btn btn-primary w-100 mt-auto" disabled="@DangBan"
+                        @onclick="() => ChoiAsync(vuAn)">@NhanNut(vuAn.TrangThaiCuaToi)</button>
             </article>
         }
     </div>
@@ -40,17 +55,31 @@ else
 
 @code {
     private List<VuAnTomTatDTO>? _vuAns;
-    private string? _loi;
 
-    protected override async Task OnInitializedAsync()
+    protected override Task OnInitializedAsync() => TaiLaiAsync();
+
+    private Task TaiLaiAsync() => ChayAsync(async ct => _vuAns = await Game.LayDanhSachVuAnAsync(ct));
+
+    // "Tiếp tục điều tra" mở thẳng lượt đang chơi: nếu lượt đã kết thúc ở thẻ khác, hiện trường báo điều đó thay vì
+    // lặng lẽ mở lượt mới.
+    private Task ChoiAsync(VuAnTomTatDTO vuAn) => ChayAsync(async ct =>
     {
-        try
-        {
-            _vuAns = await Game.LayDanhSachVuAnAsync();
-        }
-        catch (NghiepVuException ex)
-        {
-            _loi = ex.Message;
-        }
-    }
+        var maLuot = vuAn.MaLuotChoiDangChoi ?? (await Game.BatDauHoacTiepTucAsync(vuAn.MaVuAn, ct)).MaLuotChoi;
+        DiToi(DuongDan.LuotChoi(maLuot));
+    });
+
+    private static string NhanNut(string trangThai) => trangThai switch
+    {
+        TrangThaiCuaNguoiChoi.DangChoi => "Tiếp tục điều tra",
+        TrangThaiCuaNguoiChoi.ChuaChoi => "Bắt đầu",
+        _ => "Chơi lại",
+    };
+
+    private static string LopTrangThai(string trangThai) => trangThai switch
+    {
+        TrangThaiCuaNguoiChoi.DangChoi => "canh-bao",
+        TrangThaiCuaNguoiChoi.DaPha => "thanh-cong",
+        TrangThaiCuaNguoiChoi.ThatBai => "loi",
+        _ => "",
+    };
 }

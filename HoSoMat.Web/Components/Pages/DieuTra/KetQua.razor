@@ -1,0 +1,149 @@
+@page "/luot-choi/{MaLuotChoi:int}/ket-qua"
+@attribute [Authorize]
+@inherits TrangCoBan
+@inject GameService Game
+
+<PageTitle>Kết quả vụ án – Hồ Sơ Mật</PageTitle>
+
+<div class="trang-ket-qua">
+    <div class="dau-trang">
+        <h1>Kết quả vụ án</h1>
+        <a class="btn btn-outline-secondary" href="@DuongDan.LuotChoi(MaLuotChoi)">← Hiện trường</a>
+    </div>
+
+    <ThongDiep DangBan="DangBan" Loi="@Loi" ThongBao="@ThongBao" KhiDong="XoaThongDiep" />
+
+    @if (_ketQua is { } kq && _chiTiet is { } chiTiet)
+    {
+        <div class="ket-qua">
+            <section class="bang-ket-qua @(kq.DungHungThu ? "thanh-cong" : "that-bai")">
+                <div>
+                    <p class="tieu-de-ket-qua">@(kq.DungHungThu ? "PHÁ ÁN THÀNH CÔNG" : "PHÁ ÁN THẤT BẠI")</p>
+                    <p class="ten-vu-an">@kq.TenVuAn</p>
+                </div>
+                <div class="diem-lon">
+                    <span class="so-diem">@kq.Diem</span>
+                    <span class="chu-phu">điểm</span>
+                </div>
+            </section>
+
+            <div class="hai-cot">
+                <section class="the">
+                    <h2>Chi tiết điểm</h2>
+                    <dl class="bang-diem">
+                        @foreach (var dong in chiTiet.CacDong)
+                        {
+                            <div class="dong" @key="dong.Ten">
+                                <dt>@dong.Ten</dt>
+                                <dd class="@(dong.LaPhat ? "phat" : null)">@dong.GiaTri</dd>
+                            </div>
+                        }
+                        <div class="dong tong">
+                            <dt>Tổng điểm</dt>
+                            <dd>@kq.Diem</dd>
+                        </div>
+                    </dl>
+                    @if (chiTiet.GhiChu is not null)
+                    {
+                        <p class="chu-phu ghi-chu">@chiTiet.GhiChu</p>
+                    }
+                </section>
+
+                <section class="the">
+                    <h2>Sự thật</h2>
+                    <dl class="su-that">
+                        <dt>Bạn buộc tội</dt>
+                        <dd class="nghi-pham">@kq.TenNghiPhamBiBuocToi</dd>
+                        <dt>Hung thủ thật sự</dt>
+                        <dd class="hung-thu">@kq.TenHungThu</dd>
+                        <dt>Thời gian điều tra</dt>
+                        <dd>@($"{kq.SoPhutChoi:0.#} phút")</dd>
+                    </dl>
+                </section>
+            </div>
+
+            <section class="the">
+                <h2>Nhận xét của thẩm phán</h2>
+                <p class="van-ban mb-0">@(kq.NhanXetAI ?? NhanXetKhiKhongCoAI)</p>
+            </section>
+
+            <section class="the loi-thu-toi">
+                <h2>Lời thú tội</h2>
+                <p class="van-ban mb-0">@kq.LoiThuToi</p>
+            </section>
+
+            <section class="the">
+                <h2>Dòng thời gian thật</h2>
+                @if (kq.DongThoiGianThat.Count == 0)
+                {
+                    <p class="chu-phu mb-0">Vụ án chưa có dòng thời gian.</p>
+                }
+                else
+                {
+                    <ol class="dong-thoi-gian">
+                        @foreach (var suKien in kq.DongThoiGianThat)
+                        {
+                            <li @key="suKien.MaSuKien">
+                                <span class="gio">@suKien.ThoiDiem.ToString("HH:mm")</span>
+                                <div class="su-kien">
+                                    <p class="van-ban mb-0">@suKien.MoTa</p>
+                                    <div class="chu-phu phu-su-kien">
+                                        @if (!string.IsNullOrWhiteSpace(suKien.TenNhanVat))
+                                        {
+                                            <span>@suKien.TenNhanVat</span>
+                                        }
+                                        @if (!string.IsNullOrWhiteSpace(suKien.TenDiaDiem))
+                                        {
+                                            <span>tại @suKien.TenDiaDiem</span>
+                                        }
+                                    </div>
+                                </div>
+                            </li>
+                        }
+                    </ol>
+                }
+            </section>
+        </div>
+    }
+    else if (DangBan)
+    {
+        <p class="chu-phu">Đang tải…</p>
+    }
+
+    <div class="nhom-nut nut-cuoi">
+        <a class="btn btn-outline-secondary" href="@DuongDan.LichSu">Lịch sử &amp; xếp hạng</a>
+        <a class="btn btn-primary ve-sanh" href="@DuongDan.SanhVuAn">Về sảnh</a>
+    </div>
+</div>
+
+@code {
+    private const string NhanXetKhiKhongCoAI =
+        "Thẩm phán AI không khả dụng lúc chấm: điểm lập luận được tính theo số manh mối quan trọng mà bạn nhắc tới.";
+
+    [Parameter] public int MaLuotChoi { get; set; }
+
+    private int? _maDaTai;
+    private KetQuaVuAnDTO? _ketQua;
+    private ChiTietDiem? _chiTiet;
+
+    // Blazor dùng lại trang khi chỉ đổi mã trên URL và gọi lại hàm này cả khi mở lại đúng URL: chỉ tải khi mã đổi.
+    // Mã đổi lúc mã trước còn đang tải (ChayAsync bỏ qua lần gọi mới) thì vòng lặp của lần gọi trước tải tiếp.
+    protected override async Task OnParametersSetAsync()
+    {
+        while (_maDaTai != MaLuotChoi && !DangBan && !DaRoi)
+        {
+            var ma = MaLuotChoi;
+            _maDaTai = ma;
+            _ketQua = null;
+            _chiTiet = null;
+            await ChayAsync(async ct =>
+            {
+                var ketQua = await Game.LayKetQuaAsync(ma, ct);
+                if (DaRoi || ma != MaLuotChoi)
+                    return; // đã rời trang, hoặc URL đã đổi trong lúc chờ
+                _chiTiet = ChiTietDiem.Tinh(ketQua);
+                _ketQua = ketQua;
+            });
+        }
+    }
+}

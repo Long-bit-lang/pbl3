@@ -1,14 +1,28 @@
-@* Dòng lỗi (đỏ) và dòng thông báo (xanh) của thao tác gần nhất trên trang. *@
+@* Thanh bận, dòng lỗi (đỏ) và dòng thông báo (xanh) của trang; đặt ngay dưới h1. *@
+@if (DangBan)
+{
+    <div class="thanh-ban" role="progressbar" aria-label="Đang xử lý"></div>
+}
 @if (!string.IsNullOrEmpty(Loi))
 {
-    <div class="alert alert-danger" role="alert">@Loi</div>
+    <div class="alert alert-danger thong-diep" role="alert">
+        <span>@Loi</span>
+        <button type="button" class="btn-close" aria-label="Đóng" @onclick="KhiDong"></button>
+    </div>
 }
 @if (!string.IsNullOrEmpty(ThongBao))
 {
-    <div class="alert alert-success" role="status">@ThongBao</div>
+    <div class="alert alert-success thong-diep" role="status">
+        <span>@ThongBao</span>
+        <button type="button" class="btn-close" aria-label="Đóng" @onclick="KhiDong"></button>
+    </div>
 }
 
 @code {
+    [Parameter] public bool DangBan { get; set; }
     [Parameter] public string? Loi { get; set; }
     [Parameter] public string? ThongBao { get; set; }
+
+    /// <summary>Bấm nút đóng của một dòng (trang xóa cả hai dòng).</summary>
+    [Parameter] public EventCallback KhiDong { get; set; }
 }

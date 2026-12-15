@@ -122,15 +122,20 @@ public partial class GameService
             }
         }
 
+        // Từ đây chỉ còn vài lệnh CSDL ngắn, không hủy giữa chừng: câu trả lời (đã tốn lượt AI, có thể đã hiện hết
+        // trên màn hình) và manh mối phải được lưu kể cả khi người chơi vừa rời trang. Nếu không, lịch sử chỉ còn
+        // câu hỏi mà mất câu trả lời.
+        var khongHuy = CancellationToken.None;
+
         // Bước 5: bằng chứng đúng → hệ thống tự ghi manh mối lời khai đủ điều kiện vào sổ tay
         // (kể cả khi mô hình quên gọi tiet_lo_manh_moi hoặc đang ở chế độ dự phòng).
         if (luotHoi.BangChungLienQuan)
-            await TuDongTietLoManhMoiAsync(nguCanh, ct);
+            await TuDongTietLoManhMoiAsync(nguCanh, khongHuy);
 
         bool laDuPhong = traLoi is null;
         if (traLoi is null)
         {
-            traLoi = await TaoCauTraLoiDuPhongAsync(maNhanVat, luotHoi, noiDungHoi, tinhHuongLoi, ct);
+            traLoi = await TaoCauTraLoiDuPhongAsync(maNhanVat, luotHoi, noiDungHoi, tinhHuongLoi, khongHuy);
             tienTrinh?.Report(traLoi);
         }
 
@@ -144,10 +149,10 @@ public partial class GameService
             ThoiGian = DateTime.Now
         };
         uow.Them(tinNpc);
-        await uow.SaveChangesAsync(ct);
+        await uow.SaveChangesAsync(khongHuy);
 
-        var thaiDo = await uow.LuotChoi.LayThaiDoAsync(maLuotChoi, maNhanVat, ct);
-        var daThu = await uow.LuotChoi.LayManhMoiDaThuAsync(maLuotChoi, ct);
+        var thaiDo = await uow.LuotChoi.LayThaiDoAsync(maLuotChoi, maNhanVat, khongHuy);
+        var daThu = await uow.LuotChoi.LayManhMoiDaThuAsync(maLuotChoi, khongHuy);
 
         return new PhanHoiNpcDTO
         {

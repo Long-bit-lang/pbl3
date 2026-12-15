@@ -112,7 +112,8 @@ public class PromptBuilder
             var duongDan = Path.Combine(_thuMuc, ten);
             if (!File.Exists(duongDan))
                 throw new AgentException($"Không tìm thấy tệp prompt '{duongDan}'. Hãy kiểm tra thư mục Prompts cạnh tệp chạy.");
-            return File.ReadAllText(duongDan, Encoding.UTF8).Trim();
+            // Bản sao trên Windows (core.autocrlf) đổi xuống dòng thành CRLF: chuẩn hóa để prompt như nhau trên mọi máy.
+            return File.ReadAllText(duongDan, Encoding.UTF8).ReplaceLineEndings("\n").Trim();
         });
 
     private static string HoacMacDinh(string? giaTri, string macDinh) =>

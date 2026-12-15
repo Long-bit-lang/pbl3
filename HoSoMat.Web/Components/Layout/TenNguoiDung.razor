@@ -1,7 +1,10 @@
 @implements IDisposable
 @inject PhienLamViec Phien
 
-<span class="nguoi-dung">@Phien.NguoiDung?.HoTen</span>
+<span class="nguoi-dung">
+    <span class="ten" title="@Phien.NguoiDung?.HoTen">@Phien.NguoiDung?.HoTen</span>
+    <small>@HienThi.Chu(Phien.NguoiDung?.TenVaiTro)</small>
+</span>
 
 @code {
     // Phiên được dựng lại mỗi phút trên luồng nền (họ tên có thể đã đổi): vẽ lại trên luồng của mạch. Tách thành

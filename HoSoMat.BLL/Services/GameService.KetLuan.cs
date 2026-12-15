@@ -11,8 +11,6 @@ namespace HoSoMat.BLL.Services;
 // UC09 – Yêu cầu gợi ý, UC10 – Kết luận vụ án, xem kết quả.
 public partial class GameService
 {
-    /// <summary>Giới hạn độ dài lập luận để hồ sơ gửi agent thẩm phán không quá lớn.</summary>
-    private const int DoDaiLapLuanToiDa = 4000;
     internal const string GoiYChungKhiLoi =
         "Hãy đọc lại sổ tay, khám phá kỹ từng địa điểm và trò chuyện thêm với các nhân vật.";
 
@@ -215,8 +213,8 @@ public partial class GameService
         var noiDungLapLuan = (lapLuan ?? "").Trim();
         if (noiDungLapLuan.Length < LuatChoi.DoDaiLapLuanToiThieu)
             throw new NghiepVuException($"Lập luận cần tối thiểu {LuatChoi.DoDaiLapLuanToiThieu} ký tự.");
-        if (noiDungLapLuan.Length > DoDaiLapLuanToiDa)
-            throw new NghiepVuException($"Lập luận tối đa {DoDaiLapLuanToiDa} ký tự.");
+        if (noiDungLapLuan.Length > LuatChoi.DoDaiLapLuanToiDa)
+            throw new NghiepVuException($"Lập luận tối đa {LuatChoi.DoDaiLapLuanToiDa} ký tự.");
         using var luotAI = _gioiHanAI.Giu(toi.MaTaiKhoan);
 
         var thoiDiemKetLuan = DateTime.Now;
@@ -312,7 +310,7 @@ public partial class GameService
             await uow.SaveChangesAsync(ct);
             // Chốt lượt có điều kiện (còn DangChoi); không chốt được thì thoát mà không xác nhận → hủy điểm vừa ghi.
             if (!await uow.LuotChoi.KetThucAsync(maLuotChoi, trangThai, thoiDiemKetLuan, diem, ct))
-                throw new NghiepVuException(LuotVuaKetThuc);
+                throw new LuotChoiDaKetThucException(LuotVuaKetThuc);
             await giaoDich.XacNhanAsync(ct);
             luot.TrangThai = trangThai;
             luot.KetThuc = thoiDiemKetLuan;

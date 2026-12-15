@@ -1,0 +1,162 @@
+.ten-vu-an {
+    font-family: var(--chu-serif);
+    font-size: 1.15rem;
+    color: var(--mau-nhan-chu);
+    overflow-wrap: anywhere;
+}
+
+/* Lượt đã kết thúc: dải cố định thay cho dòng thông báo thoáng qua. */
+.da-ket-thuc {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem 1rem;
+}
+
+.bo-cuc {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 300px;
+    gap: 1rem;
+    align-items: start;
+}
+
+.phieu {
+    padding: 1.25rem;
+}
+
+/* legend của Bootstrap mặc định chữ to: đưa về cỡ nhãn trường. */
+.nhan {
+    font-size: 1rem;
+    font-weight: 600;
+}
+
+.ds-nghi-pham {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr));
+    gap: .5rem;
+}
+
+.nghi-pham {
+    display: flex;
+    align-items: center;
+    gap: .6rem;
+    padding: .5rem .75rem;
+    border: 1px solid var(--mau-vien);
+    border-radius: .375rem;
+    background: var(--mau-the-trong);
+    cursor: pointer;
+}
+
+.nghi-pham .form-check-input {
+    flex-shrink: 0;
+    margin: 0;
+}
+
+.nghi-pham.dang-chon {
+    border-color: var(--mau-nhan);
+    box-shadow: 0 0 0 1px var(--mau-nhan);
+    background: var(--nen-canh-bao);
+}
+
+fieldset:disabled .nghi-pham {
+    cursor: default;
+    opacity: .7;
+}
+
+.ten-nghi-pham {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    line-height: 1.3;
+}
+
+.ho-ten {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.lap-luan {
+    min-height: 12rem;
+    resize: vertical;
+}
+
+.dem-ky-tu {
+    text-align: right;
+    margin: .35rem 0 .75rem;
+}
+
+.chan-phieu {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem 1rem;
+}
+
+.ly-do {
+    color: var(--mau-canh-bao);
+    font-size: .875rem;
+}
+
+.nut-nop {
+    min-width: 140px;
+    margin-left: auto;
+}
+
+.dang-cham {
+    flex: 1 1 240px;
+}
+
+/* Thanh chờ không biết trước thời gian (thẩm phán đang chấm). */
+.nut-huy {
+    min-width: 90px;
+}
+
+/* Màn hình rộng: cột manh mối đứng yên khi cuộn phiếu, tự cuộn khi dài. */
+.cot-manh-moi {
+    position: sticky;
+    top: 1rem;
+    max-height: calc(100vh - 2rem);
+    overflow-y: auto;
+}
+
+.cot-manh-moi h2 {
+    font-size: 1.05rem;
+    margin-bottom: .75rem;
+}
+
+.ds-manh-moi {
+    display: flex;
+    flex-direction: column;
+    gap: .5rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.ten-manh-moi {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.loai {
+    font-size: .75rem;
+}
+
+.mo-ta {
+    margin: .25rem 0 0;
+    font-size: .875rem;
+}
+
+@media (max-width: 800px) {
+    .bo-cuc {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .cot-manh-moi {
+        position: static;
+        max-height: none;
+        overflow: visible;
+    }
+}

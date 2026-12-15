@@ -18,3 +18,13 @@ public class KhongTimThayException : NghiepVuException
 {
     public KhongTimThayException(string thongDiep) : base(thongDiep) { }
 }
+
+/// <summary>
+/// Lượt chơi không còn đang điều tra (đã kết luận hoặc bỏ cuộc, có thể ở thẻ khác): giao diện chuyển sang chỉ xem
+/// thay vì mời thử lại.
+/// </summary>
+public class LuotChoiDaKetThucException : NghiepVuException
+{
+    public LuotChoiDaKetThucException(string thongDiep = "Lượt chơi đã kết thúc, không thể tiếp tục thao tác.")
+        : base(thongDiep) { }
+}

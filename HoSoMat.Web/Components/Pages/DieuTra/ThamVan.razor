@@ -1,0 +1,561 @@
+@page "/luot-choi/{MaLuotChoi:int}/tham-van/{MaNhanVat:int}"
+@attribute [Authorize]
+@inherits TrangCoBan
+@inject GameService Game
+@inject HopThoai HopThoai
+
+<PageTitle>@TieuDe – Hồ Sơ Mật</PageTitle>
+<NavigationLock OnBeforeInternalNavigation="KhiSapRoiAsync" ConfirmExternalNavigation="@DangHoi" />
+
+<div class="dau-trang">
+    <h1>@TieuDe</h1>
+    <a class="btn btn-outline-secondary" href="@DuongDan.LuotChoi(MaLuotChoi)">← Hiện trường</a>
+</div>
+
+<ThongDiep DangBan="DangBan" Loi="@Loi" ThongBao="@ThongBao" KhiDong="XoaThongDiep" />
+
+@if (_nhanVat is { } nhanVat)
+{
+    <div class="bo-cuc">
+        <aside class="the ho-so" aria-labelledby="ten-nhan-vat">
+            <AnhDaiDien HoTen="@nhanVat.HoTen" Co="96" />
+            <h2 id="ten-nhan-vat">@nhanVat.HoTen</h2>
+            @if (HienThi.MoTaNgan(nhanVat) is { Length: > 0 } moTa)
+            {
+                <p class="chu-phu">@moTa</p>
+            }
+            @if (!string.IsNullOrWhiteSpace(nhanVat.QuanHeNanNhan))
+            {
+                <p class="chu-phu">Quan hệ với nạn nhân: @nhanVat.QuanHeNanNhan</p>
+            }
+            <hr />
+            <div class="dong-chi-so">
+                <span>Tin tưởng</span>
+                <span class="chu-phu">@_thayDoiTinTuong</span>
+                <strong class="gia-tri tin-tuong">@_doTinTuong</strong>
+            </div>
+            <div class="chi-so tin-tuong" aria-hidden="true"><span style="width: @(_doTinTuong)%"></span></div>
+            <div class="dong-chi-so">
+                <span>Căng thẳng</span>
+                <span class="chu-phu">@_thayDoiCangThang</span>
+                <strong class="gia-tri cang-thang">@_doCangThang</strong>
+            </div>
+            <div class="chi-so cang-thang" aria-hidden="true"><span style="width: @(_doCangThang)%"></span></div>
+            <p class="chu-phu huong-dan">
+                Tạo được lòng tin thì nhân vật dễ mở lời. Đưa đúng bằng chứng sẽ khiến họ căng thẳng và buộc phải nói thật.
+            </p>
+            <a class="btn btn-outline-secondary w-100" href="@DuongDan.SoTay(MaLuotChoi)">Mở sổ tay</a>
+        </aside>
+
+        <div class="cot-chat">
+            <div class="khung-chat">
+                <div class="cuon-chat" role="log" aria-label="Cuộc trò chuyện" tabindex="0"
+                     aria-busy="@(DangHoi ? "true" : "false")">
+                    <div class="ds-tin">
+                        @foreach (var tin in _tinNhans)
+                        {
+                            <div class="tin @(tin.LaNguoiChoi ? "tin-toi" : "tin-npc")" @key="tin.Khoa">
+                                @if (tin.LaNguoiChoi)
+                                {
+                                    <span class="visually-hidden">Thám tử:</span>
+                                }
+                                else
+                                {
+                                    <div class="nguoi-gui">@nhanVat.HoTen</div>
+                                }
+                                @if (tin.NoiDung.Length > 0)
+                                {
+                                    <div class="van-ban">@tin.NoiDung</div>
+                                }
+                                @if (tin.DangCho)
+                                {
+                                    <div class="dang-nghi"><span aria-hidden="true">●●●</span> đang suy nghĩ…</div>
+                                }
+                                @if (!string.IsNullOrWhiteSpace(tin.TenBangChung))
+                                {
+                                    <div class="bang-chung-kem"><span aria-hidden="true">📎</span> @tin.TenBangChung</div>
+                                }
+                                @if (tin.LaDuPhong)
+                                {
+                                    <div class="du-phong">(câu trả lời có sẵn)</div>
+                                }
+                                <div class="gio">@tin.ThoiGian.ToString("HH:mm")</div>
+                            </div>
+                        }
+                    </div>
+                </div>
+                @if (_tinNhans.Count == 0)
+                {
+                    <div class="chua-co-tin">
+                        <p class="tieu-de-trong">Chưa có cuộc trò chuyện nào</p>
+                        <p class="chu-phu">Hãy tự đặt câu hỏi, hoặc bắt đầu bằng một câu gợi ý:</p>
+                        @foreach (var cau in CauHoiGoiY)
+                        {
+                            <button type="button" class="btn btn-outline-secondary goi-y" @key="cau"
+                                    disabled="@(!CoTheNhap)" @onclick="() => ChonCauGoiY(cau)">@cau</button>
+                        }
+                    </div>
+                }
+            </div>
+
+            <div class="thong-bao-chat" aria-live="polite">
+                @if (_manhMoiMoi.Count > 0)
+                {
+                    <div class="bao-manh-moi">
+                        <span class="tieu-de-bao">Manh mối mới đã vào sổ tay!</span>
+                        <a class="btn btn-link p-0" href="@DuongDan.SoTay(MaLuotChoi)">Mở sổ tay</a>
+                        <button type="button" class="btn btn-link p-0" @onclick="_manhMoiMoi.Clear">Đóng</button>
+                        <ul class="ds-manh-moi-moi">
+                            @foreach (var manhMoi in _manhMoiMoi)
+                            {
+                                <li @key="manhMoi.MaManhMoi">
+                                    <span class="ten-manh-moi">@manhMoi.TenManhMoi</span>
+                                    <span class="chu-phu van-ban">@manhMoi.MoTa</span>
+                                </li>
+                            }
+                        </ul>
+                    </div>
+                }
+                @if (!string.IsNullOrWhiteSpace(_canhBao))
+                {
+                    <p class="canh-bao">@_canhBao</p>
+                }
+            </div>
+
+            @if (_daKetThuc)
+            {
+                <div class="alert alert-secondary da-ket-thuc" role="status">
+                    Lượt điều tra này đã kết thúc.
+                    <a class="alert-link" href="@DuongDan.LuotChoi(MaLuotChoi)">Về hiện trường</a>
+                </div>
+            }
+            else
+            {
+                @if (_bangChung is { } bangChung)
+                {
+                    <div class="dinh-kem">
+                        <span aria-hidden="true">📎</span>
+                        <span class="ten-dinh-kem" title="@bangChung.TenManhMoi">Sẽ đưa ra: @bangChung.TenManhMoi</span>
+                        <button type="button" class="btn btn-link p-0" disabled="@(!CoTheNhap)"
+                                @onclick="() => _bangChung = null">Bỏ</button>
+                    </div>
+                }
+                <form class="hang-nhap" @onsubmit="GuiAsync" @onsubmit:preventDefault>
+                    <button type="button" class="btn btn-outline-secondary" disabled="@(!CoTheNhap)"
+                            @onclick="DuaBangChungAsync">Đưa bằng chứng</button>
+                    <input type="text" class="form-control" @ref="_oCauHoi" @bind="_cauHoi" @bind:event="oninput"
+                           maxlength="@LuatChoi.DoDaiCauHoiToiDa" placeholder="Nhập câu hỏi… (Enter để gửi)"
+                           aria-label="Câu hỏi cho nhân vật" autocomplete="off" disabled="@(!CoTheNhap)" />
+                    @if (_huyHoi is { } huy)
+                    {
+                        <button type="button" class="btn btn-danger nut-gui" disabled="@huy.IsCancellationRequested"
+                                @onclick="HuyHoi">Hủy</button>
+                    }
+                    else
+                    {
+                        <button type="submit" class="btn btn-primary nut-gui" disabled="@(!CoTheGui)">Gửi</button>
+                    }
+                </form>
+            }
+        </div>
+    </div>
+
+    @if (_dsChon is { } dsChon)
+    {
+        <ChonBangChung ManhMois="dsChon" KhiChon="KhiChonBangChung" />
+    }
+}
+else if (DangBan)
+{
+    <p class="chu-phu">Đang tải…</p>
+}
+else if (_daKetThuc)
+{
+    <div class="the trong">
+        <p>Lượt điều tra này đã kết thúc, không thể thẩm vấn thêm.</p>
+        <a class="btn btn-primary" href="@DuongDan.LuotChoi(MaLuotChoi)">Về hiện trường</a>
+    </div>
+}
+else
+{
+    <div class="the trong">
+        <p>Không mở được cuộc thẩm vấn này.</p>
+        <div class="nhom-nut justify-content-center">
+            <button type="button" class="btn btn-primary" @onclick="ThuLaiAsync">Thử lại</button>
+            <a class="btn btn-outline-secondary" href="@DuongDan.SanhVuAn">Về sảnh vụ án</a>
+        </div>
+    </div>
+}
+
+@code {
+    private static readonly string[] CauHoiGoiY =
+    [
+        "Tối hôm xảy ra vụ án, anh/chị ở đâu và làm gì?",
+        "Quan hệ giữa anh/chị và nạn nhân thế nào?",
+        "Anh/chị có thấy hay nghe điều gì bất thường không?",
+    ];
+
+    [Parameter] public int MaLuotChoi { get; set; }
+    [Parameter] public int MaNhanVat { get; set; }
+
+    private (int, int)? _maDaTai;
+    private int _phienBan; // tăng mỗi khi URL đổi nhân vật: việc còn chờ của nhân vật cũ bị bỏ qua (DaCu)
+    private bool _canTai;
+
+    private NhanVatCongKhaiDTO? _nhanVat; // null khi chưa mở được phiên thẩm vấn
+    private int _doTinTuong;
+    private int _doCangThang;
+    private string? _thayDoiTinTuong;
+    private string? _thayDoiCangThang;
+    private string? _canhBao;
+    private readonly List<BongChat> _tinNhans = [];
+    private long _maTinNhanCuoi; // MaTinNhan lớn nhất đã biết: để biết câu hỏi lỗi giữa chừng đã được lưu chưa
+    private long _khoaTam; // khóa (âm) của bong bóng chưa đọc lại từ CSDL
+    private readonly HashSet<int> _manhMoiDaBiet = [];
+    private readonly List<ManhMoiDaThuDTO> _manhMoiMoi = [];
+    private string _cauHoi = "";
+    private ManhMoiDaThuDTO? _bangChung;
+    private CancellationTokenSource? _huyHoi; // khác null khi nhân vật đang trả lời
+    private List<ManhMoiDaThuDTO>? _dsChon; // khác null khi hộp chọn bằng chứng đang mở
+    private bool _daKetThuc;
+    private bool _canDatTieuDiem;
+    private ElementReference _oCauHoi;
+
+    private string TieuDe => _nhanVat is null ? "Thẩm vấn" : $"Thẩm vấn – {_nhanVat.HoTen}";
+    private bool DangHoi => _huyHoi is not null;
+
+    // DangBan gồm cả lúc tải sổ tay cho hộp chọn: không gửi được câu hỏi từ lúc bấm "Đưa bằng chứng" tới khi đóng hộp.
+    private bool CoTheNhap => _nhanVat is not null && !_daKetThuc && !DangHoi && _dsChon is null && !DangBan;
+    private bool CoTheGui => CoTheNhap && !string.IsNullOrWhiteSpace(_cauHoi);
+
+    // Blazor dùng lại trang khi chỉ đổi mã trên URL, và gọi lại hàm này cả khi mở lại đúng URL.
+    protected override Task OnParametersSetAsync()
+    {
+        if (_maDaTai == (MaLuotChoi, MaNhanVat))
+            return Task.CompletedTask;
+        _maDaTai = (MaLuotChoi, MaNhanVat);
+        DatLai();
+        return TaiAsync();
+    }
+
+    private void DatLai()
+    {
+        _phienBan++;
+        _canTai = true;
+        _huyHoi?.Cancel();
+        _huyHoi = null;
+        _nhanVat = null;
+        _thayDoiTinTuong = _thayDoiCangThang = _canhBao = null;
+        _tinNhans.Clear();
+        _manhMoiDaBiet.Clear();
+        _manhMoiMoi.Clear();
+        _cauHoi = "";
+        _bangChung = null;
+        _dsChon = null;
+        _daKetThuc = _canDatTieuDiem = false;
+        XoaThongDiep();
+    }
+
+    // Mở phiên thẩm vấn của nhân vật trên URL. Trang đang chạy việc khác (ChayAsync bỏ qua lời gọi mới) thì việc đó
+    // gọi lại hàm này khi xong.
+    private async Task TaiAsync()
+    {
+        while (_canTai && !DangBan && !DaRoi)
+        {
+            _canTai = false;
+            var phienBan = _phienBan;
+            var (maLuot, maNhanVat) = (MaLuotChoi, MaNhanVat);
+            await ChayAsync(async ct =>
+            {
+                PhienThamVanDTO phien;
+                try
+                {
+                    phien = await Game.MoPhienThamVanAsync(maLuot, maNhanVat, ct);
+                }
+                catch (LuotChoiDaKetThucException)
+                {
+                    // Lượt đã kết luận hay bỏ cuộc (thẻ cũ, nút Back): BLL không mở phiên thẩm vấn nữa, thử lại vô ích.
+                    if (!DaCu(phienBan))
+                        _daKetThuc = true;
+                    return;
+                }
+                var soTay = await Game.LaySoTayAsync(maLuot, ct);
+                if (DaCu(phienBan))
+                    return;
+                _manhMoiDaBiet.UnionWith(soTay.ManhMois.Select(m => m.MaManhMoi));
+                ApDungPhien(phien);
+                _doTinTuong = phien.NhanVat.DoTinTuong;
+                _doCangThang = phien.NhanVat.DoCangThang;
+                _canDatTieuDiem = true;
+            });
+        }
+    }
+
+    private Task ThuLaiAsync()
+    {
+        if (DangBan)
+            return Task.CompletedTask;
+        _canTai = true;
+        return TaiAsync();
+    }
+
+    private async Task GuiAsync()
+    {
+        // Cờ bận (_huyHoi) được đặt trước lần await đầu tiên: Enter và nút Gửi đến thành hai sự kiện.
+        if (!CoTheGui)
+            return;
+        var phienBan = _phienBan;
+        var (maLuot, maNhanVat, maCuoi) = (MaLuotChoi, MaNhanVat, _maTinNhanCuoi);
+        var cauHoi = _cauHoi.Trim();
+        var bangChung = _bangChung;
+        var huy = CancellationTokenSource.CreateLinkedTokenSource(KhiRoiTrang);
+        var token = huy.Token;
+        _huyHoi = huy;
+
+        XoaThongDiep();
+        _canhBao = _thayDoiTinTuong = _thayDoiCangThang = null;
+        _cauHoi = "";
+        _bangChung = null;
+        var cauHoiCuaToi = new BongChat
+        {
+            Khoa = --_khoaTam, LaNguoiChoi = true, NoiDung = cauHoi, TenBangChung = bangChung?.TenManhMoi,
+            ThoiGian = DateTime.Now,
+        };
+        var traLoi = new BongChat { Khoa = --_khoaTam, DangCho = true, ThoiGian = DateTime.Now };
+        _tinNhans.Add(cauHoiCuaToi);
+        _tinNhans.Add(traLoi);
+        var tienTrinh = new TienTrinhTraLoi(this, traLoi, token);
+        try
+        {
+            // Task.Run: phần chạy đồng bộ của tầng AI không giữ luồng của mạch.
+            var phanHoi = await Task.Run(() => Game.ThamVanAsync(maLuot, maNhanVat, cauHoi, bangChung?.MaManhMoi,
+                tienTrinh, token), token);
+            tienTrinh.Dung();
+            if (DaCu(phienBan))
+                return;
+            traLoi.DangCho = false;
+            traLoi.NoiDung = phanHoi.NoiDung;
+            traLoi.LaDuPhong = phanHoi.LaDuPhong;
+            CapNhatThaiDo(phanHoi.DoTinTuong, phanHoi.DoCangThang);
+            _canhBao = phanHoi.ThongBao ?? (phanHoi.LaDuPhong ? "Nhân vật trả lời bằng câu có sẵn." : null);
+            ThemManhMoiMoi(phanHoi.ManhMoiMoi);
+            _maTinNhanCuoi = Math.Max(_maTinNhanCuoi, phanHoi.MaTinNhan ?? 0);
+        }
+        catch (Exception ex)
+        {
+            tienTrinh.Dung();
+            if (DaCu(phienBan))
+                return;
+            // Lỗi hoặc bị hủy: đọc lại từ CSDL, vì câu hỏi, thái độ và manh mối có thể đã được ghi. Câu hỏi đã lưu
+            // khi lịch sử có tin mới hơn của thám tử, cùng nội dung và cùng bằng chứng (đếm số tin thì sai khi có
+            // thẻ khác cùng ghi).
+            var daLuu = false;
+            try
+            {
+                var phien = await Game.MoPhienThamVanAsync(maLuot, maNhanVat, KhiRoiTrang);
+                var soTay = await Game.LaySoTayAsync(maLuot, KhiRoiTrang);
+                if (DaCu(phienBan))
+                    return;
+                daLuu = phien.TinNhans.Any(t => t.MaTinNhan > maCuoi && t.NguoiGui == NguoiGuiTinNhan.NguoiChoi
+                                                && t.NoiDung == cauHoi
+                                                && t.MaManhMoiDinhKem == bangChung?.MaManhMoi);
+                ApDungPhien(phien);
+                CapNhatThaiDo(phien.NhanVat.DoTinTuong, phien.NhanVat.DoCangThang);
+                ThemManhMoiMoi(soTay.ManhMois);
+            }
+            catch (Exception loiDocLai)
+            {
+                if (DaCu(phienBan))
+                    return;
+                // Không biết câu hỏi đã lưu chưa: bỏ hai bong bóng tạm, câu hỏi trở lại ô nhập.
+                _tinNhans.Remove(cauHoiCuaToi);
+                _tinNhans.Remove(traLoi);
+                _daKetThuc = LaLuotDaKetThuc(loiDocLai);
+                Loi = MoTaLoi(loiDocLai); // BaoLoi(ex) bên dưới thay dòng này, trừ khi ex là do bấm Hủy
+            }
+            if (!daLuu)
+            {
+                _cauHoi = cauHoi;
+                _bangChung = bangChung;
+            }
+            _daKetThuc |= LaLuotDaKetThuc(ex);
+            BaoLoi(ex);
+        }
+        finally
+        {
+            if (_huyHoi == huy)
+            {
+                _huyHoi = null;
+                _canDatTieuDiem = true;
+            }
+            huy.Dispose();
+        }
+    }
+
+    // Detail > 1: cú bấm thứ hai của cú nhấp đúp vào "Gửi" rơi vào nút Hủy vừa thế chỗ – không hủy nhầm.
+    private void HuyHoi(MouseEventArgs e)
+    {
+        if (e.Detail <= 1)
+            _huyHoi?.Cancel();
+    }
+
+    private async Task DuaBangChungAsync()
+    {
+        if (!CoTheNhap)
+            return;
+        var phienBan = _phienBan;
+        await ChayAsync(async ct =>
+        {
+            var soTay = await Game.LaySoTayAsync(MaLuotChoi, ct);
+            if (!DaCu(phienBan))
+                _dsChon = soTay.ManhMois;
+        });
+        await TaiAsync(); // URL đổi sang nhân vật khác trong lúc chờ: giờ mới tải được
+    }
+
+    private void KhiChonBangChung(ManhMoiDaThuDTO? chon)
+    {
+        _dsChon = null;
+        _canDatTieuDiem = true;
+        if (chon is null)
+            return;
+        _bangChung = chon;
+        if (string.IsNullOrWhiteSpace(_cauHoi))
+            _cauHoi = $"Anh/chị giải thích thế nào về \"{chon.TenManhMoi}\"?";
+    }
+
+    private void ChonCauGoiY(string cau)
+    {
+        if (!CoTheNhap)
+            return;
+        _cauHoi = cau;
+        _canDatTieuDiem = true;
+    }
+
+    private async Task KhiSapRoiAsync(LocationChangingContext ctx)
+    {
+        if (DangHoi && !await HopThoai.XacNhanAsync(
+                "Nhân vật đang trả lời. Rời trang sẽ hủy câu hỏi này.\nVẫn rời đi?", "Đang thẩm vấn", "Rời đi"))
+            ctx.PreventNavigation();
+    }
+
+    // Đặt con trỏ vào ô câu hỏi khi ô đã bật lại (ô đang khóa thì không nhận tiêu điểm).
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_canDatTieuDiem || !CoTheNhap)
+            return;
+        _canDatTieuDiem = false;
+        try
+        {
+            await _oCauHoi.FocusAsync();
+        }
+        catch (JSDisconnectedException)
+        {
+            // mạch đã ngắt
+        }
+    }
+
+    private void ApDungPhien(PhienThamVanDTO phien)
+    {
+        _nhanVat = phien.NhanVat;
+        _tinNhans.Clear();
+        _tinNhans.AddRange(phien.TinNhans.Select(t => new BongChat
+        {
+            Khoa = t.MaTinNhan,
+            LaNguoiChoi = t.NguoiGui != NguoiGuiTinNhan.NPC,
+            NoiDung = t.NoiDung,
+            TenBangChung = t.TenManhMoiDinhKem,
+            ThoiGian = t.ThoiGian,
+        }));
+        _maTinNhanCuoi = phien.TinNhans.Select(t => t.MaTinNhan).DefaultIfEmpty().Max();
+    }
+
+    // Thái độ mới, kèm mức thay đổi so với số đang hiện.
+    private void CapNhatThaiDo(int tinTuong, int cangThang)
+    {
+        _thayDoiTinTuong = MoTaThayDoi(_doTinTuong, tinTuong);
+        _thayDoiCangThang = MoTaThayDoi(_doCangThang, cangThang);
+        _doTinTuong = tinTuong;
+        _doCangThang = cangThang;
+    }
+
+    private static string? MoTaThayDoi(int cu, int moi)
+        => moi == cu ? null : moi > cu ? $"▲ +{moi - cu}" : $"▼ −{cu - moi}";
+
+    // Chỉ báo manh mối trang chưa biết; khung báo cộng dồn tới khi bấm "Đóng".
+    private void ThemManhMoiMoi(IEnumerable<ManhMoiDaThuDTO> manhMois)
+    {
+        foreach (var manhMoi in manhMois)
+            if (_manhMoiDaBiet.Add(manhMoi.MaManhMoi))
+                _manhMoiMoi.Add(manhMoi);
+    }
+
+    private static bool LaLuotDaKetThuc(Exception ex) => ex is LuotChoiDaKetThucException;
+
+    // Trang đã đóng, hoặc URL đã chuyển sang nhân vật khác: bỏ kết quả của việc cũ.
+    private bool DaCu(int phienBan) => DaRoi || phienBan != _phienBan;
+
+    /// <summary>Một bong bóng chat. Khoa: MaTinNhan, hoặc số âm khi chưa đọc lại từ CSDL.</summary>
+    private sealed class BongChat
+    {
+        public long Khoa { get; init; }
+        public bool LaNguoiChoi { get; init; }
+        public string? TenBangChung { get; init; }
+        public DateTime ThoiGian { get; init; }
+        public string NoiDung { get; set; } = "";
+        public bool DangCho { get; set; }
+        public bool LaDuPhong { get; set; }
+    }
+
+    /// <summary>
+    /// Nhận chữ tích lũy của câu trả lời từ luồng nền ("" = viết lại từ đầu, hiện lại dấu chờ). Gộp các lần báo: vẽ
+    /// lại tối đa một lần mỗi 60 ms; bỏ qua khi lượt hỏi đã có kết quả, bị hủy hoặc trang đã đóng.
+    /// </summary>
+    private sealed class TienTrinhTraLoi(ThamVan trang, BongChat bong, CancellationToken huy) : IProgress<string>
+    {
+        private static readonly TimeSpan ChuKyVe = TimeSpan.FromMilliseconds(60);
+        private readonly object _khoa = new();
+        private string? _choVe; // chữ mới nhất chưa vẽ
+        private bool _xong;
+
+        public void Report(string vanBan)
+        {
+            bool canHen;
+            lock (_khoa)
+            {
+                if (_xong || huy.IsCancellationRequested)
+                    return;
+                canHen = _choVe is null;
+                _choVe = vanBan;
+            }
+            if (canHen)
+                _ = VeSauAsync();
+        }
+
+        /// <summary>Gọi trên mạch khi lượt hỏi có kết quả: các lần vẽ còn hẹn không làm gì nữa.</summary>
+        public void Dung()
+        {
+            lock (_khoa)
+                _xong = true;
+        }
+
+        private async Task VeSauAsync()
+        {
+            await Task.Delay(ChuKyVe);
+            await trang.InvokeAsync(() =>
+            {
+                string? vanBan;
+                lock (_khoa)
+                {
+                    vanBan = _choVe;
+                    _choVe = null;
+                    if (_xong || huy.IsCancellationRequested || vanBan is null)
+                        return;
+                }
+                bong.NoiDung = vanBan;
+                bong.DangCho = vanBan.Length == 0;
+                trang.StateHasChanged();
+            });
+        }
+    }
+}

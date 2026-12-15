@@ -1,0 +1,300 @@
+@page "/luot-choi/{MaLuotChoi:int}/ket-luan"
+@attribute [Authorize]
+@inherits TrangCoBan
+@inject GameService Game
+@inject HopThoai HopThoai
+
+<PageTitle>Kết luận vụ án – Hồ Sơ Mật</PageTitle>
+<NavigationLock OnBeforeInternalNavigation="KhiSapRoiAsync" ConfirmExternalNavigation="@CanHoiKhiRoi" />
+
+<div class="dau-trang">
+    <div>
+        <h1>Kết luận vụ án</h1>
+        @if (_tenVuAn is not null)
+        {
+            <p class="ten-vu-an mb-0">@_tenVuAn</p>
+        }
+    </div>
+    <div class="nhom-nut">
+        <a class="btn btn-outline-secondary" href="@DuongDan.LuotChoi(MaLuotChoi)">← Hiện trường</a>
+        @if (DangDieuTra)
+        {
+            <a class="btn btn-outline-secondary" href="@DuongDan.SoTay(MaLuotChoi)">Sổ tay</a>
+        }
+        else
+        {
+            <button type="button" class="btn btn-outline-secondary" disabled>Sổ tay</button>
+        }
+    </div>
+</div>
+
+<ThongDiep DangBan="DangBan" Loi="@Loi" ThongBao="@ThongBao" KhiDong="XoaThongDiep" />
+
+@if (_trangThai is null)
+{
+    @if (DangBan)
+    {
+        <p class="chu-phu">Đang tải…</p>
+    }
+}
+else
+{
+    @if (!DangDieuTra)
+    {
+        <div class="alert alert-secondary da-ket-thuc" role="status">
+            <span>Lượt điều tra này đã kết thúc.</span>
+            @if (CoKetQua)
+            {
+                <a class="btn btn-sm btn-primary" href="@DuongDan.KetQua(MaLuotChoi)">Xem kết quả</a>
+            }
+        </div>
+    }
+
+    <div class="bo-cuc">
+        <section class="the phieu">
+            <p class="chu-phu">Chỉ được kết luận một lần. Hãy chắc chắn rằng bằng chứng của bạn đủ thuyết phục.</p>
+
+            <fieldset disabled="@(!CoTheNhap)">
+                <legend class="form-label nhan">Hung thủ là ai?</legend>
+                <div class="ds-nghi-pham">
+                    @foreach (var nhanVat in _nghiPhams)
+                    {
+                        var dangChon = nhanVat.MaNhanVat == _maNghiPham;
+                        <label class="nghi-pham @(dangChon ? "dang-chon" : null)" @key="nhanVat.MaNhanVat">
+                            <input class="form-check-input" type="radio" name="nghi-pham" checked="@dangChon"
+                                   @onchange="() => _maNghiPham = nhanVat.MaNhanVat" />
+                            <AnhDaiDien HoTen="@nhanVat.HoTen" Co="26" />
+                            <span class="ten-nghi-pham">
+                                <span class="ho-ten">@nhanVat.HoTen</span>
+                                <span class="chu-phu">@nhanVat.NgheNghiep</span>
+                            </span>
+                        </label>
+                    }
+                </div>
+            </fieldset>
+
+            <label class="form-label nhan mt-3" for="lap-luan">Lập luận của bạn: động cơ, thời điểm, bằng chứng…</label>
+            <textarea id="lap-luan" class="form-control lap-luan" rows="10" maxlength="@LuatChoi.DoDaiLapLuanToiDa"
+                      aria-describedby="dem-ky-tu" disabled="@(!CoTheNhap)"
+                      @bind="_lapLuan" @bind:event="oninput"></textarea>
+            <p id="dem-ky-tu" class="chu-phu dem-ky-tu">@NhanDemKyTu</p>
+
+            <div class="chan-phieu">
+                @if (DangChamDiem)
+                {
+                    <div class="dang-cham" role="status">
+                        Thẩm phán đang xem xét hồ sơ của bạn…
+                        <div class="thanh-cho" aria-hidden="true"></div>
+                    </div>
+                    <button type="button" class="btn btn-danger nut-huy" @onclick="Huy"
+                            disabled="@(_huyCham is null || _huyCham.IsCancellationRequested)">Hủy</button>
+                }
+                else
+                {
+                    <span class="ly-do">@LyDoChuaNop</span>
+                    <button type="button" class="btn btn-primary nut-nop" disabled="@(!CoTheNop)"
+                            @onclick="NopAsync">Nộp kết luận</button>
+                }
+            </div>
+        </section>
+
+        <aside class="the cot-manh-moi" aria-labelledby="tieu-de-manh-moi">
+            <h2 id="tieu-de-manh-moi">Manh mối đã thu (@_manhMois.Count)</h2>
+            @if (_manhMois.Count == 0)
+            {
+                <p class="trong">Chưa có manh mối nào.</p>
+            }
+            else
+            {
+                <ul class="ds-manh-moi">
+                    @foreach (var manhMoi in _manhMois)
+                    {
+                        <li class="the-trong" @key="manhMoi.MaManhMoi">
+                            <div class="ten-manh-moi">@manhMoi.TenManhMoi</div>
+                            <div class="chu-phu loai">@HienThi.Chu(manhMoi.Loai)</div>
+                            @if (!string.IsNullOrWhiteSpace(manhMoi.MoTa))
+                            {
+                                <p class="van-ban mo-ta">@manhMoi.MoTa</p>
+                            }
+                        </li>
+                    }
+                </ul>
+            }
+        </aside>
+    </div>
+}
+
+@code {
+    [Parameter] public int MaLuotChoi { get; set; }
+
+    private int? _maDaTai;
+    private string? _tenVuAn;
+    private string? _trangThai; // null khi chưa đọc được lượt chơi
+    private List<NhanVatCongKhaiDTO> _nghiPhams = [];
+    private List<ManhMoiDaThuDTO> _manhMois = [];
+    private int? _maNghiPham;
+    private string _lapLuan = "";
+    private bool _dangNop; // từ lúc bấm "Nộp kết luận" tới khi xong, kể cả lúc hộp thoại xác nhận còn mở
+    private CancellationTokenSource? _huyCham; // khác null khi thẩm phán đang chấm
+    private bool _daNop; // kết luận đã chốt, đang mở trang kết quả
+
+    private bool DangDieuTra => _trangThai == TrangThaiLuotChoi.DangChoi;
+    private bool CoKetQua => _trangThai is TrangThaiLuotChoi.Thang or TrangThaiLuotChoi.Thua;
+    private bool DangChamDiem => _huyCham is not null || _daNop; // chấm xong vẫn hiện tới khi trang kết quả mở
+    private bool CoTheNhap => DangDieuTra && !_dangNop && !_daNop;
+    private bool CoTheNop => CoTheNhap && !DangBan && LyDoChuaNop is null;
+    private int SoKyTu => _lapLuan.Trim().Length;
+    private string NhanDemKyTu
+        => $"{SoKyTu}/{LuatChoi.DoDaiLapLuanToiDa} ký tự (tối thiểu {LuatChoi.DoDaiLapLuanToiThieu})";
+    private NhanVatCongKhaiDTO? NghiPham => _nghiPhams.Find(n => n.MaNhanVat == _maNghiPham);
+
+    /// <summary>Lý do đầu tiên khiến chưa nộp được; null khi nộp được hoặc phiếu đang khóa.</summary>
+    private string? LyDoChuaNop =>
+        !CoTheNhap ? null
+        : _manhMois.Count == 0 ? "Bạn cần thu thập ít nhất một manh mối trước khi kết luận."
+        : NghiPham is null ? "Hãy chọn người bạn cho là hung thủ."
+        : SoKyTu < LuatChoi.DoDaiLapLuanToiThieu
+            ? $"Lập luận còn thiếu {LuatChoi.DoDaiLapLuanToiThieu - SoKyTu} ký tự."
+            : null;
+
+    // Rời trang lúc này thì mất lập luận đang viết hoặc hủy việc chấm.
+    private bool CanHoiKhiRoi => !_daNop && DangDieuTra && (SoKyTu > 0 || _huyCham is not null);
+
+    // Blazor dùng lại trang khi chỉ đổi mã lượt trên URL, và gọi lại hàm này cả khi mở lại đúng URL.
+    protected override async Task OnParametersSetAsync()
+    {
+        if (MaLuotChoi == _maDaTai)
+            return;
+        _maDaTai = MaLuotChoi;
+        _huyCham?.Cancel();
+        _huyCham = null;
+        _dangNop = _daNop = false;
+        _tenVuAn = _trangThai = null;
+        _nghiPhams = [];
+        _manhMois = [];
+        _maNghiPham = null;
+        _lapLuan = "";
+        XoaThongDiep();
+        await DocAsync();
+    }
+
+    // Đọc lượt chơi trên URL, giữ nguyên lựa chọn và lập luận đang viết. URL đổi sang lượt khác trong lúc đọc thì
+    // đọc tiếp lượt mới (lần gọi của trang mới bị ChayAsync bỏ qua vì đang bận).
+    private async Task<bool> DocAsync()
+    {
+        int ma;
+        bool xong;
+        do
+        {
+            ma = MaLuotChoi;
+            xong = await ChayAsync(async ct =>
+            {
+                var hienTruong = await Game.LayHienTruongAsync(ma, ct);
+                var soTay = await Game.LaySoTayAsync(ma, ct);
+                if (DaRoiLuot(ma))
+                    return;
+                _tenVuAn = hienTruong.TenVuAn;
+                _trangThai = hienTruong.LuotChoi.TrangThai;
+                _nghiPhams = hienTruong.NhanVats.Where(n => !n.LaNanNhan).OrderBy(n => n.MaNhanVat).ToList();
+                _manhMois = soTay.ManhMois.OrderBy(m => m.ThoiGian).ToList();
+            });
+        }
+        while (ma != MaLuotChoi);
+        return xong;
+    }
+
+    private async Task NopAsync()
+    {
+        if (!CoTheNop || NghiPham is not { } nghiPham)
+            return;
+        var ma = MaLuotChoi;
+        var lapLuan = _lapLuan;
+        _dangNop = true;
+        try
+        {
+            var dongY = await HopThoai.XacNhanAsync(
+                $"Bạn sẽ buộc tội {nghiPham.HoTen}.\n" +
+                "Kết luận đã nộp không thể sửa và lượt điều tra sẽ kết thúc.\n\nNộp kết luận?",
+                "Nộp kết luận", "Nộp kết luận");
+            if (!dongY || DaRoiLuot(ma))
+                return;
+
+            var loi = await ChamDiemAsync(ma, nghiPham.MaNhanVat, lapLuan);
+            if (DaRoiLuot(ma))
+                return;
+            if (loi is null)
+                XemKetQua();
+            else if (loi is OperationCanceledException)
+            {
+                // Bấm Hủy đúng lúc kết quả vừa chốt thì vẫn mở kết quả.
+                if (await DocAsync() && !DaRoiLuot(ma))
+                {
+                    if (CoKetQua)
+                        XemKetQua();
+                    else
+                        ThongBao = "Đã hủy thao tác.";
+                }
+            }
+            else
+            {
+                // Lượt chơi có thể vừa kết thúc ở thẻ khác: đọc lại để khóa phiếu và hiện dải "đã kết thúc".
+                if (loi is NghiepVuException)
+                    await DocAsync();
+                if (!DaRoiLuot(ma))
+                    BaoLoi(loi);
+            }
+        }
+        finally
+        {
+            _dangNop = false;
+        }
+    }
+
+    // Chờ thẩm phán chấm (nút Hủy và việc rời trang dừng được); trả về lỗi, hoặc null khi kết luận đã chốt.
+    private async Task<Exception?> ChamDiemAsync(int ma, int maNhanVat, string lapLuan)
+    {
+        using var huy = CancellationTokenSource.CreateLinkedTokenSource(KhiRoiTrang);
+        _huyCham = huy;
+        XoaThongDiep();
+        StateHasChanged();
+        try
+        {
+            await Game.KetLuanAsync(ma, maNhanVat, lapLuan, huy.Token);
+            return null;
+        }
+        catch (Exception ex)
+        {
+            return ex;
+        }
+        finally
+        {
+            if (_huyCham == huy)
+                _huyCham = null;
+        }
+    }
+
+    private void Huy() => _huyCham?.Cancel();
+
+    // Thay mục lịch sử: nút Back không quay lại phiếu đã nộp.
+    private void XemKetQua()
+    {
+        _daNop = true;
+        DiToi(DuongDan.KetQua(MaLuotChoi), thayThe: true);
+    }
+
+    private async Task KhiSapRoiAsync(LocationChangingContext ctx)
+    {
+        if (!CanHoiKhiRoi)
+            return;
+        var roi = await HopThoai.XacNhanAsync(
+            _huyCham is not null
+                ? "Thẩm phán đang chấm, rời màn hình sẽ hủy việc nộp. Vẫn rời đi?"
+                : "Lập luận đang viết sẽ không được lưu. Vẫn rời màn hình?",
+            "Chưa nộp xong kết luận", "Rời đi", nguyHiem: true);
+        if (!roi)
+            ctx.PreventNavigation();
+    }
+
+    // Đã rời trang, hoặc trang đã chuyển sang lượt chơi khác: bỏ kết quả của việc còn chờ cho lượt `ma`.
+    private bool DaRoiLuot(int ma) => DaRoi || ma != MaLuotChoi;
+}

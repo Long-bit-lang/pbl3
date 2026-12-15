@@ -1,0 +1,10 @@
+@* Ảnh đại diện tròn: chữ cái đầu của họ tên trên nền màu cố định theo tên. *@
+<span class="anh-dai-dien" style="--co: @(Co)px; background-color: @HienThi.MauTheoTen(HoTen)"
+      aria-hidden="true">@HienThi.ChuCaiDau(HoTen)</span>
+
+@code {
+    [Parameter, EditorRequired] public string? HoTen { get; set; }
+
+    /// <summary>Đường kính (px).</summary>
+    [Parameter] public int Co { get; set; } = 40;
+}

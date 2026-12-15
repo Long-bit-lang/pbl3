@@ -1,0 +1,402 @@
+@page "/luot-choi/{MaLuotChoi:int}/so-tay"
+@attribute [Authorize]
+@inherits TrangCoBan
+@inject GameService Game
+@inject GoiYDangCho GoiYDangCho
+@inject HopThoai HopThoai
+
+<PageTitle>Sổ tay điều tra – Hồ Sơ Mật</PageTitle>
+
+@* Rời trang trong ứng dụng (liên kết, Back, Đăng xuất) thì lưu ghi chú trước; tải lại hay đóng thẻ khi ghi chú chưa
+   lưu thì trình duyệt hỏi lại. *@
+<NavigationLock OnBeforeInternalNavigation="KhiSapRoiAsync" ConfirmExternalNavigation="@DaDoi" />
+
+<div class="dau-trang">
+    <div>
+        <h1>Sổ tay điều tra</h1>
+        @if (_soTay is not null)
+        {
+            <p class="ten-vu-an">@_tenVuAn</p>
+            <p class="chu-phu mb-0">
+                Manh mối: @_soTay.ManhMois.Count · Câu hỏi đã hỏi: @_soTay.SoCauHoiDaHoi ·
+                Gợi ý đã dùng: @_soTay.SoGoiYDaDung
+            </p>
+        }
+    </div>
+    <div class="nhom-nut">
+        <a class="btn btn-outline-secondary" href="@DuongDan.LuotChoi(MaLuotChoi)">← Hiện trường</a>
+        @if (_soTay is not null)
+        {
+            <button type="button" class="btn btn-outline-secondary" disabled="@(!CoTheXinGoiY)"
+                    @onclick="XinGoiYAsync">Gợi ý (còn @(_soTay.SoGoiYConLai))</button>
+            @if (DangDieuTra)
+            {
+                <a class="btn btn-primary" href="@DuongDan.KetLuan(MaLuotChoi)">Kết luận</a>
+            }
+            else
+            {
+                <button type="button" class="btn btn-primary" disabled>Kết luận</button>
+            }
+        }
+    </div>
+</div>
+
+<ThongDiep DangBan="DangBan" Loi="@Loi" ThongBao="@ThongBao" KhiDong="XoaThongDiep" />
+
+@if (_soTay is null)
+{
+    @if (DangBan)
+    {
+        <p class="chu-phu">Đang tải…</p>
+    }
+}
+else
+{
+    @if (!DangDieuTra)
+    {
+        <div class="alert alert-secondary da-ket-thuc" role="status">
+            <span>Lượt điều tra này đã kết thúc.</span>
+            @if (CoKetQua)
+            {
+                <a class="btn btn-sm btn-primary" href="@DuongDan.KetQua(MaLuotChoi)">Xem kết quả</a>
+            }
+        </div>
+    }
+    <div class="bo-cuc">
+        <section class="the">
+            <h2>Nghi phạm</h2>
+            @foreach (var nhanVat in _soTay.NhanVats)
+            {
+                <div class="the-trong nghi-pham" @key="nhanVat.MaNhanVat">
+                    <AnhDaiDien HoTen="@nhanVat.HoTen" Co="34" />
+                    <div class="ten">
+                        <div class="dam">@nhanVat.HoTen</div>
+                        <div class="chu-phu nho">@nhanVat.NgheNghiep</div>
+                    </div>
+                    @if (nhanVat.DaThamVan)
+                    {
+                        <span class="da-ghi-so-tay">✔ Đã thẩm vấn</span>
+                    }
+                    else
+                    {
+                        <span class="chu-phu nho">Chưa thẩm vấn</span>
+                    }
+                    @if (DangDieuTra)
+                    {
+                        <a class="btn btn-sm btn-outline-secondary"
+                           href="@DuongDan.ThamVan(MaLuotChoi, nhanVat.MaNhanVat)">Thẩm vấn</a>
+                    }
+                    else
+                    {
+                        <button type="button" class="btn btn-sm btn-outline-secondary" disabled>Thẩm vấn</button>
+                    }
+                </div>
+            }
+
+            <hr />
+            <h2>Manh mối đã thu</h2>
+            @if (_soTay.ManhMois.Count == 0)
+            {
+                <p class="chu-phu mb-0">Chưa có manh mối nào. Hãy xem xét hiện trường và thẩm vấn các nhân vật.</p>
+            }
+            @foreach (var nhom in NhomTheoLoai(_soTay.ManhMois))
+            {
+                <div class="nhom-manh-moi" @key="nhom.Key">
+                    <h3>@($"{HienThi.Chu(nhom.Key)} ({nhom.Count()})")</h3>
+                    @foreach (var manhMoi in nhom)
+                    {
+                        <article class="the-trong manh-moi" @key="manhMoi.MaManhMoi">
+                            <div class="dam">@manhMoi.TenManhMoi</div>
+                            <p class="van-ban my-1">@manhMoi.MoTa</p>
+                            <div class="chu-phu nho">@ChanManhMoi(manhMoi)</div>
+                        </article>
+                    }
+                </div>
+            }
+        </section>
+
+        <div class="cot-phai">
+            <section class="the">
+                <h2>Gợi ý của trợ lý</h2>
+                @if (_soTay.GoiYs.Count == 0)
+                {
+                    <p class="chu-phu mb-0">Chưa có gợi ý nào. Mỗi lượt gợi ý bị trừ @LuatChoi.PhatMoiGoiY điểm.</p>
+                }
+                @foreach (var goiY in _soTay.GoiYs)
+                {
+                    <div class="goi-y" @key="goiY.CapDo">
+                        <div class="so-goi-y">Gợi ý số @goiY.CapDo</div>
+                        <p class="van-ban mb-0">@goiY.NoiDung</p>
+                        @if (goiY.LaDuPhong)
+                        {
+                            <div class="du-phong">(gợi ý có sẵn – AI không khả dụng)</div>
+                        }
+                    </div>
+                }
+                @if (_dangChoGoiY)
+                {
+                    <div class="cho-goi-y" role="status">
+                        <span class="chu-phu">Trợ lý đang xem lại hồ sơ…</span>
+                        <div class="thanh-cho" aria-hidden="true"></div>
+                    </div>
+                }
+            </section>
+
+            <section class="the ghi-chu">
+                <h2 id="tieu-de-ghi-chu">Ghi chú của tôi</h2>
+                @* Ô chỉ có sau khi đã đọc ghi chú đã lưu: không thể gõ trước rồi bị bản cũ đè. *@
+                <textarea class="form-control" rows="12" aria-labelledby="tieu-de-ghi-chu"
+                          maxlength="@LuatChoi.DoDaiGhiChuToiDa"
+                          title="Lưu theo tài khoản của bạn; tự lưu khi rời sổ tay."
+                          @bind="_ghiChu" @bind:event="oninput" @bind:after="KhiGoGhiChu"></textarea>
+                @if (_loiGhiChu is not null)
+                {
+                    <p class="loi-ghi-chu" role="alert">@_loiGhiChu</p>
+                }
+                <div class="chan-ghi-chu">
+                    <span class="chu-phu" role="status">@TrangThaiGhiChu</span>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" disabled="@_dangLuu"
+                            @onclick="LuuNeuDoiAsync">Lưu ghi chú</button>
+                </div>
+            </section>
+        </div>
+    </div>
+}
+
+@code {
+    private static readonly TimeSpan ChoTuLuu = TimeSpan.FromSeconds(2);
+
+    [Parameter] public int MaLuotChoi { get; set; }
+
+    private int? _maLuotDaMo;
+    private Task _viecTai = Task.CompletedTask;
+    private SoTayDTO? _soTay;
+    private string _tenVuAn = "";
+    private string? _trangThai;
+    private bool _dangXacNhanGoiY;
+    private bool _dangChoGoiY;
+
+    private string _ghiChu = "";
+    private string _ghiChuDaLuu = "";
+    private bool _vuaLuu; // "Đã lưu" tới lần gõ tiếp theo
+    private bool _dangLuu;
+    private string? _loiGhiChu;
+    private Task<bool> _viecLuu = Task.FromResult(true);
+    private CancellationTokenSource? _henTuLuu;
+
+    private bool DangDieuTra => _trangThai == TrangThaiLuotChoi.DangChoi;
+
+    private bool CoKetQua => _trangThai is TrangThaiLuotChoi.Thang or TrangThaiLuotChoi.Thua;
+
+    private bool CoTheXinGoiY =>
+        DangDieuTra && _soTay is { SoGoiYConLai: > 0 } && !_dangChoGoiY && !_dangXacNhanGoiY && !DangBan;
+
+    // Bản desktop lưu "\r\n", trình duyệt gửi "\n": coi như nhau để không báo "Chưa lưu" hay lưu thừa.
+    private bool DaDoi => _ghiChu.Replace("\r\n", "\n") != _ghiChuDaLuu.Replace("\r\n", "\n");
+
+    private string TrangThaiGhiChu => _dangLuu ? "Đang lưu…" : DaDoi ? "Chưa lưu" : _vuaLuu ? "Đã lưu" : "";
+
+    // Trang còn mở và chưa bị dùng lại cho lượt khác: kết quả chờ được vẫn thuộc về trang.
+    private bool ConHienThi(int maLuot) => !DaRoi && maLuot == MaLuotChoi;
+
+    protected override Task OnParametersSetAsync()
+    {
+        if (MaLuotChoi == _maLuotDaMo)
+            return Task.CompletedTask;
+        // Mở lần đầu, hoặc trang được dùng lại cho lượt khác (NavigationLock đã lưu ghi chú lượt cũ): làm lại từ đầu.
+        _maLuotDaMo = MaLuotChoi;
+        HuyHenTuLuu();
+        _soTay = null;
+        _tenVuAn = _ghiChu = _ghiChuDaLuu = "";
+        _trangThai = _loiGhiChu = null;
+        _dangXacNhanGoiY = _vuaLuu = false;
+        XoaThongDiep();
+        return MoAsync();
+    }
+
+    private async Task MoAsync()
+    {
+        var maLuot = MaLuotChoi;
+        // Chụp TRƯỚC khi tải: gợi ý xin từ lần mở trước mà soạn xong trong lúc tải vẫn được chờ rồi tải lại.
+        var goiYDangSoan = GoiYDangCho.Lay(maLuot);
+        _dangChoGoiY = goiYDangSoan is not null; // khóa nút gợi ý ngay từ đầu
+        await _viecTai; // lần tải của lượt cũ còn chạy thì ChayAsync sẽ bỏ qua lần tải này
+        if (!ConHienThi(maLuot))
+            return;
+        await TaiAsync(maLuot);
+        if (goiYDangSoan is not null && ConHienThi(maLuot))
+            await ChoGoiYAsync(goiYDangSoan);
+    }
+
+    // Ghi chú chỉ đọc ở lần tải được đầu tiên: tải lại sau gợi ý không đè phần đang gõ.
+    private Task TaiAsync(int maLuot) => _viecTai = ChayAsync(async ct =>
+    {
+        var hienTruong = await Game.LayHienTruongAsync(maLuot, ct);
+        var soTay = await Game.LaySoTayAsync(maLuot, ct);
+        if (!ConHienThi(maLuot))
+            return;
+        if (_soTay is null)
+            _ghiChu = _ghiChuDaLuu = soTay.GhiChu;
+        _soTay = soTay;
+        _tenVuAn = hienTruong.TenVuAn;
+        _trangThai = hienTruong.LuotChoi.TrangThai;
+    });
+
+    private async Task XinGoiYAsync()
+    {
+        if (!CoTheXinGoiY)
+            return;
+        _dangXacNhanGoiY = true;
+        var maLuot = MaLuotChoi;
+        var conLai = _soTay!.SoGoiYConLai;
+        var noiDung =
+            $"Dùng một lượt gợi ý sẽ bị trừ {LuatChoi.PhatMoiGoiY} điểm và không hoàn lại (còn {conLai} lượt).";
+        if (conLai == 1)
+            noiDung += "\nĐây là gợi ý cuối cùng: trợ lý có thể trao thêm một manh mối bạn còn thiếu.";
+        var dongY = await HopThoai.XacNhanAsync(noiDung + "\nBạn muốn dùng gợi ý chứ?", "Xin gợi ý", "Dùng gợi ý");
+        if (!ConHienThi(maLuot))
+            return;
+        _dangXacNhanGoiY = false;
+        if (dongY)
+            await ChoGoiYAsync(GoiYDangCho.YeuCau(maLuot));
+    }
+
+    // Không hủy được (lượt gợi ý đã bị trừ; BLL vẫn lưu gợi ý khi người chơi rời trang). Xong thì tải lại sổ tay, kể cả
+    // khi lỗi, vì lượt có thể đã bị trừ.
+    private async Task ChoGoiYAsync(Task<GoiYDTO> viec)
+    {
+        var maLuot = MaLuotChoi;
+        _dangChoGoiY = true;
+        StateHasChanged();
+        GoiYDTO? goiY = null;
+        Exception? loi = null;
+        try
+        {
+            goiY = await viec;
+        }
+        catch (Exception ex)
+        {
+            loi = ex;
+        }
+        if (!ConHienThi(maLuot))
+            return;
+        _dangChoGoiY = false;
+        await TaiAsync(maLuot);
+        if (!ConHienThi(maLuot))
+            return;
+        // Sau ChayAsync, vì nó xóa thông báo cũ khi bắt đầu.
+        if (loi is not null)
+            Loi = MoTaLoi(loi);
+        else if (goiY?.ManhMoiMoi is { } manhMoi)
+            ThongBao = $"Trợ lý đã thêm manh mối vào sổ tay: {manhMoi.TenManhMoi}";
+    }
+
+    // Mỗi lần gõ hẹn lại việc tự lưu từ đầu.
+    private void KhiGoGhiChu()
+    {
+        _vuaLuu = false;
+        HuyHenTuLuu();
+        _henTuLuu = new CancellationTokenSource();
+        _ = TuLuuAsync(_henTuLuu.Token);
+    }
+
+    private async Task TuLuuAsync(CancellationToken ct)
+    {
+        try
+        {
+            await Task.Delay(ChoTuLuu, ct);
+        }
+        catch (OperationCanceledException)
+        {
+            return; // gõ tiếp hoặc rời trang
+        }
+        await LuuNeuDoiAsync();
+    }
+
+    private void HuyHenTuLuu()
+    {
+        _henTuLuu?.Cancel();
+        _henTuLuu?.Dispose();
+        _henTuLuu = null;
+    }
+
+    // Mỗi lúc một lần lưu: lần sau chờ lần trước xong mới so lại, nên bản mới nhất luôn được ghi sau cùng.
+    // false: lưu lỗi (_loiGhiChu).
+    private Task<bool> LuuNeuDoiAsync() => _viecLuu = LuuSauAsync(_viecLuu);
+
+    private async Task<bool> LuuSauAsync(Task truoc)
+    {
+        await truoc;
+        if (DaRoi || !DaDoi)
+            return true;
+        var maLuot = MaLuotChoi;
+        var noiDung = _ghiChu;
+        _dangLuu = true;
+        StateHasChanged();
+        try
+        {
+            // Không theo KhiRoiTrang: rời trang giữa chừng thì vẫn lưu cho xong.
+            await Game.LuuGhiChuAsync(maLuot, noiDung, CancellationToken.None);
+            if (ConHienThi(maLuot))
+            {
+                _ghiChuDaLuu = noiDung;
+                _vuaLuu = true;
+                _loiGhiChu = null;
+            }
+            return true;
+        }
+        catch (Exception ex)
+        {
+            if (ConHienThi(maLuot))
+                _loiGhiChu = $"Không lưu được ghi chú: {MoTaLoi(ex)}";
+            return false;
+        }
+        finally
+        {
+            if (!DaRoi)
+            {
+                _dangLuu = false;
+                StateHasChanged();
+            }
+        }
+    }
+
+    private async Task KhiSapRoiAsync(LocationChangingContext nguCanh)
+    {
+        if (!await LuuNeuDoiAsync() && !DaRoi
+            && !await HopThoai.XacNhanAsync($"{_loiGhiChu}\nVẫn rời sổ tay và bỏ phần ghi chú chưa lưu?", "Ghi chú",
+                "Rời đi", nguyHiem: true))
+            nguCanh.PreventNavigation();
+    }
+
+    // Rời trang không qua NavigationLock (đóng thẻ, tải lại, mạch ngắt hẳn) khi ghi chú chưa lưu: cố lưu lần cuối.
+    protected override void KhiRoi()
+    {
+        HuyHenTuLuu();
+        if (DaDoi)
+            _ = LuuLanCuoiAsync(_viecLuu, MaLuotChoi, _ghiChu);
+    }
+
+    // Sau lần lưu đang chạy, để bản cũ không ghi đè bản mới. Trang đã đóng: lỗi lạ chỉ được ghi nhật ký.
+    private async Task LuuLanCuoiAsync(Task truoc, int maLuot, string noiDung)
+    {
+        try
+        {
+            await truoc;
+            await Game.LuuGhiChuAsync(maLuot, noiDung, CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            _ = MoTaLoi(ex);
+        }
+    }
+
+    // Theo thứ tự LoaiManhMoi.TatCa, loại lạ xếp cuối; trong nhóm giữ thứ tự thời gian thu.
+    private static IEnumerable<IGrouping<string, ManhMoiDaThuDTO>> NhomTheoLoai(List<ManhMoiDaThuDTO> manhMois)
+        => manhMois.GroupBy(m => m.Loai).OrderBy(nhom => LoaiManhMoi.TatCa.TakeWhile(loai => loai != nhom.Key).Count());
+
+    // "Thẩm vấn · Phạm Văn Lộc · 15/12 14:05", bỏ tên nguồn khi trống.
+    private static string ChanManhMoi(ManhMoiDaThuDTO m)
+        => string.Join(" · ", new[] { HienThi.Chu(m.NguonThu), m.TenNguon, m.ThoiGian.ToString("dd/MM HH:mm") }
+            .Where(s => !string.IsNullOrWhiteSpace(s)));
+}

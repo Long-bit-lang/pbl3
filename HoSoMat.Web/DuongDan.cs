@@ -9,6 +9,15 @@ public static class DuongDan
     public const string DangXuat = TaiKhoan + "/dang-xuat";
     public const string Loi = "/loi";
 
+    public const string SanhVuAn = "/";
+    public const string LichSu = "/lich-su";
+
+    public static string LuotChoi(int maLuotChoi) => $"/luot-choi/{maLuotChoi}";
+    public static string SoTay(int maLuotChoi) => $"/luot-choi/{maLuotChoi}/so-tay";
+    public static string KetLuan(int maLuotChoi) => $"/luot-choi/{maLuotChoi}/ket-luan";
+    public static string KetQua(int maLuotChoi) => $"/luot-choi/{maLuotChoi}/ket-qua";
+    public static string ThamVan(int maLuotChoi, int maNhanVat) => $"/luot-choi/{maLuotChoi}/tham-van/{maNhanVat}";
+
     /// <summary>
     /// Địa chỉ quay lại sau khi đăng nhập: chỉ nhận đường dẫn nội bộ ("/..."), chặn chuyển hướng mở sang trang khác
     /// ("//ten-mien", "/\ten-mien", "https://...", hay "/&lt;tab&gt;/ten-mien" mà trình duyệt bỏ ký tự điều khiển

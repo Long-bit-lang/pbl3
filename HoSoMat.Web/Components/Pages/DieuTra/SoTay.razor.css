@@ -1,0 +1,115 @@
+.ten-vu-an {
+    font-family: var(--chu-serif);
+    font-size: 1.15rem;
+    margin-bottom: .25rem;
+    overflow-wrap: anywhere;
+}
+
+.da-ket-thuc {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem 1rem;
+}
+
+/* Nghi phạm và manh mối | gợi ý và ghi chú; màn hình hẹp xếp chồng. */
+.bo-cuc {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 330px;
+    gap: 1rem;
+    align-items: start;
+}
+
+.cot-phai {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    min-width: 0;
+}
+
+.the h2 {
+    font-size: 1.15rem;
+    margin-bottom: .75rem;
+}
+
+.dam {
+    font-weight: 600;
+}
+
+.nho {
+    font-size: .8rem;
+}
+
+.nghi-pham {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem .75rem;
+    margin-bottom: .5rem;
+}
+
+.nghi-pham .ten {
+    flex: 1 1 8rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.nhom-manh-moi h3 {
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--mau-nhan-chu);
+    margin: 1rem 0 .5rem;
+}
+
+.manh-moi {
+    margin-bottom: .5rem;
+    overflow-wrap: anywhere;
+}
+
+.goi-y {
+    padding: .5rem .75rem;
+    margin-bottom: .5rem;
+    border-radius: .375rem;
+    background: var(--nen-canh-bao);
+}
+
+.so-goi-y {
+    font-size: .8rem;
+    font-weight: 600;
+    color: var(--mau-nhan-chu);
+}
+
+.du-phong {
+    font-size: .75rem;
+    color: var(--mau-canh-bao);
+}
+
+.cho-goi-y {
+    margin-top: .5rem;
+}
+
+.ghi-chu textarea {
+    min-height: 14rem;
+    resize: vertical;
+}
+
+.loi-ghi-chu {
+    margin: .5rem 0 0;
+    color: var(--mau-loi);
+    font-size: .875rem;
+}
+
+.chan-ghi-chu {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem;
+    margin-top: .5rem;
+}
+
+@media (max-width: 800px) {
+    .bo-cuc {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}

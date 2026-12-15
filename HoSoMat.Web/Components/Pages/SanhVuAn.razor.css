@@ -1,0 +1,42 @@
+.danh-sach {
+    display: grid;
+    gap: 1rem;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+}
+
+.the-vu-an {
+    display: flex;
+    flex-direction: column;
+    border-left: 4px solid var(--mau-dau-moc);
+}
+
+.the-vu-an h2 {
+    font-size: 1.2rem;
+    margin: 0;
+}
+
+.hang {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: .75rem;
+    margin-bottom: .5rem;
+}
+
+.sao {
+    color: var(--mau-nhan-chu);
+    letter-spacing: .1em;
+}
+
+/* Tóm tắt dài: tối đa 4 dòng, xem đủ khi rê chuột (title). */
+.tom-tat {
+    display: -webkit-box;
+    -webkit-line-clamp: 4;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    margin-bottom: .5rem;
+}
+
+.ghi-chu {
+    font-size: .75rem;
+}

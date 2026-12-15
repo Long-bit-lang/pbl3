@@ -1,0 +1,418 @@
+@page "/luot-choi/{MaLuotChoi:int}"
+@attribute [Authorize]
+@inherits TrangCoBan
+@inject GameService Game
+@inject HopThoai HopThoai
+
+<PageTitle>Hiện trường – Hồ Sơ Mật</PageTitle>
+
+<div class="dau-trang">
+    <div class="tieu-de">
+        <h1 title="@(_hienTruong?.TenVuAn)">@(_hienTruong?.TenVuAn ?? "Hiện trường")</h1>
+        @if (_hienTruong is not null)
+        {
+            <p class="chu-phu mb-0">
+                Manh mối đã thu: @_hienTruong.SoManhMoiDaThu · Gợi ý còn lại: @_hienTruong.SoGoiYConLai
+            </p>
+        }
+    </div>
+    @if (_hienTruong is not null)
+    {
+        <div class="nhom-nut">
+            <DongHo BatDau="_hienTruong.LuotChoi.BatDau" KetThuc="_hienTruong.LuotChoi.KetThuc"
+                    DangChay="DangDieuTra" />
+            @if (DangDieuTra)
+            {
+                <a class="btn btn-outline-secondary" href="@DuongDan.SoTay(MaLuotChoi)">Sổ tay</a>
+                <a class="btn btn-primary" href="@DuongDan.KetLuan(MaLuotChoi)">Kết luận</a>
+            }
+            else
+            {
+                <button type="button" class="btn btn-outline-secondary" disabled>Sổ tay</button>
+                <button type="button" class="btn btn-primary" disabled>Kết luận</button>
+            }
+            <button type="button" class="btn btn-outline-danger" disabled="@(!DangDieuTra || DangBan || _dangXacNhan)"
+                    @onclick="BoCuocAsync">Bỏ cuộc</button>
+            @if (CoKetQua)
+            {
+                <a class="btn btn-primary" href="@DuongDan.KetQua(MaLuotChoi)">Xem kết quả</a>
+            }
+        </div>
+    }
+</div>
+
+<ThongDiep DangBan="DangBan" Loi="@Loi" ThongBao="@ThongBao" KhiDong="XoaThongDiep" />
+
+@if (_hienTruong is { } hienTruong)
+{
+    @if (!DangDieuTra)
+    {
+        <div class="alert alert-secondary da-ket-thuc" role="status">
+            <span>Lượt điều tra này đã kết thúc.</span>
+            <span class="huy-hieu @LopTrangThai(hienTruong.LuotChoi.TrangThai)">
+                @HienThi.Chu(hienTruong.LuotChoi.TrangThai)
+            </span>
+        </div>
+    }
+
+    <div role="status">
+        @if (_thongBaoManhMoi is not null)
+        {
+            <div class="bao-manh-moi">
+                <svg width="20" height="20" viewBox="0 0 16 16" aria-hidden="true">
+                    <circle cx="6.5" cy="6.5" r="4.75" fill="none" stroke="currentColor" stroke-width="1.5" />
+                    <path d="m10 10 4.5 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+                </svg>
+                <span class="flex-grow-1">@_thongBaoManhMoi</span>
+                @if (DangDieuTra)
+                {
+                    <a class="btn btn-link p-0" href="@DuongDan.SoTay(MaLuotChoi)">Mở sổ tay</a>
+                }
+                else
+                {
+                    <button type="button" class="btn btn-link p-0" disabled>Mở sổ tay</button>
+                }
+                <button type="button" class="btn btn-link p-0" @onclick="() => _thongBaoManhMoi = null">Đóng</button>
+            </div>
+        }
+    </div>
+
+    <details class="the boi-canh" open="@_moBoiCanh">
+        <summary>Bối cảnh vụ án</summary>
+        <div class="noi-dung-boi-canh">
+            @if (!string.IsNullOrWhiteSpace(hienTruong.TomTat))
+            {
+                <p class="tom-tat van-ban">@hienTruong.TomTat</p>
+            }
+            <p class="van-ban mb-0">@hienTruong.BoiCanh</p>
+        </div>
+    </details>
+
+    <div class="khu-dieu-tra">
+        <section class="the">
+            <h2 class="tieu-de-cot">Địa điểm</h2>
+            @if (hienTruong.DiaDiems.Count == 0)
+            {
+                <p class="chu-phu mb-0">Chưa có địa điểm nào.</p>
+            }
+            else
+            {
+                <ul class="ds ds-dia-diem">
+                    @foreach (var diaDiem in hienTruong.DiaDiems)
+                    {
+                        <li @key="diaDiem.MaDiaDiem">
+                            <button type="button" class="dia-diem"
+                                    aria-current="@(diaDiem.MaDiaDiem == _maDiaDiem ? "true" : null)"
+                                    @onclick="() => ChonDiaDiem(diaDiem.MaDiaDiem)">
+                                <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+                                    <path d="M8 15s5-4.6 5-8.5a5 5 0 0 0-10 0C3 10.4 8 15 8 15z" fill="none"
+                                          stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" />
+                                    <circle cx="8" cy="6.5" r="1.75" fill="currentColor" />
+                                </svg>
+                                <span>@diaDiem.TenDiaDiem</span>
+                            </button>
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+
+        <section class="the">
+            @if (DiaDiemDangXem is { } diaDiemDangXem)
+            {
+                <h2 class="ten-dia-diem" tabindex="-1" @ref="_tieuDeDiaDiem">@diaDiemDangXem.TenDiaDiem</h2>
+                @if (!string.IsNullOrWhiteSpace(diaDiemDangXem.MoTa))
+                {
+                    <p class="chu-phu van-ban mb-0">@diaDiemDangXem.MoTa</p>
+                }
+                <hr />
+                @if (_vatThes is { Count: 0 })
+                {
+                    <p class="chu-phu mb-0">Chưa có gì đáng chú ý ở đây.</p>
+                }
+                else if (_vatThes is not null)
+                {
+                    <ul class="ds">
+                        @foreach (var vatThe in _vatThes)
+                        {
+                            <li @key="vatThe.MaManhMoi"
+                                class="the-trong vat-the @(vatThe.MaManhMoi == _maVuaThu ? "vua-thu" : null)">
+                                <div>
+                                    <h3 class="ten-muc">@vatThe.Ten</h3>
+                                    <div class="chu-phu nho">@HienThi.Chu(vatThe.Loai)</div>
+                                    @if (!string.IsNullOrWhiteSpace(vatThe.MoTa))
+                                    {
+                                        <p class="van-ban mo-ta">@vatThe.MoTa</p>
+                                    }
+                                    @if (vatThe.DaThuThap)
+                                    {
+                                        <div class="da-ghi-so-tay mt-1">✔ Đã ghi vào sổ tay</div>
+                                    }
+                                </div>
+                                @if (!vatThe.DaThuThap)
+                                {
+                                    <button type="button" class="btn btn-sm btn-outline-secondary"
+                                            disabled="@(!DangDieuTra || DangBan)"
+                                            @onclick="() => XemXetAsync(vatThe)">Xem xét</button>
+                                }
+                            </li>
+                        }
+                    </ul>
+                }
+            }
+            else
+            {
+                <p class="trong mb-0">Chọn một địa điểm bên trái để khám phá.</p>
+            }
+        </section>
+
+        <section class="the">
+            <h2 class="tieu-de-cot">Nhân vật</h2>
+            @if (hienTruong.NhanVats.Count == 0)
+            {
+                <p class="chu-phu mb-0">Chưa có nhân vật nào.</p>
+            }
+            else
+            {
+                <ul class="ds">
+                    @foreach (var nhanVat in hienTruong.NhanVats)
+                    {
+                        <li class="the-trong" @key="nhanVat.MaNhanVat">
+                            <div class="nhan-vat">
+                                <AnhDaiDien HoTen="@nhanVat.HoTen" Co="40" />
+                                <div>
+                                    <h3 class="ten-muc">@nhanVat.HoTen</h3>
+                                    <div class="chu-phu nho">@HienThi.MoTaNgan(nhanVat)</div>
+                                    @if (!string.IsNullOrWhiteSpace(nhanVat.QuanHeNanNhan))
+                                    {
+                                        <div class="chu-phu nho">@nhanVat.QuanHeNanNhan</div>
+                                    }
+                                </div>
+                            </div>
+                            @if (nhanVat.LaNanNhan)
+                            {
+                                <div class="nan-nhan">Nạn nhân</div>
+                            }
+                            else
+                            {
+                                @if (nhanVat.DaThamVan)
+                                {
+                                    <div class="thai-do">
+                                        <div class="chi-so tin-tuong" role="meter" title="Độ tin tưởng"
+                                             aria-valuemin="0" aria-valuemax="100" aria-valuenow="@nhanVat.DoTinTuong">
+                                            <span style="width: @(nhanVat.DoTinTuong)%"></span>
+                                        </div>
+                                        <div class="chi-so cang-thang" role="meter" title="Độ căng thẳng"
+                                             aria-valuemin="0" aria-valuemax="100" aria-valuenow="@nhanVat.DoCangThang">
+                                            <span style="width: @(nhanVat.DoCangThang)%"></span>
+                                        </div>
+                                    </div>
+                                }
+                                <div class="tham-van">
+                                    @if (nhanVat.DaThamVan)
+                                    {
+                                        <span class="da-ghi-so-tay">✔ Đã thẩm vấn</span>
+                                    }
+                                    @if (DangDieuTra)
+                                    {
+                                        <a class="btn btn-sm btn-outline-secondary"
+                                           href="@DuongDan.ThamVan(MaLuotChoi, nhanVat.MaNhanVat)">Thẩm vấn</a>
+                                    }
+                                    else
+                                    {
+                                        <button type="button" class="btn btn-sm btn-outline-secondary"
+                                                disabled>Thẩm vấn</button>
+                                    }
+                                </div>
+                            }
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+    </div>
+}
+else if (DangBan)
+{
+    <p class="chu-phu">Đang tải…</p>
+}
+else
+{
+    <p><a class="btn btn-outline-secondary" href="@DuongDan.SanhVuAn">Về sảnh vụ án</a></p>
+}
+
+@code {
+    private HienTruongDTO? _hienTruong;
+    private int? _maLuotDaTai;
+    private int? _maDiaDiem; // địa điểm đang hiển thị
+    private List<VatTheDTO>? _vatThes; // null khi chưa tải xong: chưa hiện "Chưa có gì đáng chú ý ở đây."
+    private int? _maVuaThu;
+    private string? _thongBaoManhMoi;
+    private bool _moBoiCanh;
+    private bool _dangXacNhan; // hộp thoại "Bỏ cuộc" đang mở
+    private int? _tieuDiemVe; // địa điểm người chơi vừa bấm: đặt tiêu điểm khi nó hiện ra
+    private ElementReference _tieuDeDiaDiem;
+
+    [Parameter] public int MaLuotChoi { get; set; }
+
+    /// <summary>
+    /// Địa điểm đang xem, giữ trên URL để quay lại đúng chỗ. Nhận chuỗi: giá trị sửa tay không phải số chỉ làm mở địa
+    /// điểm đầu tiên, không làm hỏng trang.
+    /// </summary>
+    [SupplyParameterFromQuery(Name = "dia-diem")] public string? DiaDiem { get; set; }
+
+    private bool DangDieuTra => _hienTruong?.LuotChoi.TrangThai == TrangThaiLuotChoi.DangChoi;
+
+    private bool CoKetQua => _hienTruong?.LuotChoi.TrangThai is TrangThaiLuotChoi.Thang or TrangThaiLuotChoi.Thua;
+
+    private DiaDiemDTO? DiaDiemDangXem => _hienTruong?.DiaDiems.Find(d => d.MaDiaDiem == _maDiaDiem);
+
+    protected override Task OnParametersSetAsync() => DongBoAsync();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // Đổi URL làm trình duyệt cuộn về đầu trang: đưa địa điểm vừa chọn trở lại tầm nhìn (cả trình đọc màn hình).
+        if (_tieuDiemVe is null || _tieuDiemVe != _maDiaDiem || DaRoi)
+            return;
+        _tieuDiemVe = null;
+        try
+        {
+            await _tieuDeDiaDiem.FocusAsync();
+        }
+        catch (JSDisconnectedException)
+        {
+            // Mạch đã ngắt: không còn gì để đặt tiêu điểm.
+        }
+    }
+
+    /// <summary>
+    /// Đưa trang về đúng lượt chơi và địa điểm trên URL (Blazor dùng lại trang khi chỉ URL đổi). Gặp lúc đang bận thì
+    /// thôi: thao tác đang chạy gọi lại hàm này khi xong.
+    /// </summary>
+    private async Task DongBoAsync()
+    {
+        while (!DangBan && !DaRoi)
+        {
+            Task<bool> viec;
+            if (_maLuotDaTai != MaLuotChoi)
+                viec = TaiLuotChoiAsync();
+            else if (DiaDiemCanXem() is { } diaDiem && diaDiem.MaDiaDiem != _maDiaDiem)
+                viec = ChayAsync(ct => KhamPhaAsync(diaDiem.MaDiaDiem, ct));
+            else
+                return;
+            if (!await viec)
+                return;
+        }
+    }
+
+    // Lượt chơi khác (lần đầu mở, hoặc URL đổi sang lượt khác trên cùng trang): bỏ trạng thái của lượt cũ rồi tải mới.
+    private Task<bool> TaiLuotChoiAsync()
+    {
+        var maLuot = MaLuotChoi;
+        _maLuotDaTai = maLuot;
+        _hienTruong = null;
+        _vatThes = null;
+        _maDiaDiem = _maVuaThu = _tieuDiemVe = null;
+        _thongBaoManhMoi = null;
+        return ChayAsync(async ct =>
+        {
+            var hienTruong = await Game.LayHienTruongAsync(maLuot, ct);
+            // Lần đầu vào vụ án thì mở sẵn bối cảnh.
+            _moBoiCanh = hienTruong.SoManhMoiDaThu == 0 && !hienTruong.NhanVats.Any(n => n.DaThamVan);
+            _hienTruong = hienTruong;
+        });
+    }
+
+    // Địa điểm trên URL nếu có trong vụ án, không thì địa điểm đầu tiên.
+    private DiaDiemDTO? DiaDiemCanXem()
+    {
+        var diaDiems = _hienTruong?.DiaDiems;
+        if (diaDiems is null)
+            return null;
+        var theoUrl = int.TryParse(DiaDiem, out var ma) ? diaDiems.Find(d => d.MaDiaDiem == ma) : null;
+        return theoUrl ?? diaDiems.FirstOrDefault();
+    }
+
+    private void ChonDiaDiem(int maDiaDiem)
+    {
+        if (maDiaDiem == DiaDiemCanXem()?.MaDiaDiem)
+            return;
+        _tieuDiemVe = maDiaDiem;
+        // Thay mục lịch sử: Back rời hiện trường chứ không lùi qua từng địa điểm đã xem.
+        Nav.NavigateTo(Nav.GetUriWithQueryParameter("dia-diem", maDiaDiem), replace: true);
+    }
+
+    private async Task KhamPhaAsync(int maDiaDiem, CancellationToken ct)
+    {
+        _maDiaDiem = maDiaDiem;
+        _vatThes = null;
+        _maVuaThu = null;
+        _vatThes = (await Game.KhamPhaDiaDiemAsync(MaLuotChoi, maDiaDiem, ct)).VatThes;
+    }
+
+    // Đọc lại tiến độ, trạng thái lượt chơi và các vật của địa điểm đang xem (bối cảnh giữ nguyên lúc mở hay đóng).
+    private async Task TaiLaiAsync(CancellationToken ct)
+    {
+        _hienTruong = await Game.LayHienTruongAsync(MaLuotChoi, ct);
+        if (_maDiaDiem is int maDiaDiem)
+            _vatThes = (await Game.KhamPhaDiaDiemAsync(MaLuotChoi, maDiaDiem, ct)).VatThes;
+    }
+
+    // Thao tác vừa lỗi có thể vì lượt chơi đã kết thúc, hay vật đã được thu, ở thẻ khác: tải lại để các nút đúng trạng
+    // thái, giữ nguyên dòng lỗi.
+    private async Task TaiLaiSauLoiAsync()
+    {
+        if (DaRoi)
+            return;
+        var loi = Loi;
+        if (await ChayAsync(TaiLaiAsync))
+            Loi = loi;
+    }
+
+    private async Task XemXetAsync(VatTheDTO vatThe)
+    {
+        if (DangBan || _hienTruong is null || !DangDieuTra || vatThe.DaThuThap)
+            return;
+        var soTruoc = _hienTruong.SoManhMoiDaThu;
+        var xong = await ChayAsync(async ct =>
+        {
+            var manhMoi = await Game.ThuThapManhMoiAsync(MaLuotChoi, vatThe.MaManhMoi, ct);
+            // Đếm lại thay vì tự cộng: manh mối có thể đã có từ trước (thu ở thẻ khác, hay gợi ý cuối đã trao).
+            await TaiLaiAsync(ct);
+            _maVuaThu = vatThe.MaManhMoi;
+            if (_hienTruong?.SoManhMoiDaThu > soTruoc)
+                _thongBaoManhMoi = $"Manh mối mới! Đã thêm vào sổ tay: {manhMoi.TenManhMoi}";
+        });
+        if (!xong)
+            await TaiLaiSauLoiAsync();
+        await DongBoAsync();
+    }
+
+    private async Task BoCuocAsync()
+    {
+        if (DangBan || _dangXacNhan || !DangDieuTra)
+            return;
+        _dangXacNhan = true;
+        var dongY = await HopThoai.XacNhanAsync(
+            "Bỏ cuộc sẽ kết thúc lượt điều tra này: không tính điểm và không thể tiếp tục.\nBạn chắc chắn chứ?",
+            "Bỏ cuộc", "Bỏ cuộc", nguyHiem: true);
+        _dangXacNhan = false;
+        if (!dongY || DaRoi)
+            return;
+        if (await ChayAsync(ct => Game.BoCuocAsync(MaLuotChoi, ct)))
+        {
+            // Thay mục lịch sử: Back không quay lại lượt chơi vừa bỏ.
+            DiToi(DuongDan.SanhVuAn, thayThe: true);
+            return;
+        }
+        await TaiLaiSauLoiAsync();
+        await DongBoAsync();
+    }
+
+    private static string? LopTrangThai(string trangThai) => trangThai switch
+    {
+        TrangThaiLuotChoi.Thang => "thanh-cong",
+        TrangThaiLuotChoi.Thua => "loi",
+        _ => null,
+    };
+}

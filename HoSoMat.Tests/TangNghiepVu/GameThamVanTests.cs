@@ -237,6 +237,30 @@ public sealed class GameThamVanTests : IDisposable
         Assert.Equal(new[] { NguoiGuiTinNhan.NguoiChoi }, NguoiGui());
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ThamVan_RoiTrangNgaySauKhiNhanVatTraLoiXong_VanLuuCauTraLoiVaManhMoi(bool kemBangChungDung)
+    {
+        // Agent vừa trả lời xong thì người chơi rời trang (token bị hủy trước bước lưu).
+        var luot = await BatDau(Ma.M1);
+        using var cts = new CancellationTokenSource();
+        _mt.Npc.XuLy = (_, _) =>
+        {
+            cts.Cancel();
+            return Task.FromResult(new PhanHoiNpcDTO { NoiDung = "Tôi ở dưới bếp suốt." });
+        };
+
+        var kq = await _mt.Game.ThamVanAsync(luot, Ma.Trang, "Tách trà này ai mang lên?",
+            kemBangChungDung ? Ma.M1 : null, null, cts.Token);
+
+        Assert.Equal(("Tôi ở dưới bếp suốt.", false), (kq.NoiDung, kq.LaDuPhong));
+        Assert.Equal(new[] { NguoiGuiTinNhan.NguoiChoi, NguoiGuiTinNhan.NPC }, NguoiGui());
+        // Đối chất đúng: manh mối lời khai (M3) do hệ thống tự ghi cũng không bị bỏ.
+        int[] manhMoiMoi = kemBangChungDung ? [Ma.M3] : [];
+        Assert.Equal(manhMoiMoi, kq.ManhMoiMoi.Select(m => m.MaManhMoi));
+    }
+
     [Fact]
     public async Task TC13_HetHanMuc_DungCauDuPhongVaThongBao()
     {

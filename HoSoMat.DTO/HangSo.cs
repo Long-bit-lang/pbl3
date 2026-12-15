@@ -118,6 +118,8 @@ public static class LuatChoi
     /// <summary>Độ tin tưởng tối thiểu để nhân vật tự khai manh mối lời khai của mình.</summary>
     public const int NguongTinTuongTietLo = 60;
     public const int DoDaiLapLuanToiThieu = 30;
+    /// <summary>Độ dài tối đa của lập luận kết luận, để hồ sơ gửi agent thẩm phán không quá lớn.</summary>
+    public const int DoDaiLapLuanToiDa = 4000;
     public const int DoDaiCauHoiToiDa = 1000;
     /// <summary>Độ dài tối đa của ghi chú riêng trong sổ tay (mỗi lượt chơi).</summary>
     public const int DoDaiGhiChuToiDa = 10000;

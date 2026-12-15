@@ -1,0 +1,187 @@
+@page "/lich-su"
+@attribute [Authorize]
+@inherits TrangCoBan
+@inject GameService Game
+@inject PhienLamViec Phien
+
+<PageTitle>Lịch sử & xếp hạng – Hồ Sơ Mật</PageTitle>
+
+<div class="dau-trang">
+    <h1 id="tieu-de-trang">Lịch sử & xếp hạng</h1>
+    <button type="button" class="btn btn-outline-secondary" disabled="@DangBan" @onclick="TaiLaiAsync">Tải lại</button>
+</div>
+
+<ThongDiep DangBan="DangBan" Loi="@Loi" ThongBao="@ThongBao" KhiDong="XoaThongDiep" />
+
+@* Mẫu thẻ ARIA: chỉ thẻ đang chọn nằm trong thứ tự phím Tab, mũi tên trái/phải chuyển thẻ. *@
+<div class="thanh-the" role="tablist" aria-labelledby="tieu-de-trang" @onkeydown="KhiBamPhimThe">
+    <button type="button" role="tab" id="the-lich-su" aria-controls="khung-lich-su"
+            aria-selected="@(XemXepHang ? "false" : "true")" tabindex="@(XemXepHang ? "-1" : "0")"
+            @ref="_nutLichSu" @onclick="() => ChonThe(false)">Lịch sử của tôi</button>
+    <button type="button" role="tab" id="the-xep-hang" aria-controls="khung-xep-hang"
+            aria-selected="@(XemXepHang ? "true" : "false")" tabindex="@(XemXepHang ? "0" : "-1")"
+            @ref="_nutXepHang" @onclick="() => ChonThe(true)">Bảng xếp hạng</button>
+</div>
+
+<div role="tabpanel" id="khung-lich-su" aria-labelledby="the-lich-su" tabindex="0" hidden="@XemXepHang">
+    @if (_luots is null)
+    {
+        @if (DangBan)
+        {
+            <p class="chu-phu">Đang tải…</p>
+        }
+    }
+    else if (_luots.Count == 0)
+    {
+        <p class="the trong">Chưa có lượt điều tra nào. Hãy chọn một vụ án ở <a href="@DuongDan.SanhVuAn">sảnh</a>.</p>
+    }
+    else
+    {
+        <div class="the table-responsive">
+            <table class="table table-striped align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th scope="col">Vụ án</th>
+                        <th scope="col">Bắt đầu</th>
+                        <th scope="col">Kết thúc</th>
+                        <th scope="col">Trạng thái</th>
+                        <th scope="col" class="so">Điểm</th>
+                        <th scope="col"><span class="visually-hidden">Thao tác</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var luot in _luots)
+                    {
+                        <tr @key="luot.MaLuotChoi">
+                            <td class="ten">@luot.TenVuAn</td>
+                            <td class="ngay">@luot.BatDau.ToString(DinhDangNgayGio)</td>
+                            <td class="ngay">@(luot.KetThuc?.ToString(DinhDangNgayGio))</td>
+                            <td><span class="huy-hieu @LopTrangThai(luot.TrangThai)">@HienThi.Chu(luot.TrangThai)</span></td>
+                            <td class="so">@(luot.Diem?.ToString() ?? HienThi.KhongCo)</td>
+                            <td class="thao-tac">
+                                @if (luot.TrangThai is TrangThaiLuotChoi.Thang or TrangThaiLuotChoi.Thua)
+                                {
+                                    <a href="@DuongDan.KetQua(luot.MaLuotChoi)">Xem kết quả</a>
+                                }
+                                else if (luot.TrangThai == TrangThaiLuotChoi.DangChoi)
+                                {
+                                    <a href="@DuongDan.LuotChoi(luot.MaLuotChoi)">Tiếp tục</a>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+<div role="tabpanel" id="khung-xep-hang" aria-labelledby="the-xep-hang" tabindex="0" hidden="@(!XemXepHang)">
+    <p class="chu-phu">Tổng điểm và số vụ đã phá chỉ tính lượt kết luận đầu tiên của mỗi vụ án (chơi lại không cộng thêm); lượt chơi thử của tác giả không được tính.</p>
+    @if (_hangs is null)
+    {
+        @if (DangBan)
+        {
+            <p class="chu-phu">Đang tải…</p>
+        }
+    }
+    else if (_hangs.Count == 0)
+    {
+        <p class="the trong">Chưa có dữ liệu xếp hạng.</p>
+    }
+    else
+    {
+        <div class="the table-responsive">
+            <table class="table table-striped align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th scope="col">Hạng</th>
+                        <th scope="col">Thám tử</th>
+                        <th scope="col" class="so">Số vụ đã phá</th>
+                        <th scope="col" class="so">Số lượt chơi</th>
+                        <th scope="col" class="so">Tổng điểm</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var dong in _hangs)
+                    {
+                        var laToi = dong.MaTaiKhoan == Phien.NguoiDung?.MaTaiKhoan;
+                        <tr @key="dong.MaTaiKhoan" class="@(laToi ? "cua-toi" : null)" aria-current="@(laToi ? "true" : null)">
+                            <td>@dong.Hang</td>
+                            <td class="ten">@dong.HoTen</td>
+                            <td class="so">@dong.SoVuDaPha</td>
+                            <td class="so">@dong.SoLuotChoi</td>
+                            <td class="so">@dong.TongDiem</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+@code {
+    private const string MaTheXepHang = "xep-hang";
+    private const string DinhDangNgayGio = "dd/MM/yyyy HH:mm";
+
+    private List<LuotChoiDTO>? _luots;
+    private List<BangXepHangDTO>? _hangs;
+    private ElementReference _nutLichSu;
+    private ElementReference _nutXepHang;
+
+    // Thẻ vừa chọn bằng phím mũi tên (true: xếp hạng), chờ địa chỉ đổi xong và vẽ lại để nhận tiêu điểm.
+    private bool? _theChoTieuDiem;
+
+    /// <summary>Thẻ đang mở nằm trên địa chỉ (?tab=xep-hang) để tải lại trang vẫn giữ.</summary>
+    [SupplyParameterFromQuery(Name = "tab")]
+    public string? TheDangMo { get; set; }
+
+    private bool XemXepHang => TheDangMo == MaTheXepHang;
+
+    protected override Task OnInitializedAsync() => TaiLaiAsync();
+
+    private Task TaiLaiAsync() => ChayAsync(async ct =>
+    {
+        _luots = await Game.LayLichSuAsync(ct);
+        _hangs = await Game.LayBangXepHangAsync(ct: ct);
+    });
+
+    // Thay mục lịch sử: nút Back rời trang chứ không lật lại từng thẻ.
+    private void ChonThe(bool xepHang)
+    {
+        if (xepHang != XemXepHang)
+            Nav.NavigateTo(Nav.GetUriWithQueryParameter("tab", xepHang ? MaTheXepHang : null), replace: true);
+    }
+
+    private void KhiBamPhimThe(KeyboardEventArgs e)
+    {
+        // Alt/Cmd + mũi tên là phím Back của trình duyệt.
+        if (e.AltKey || e.MetaKey || e.CtrlKey || e.Key is not ("ArrowLeft" or "ArrowRight"))
+            return;
+        _theChoTieuDiem = !XemXepHang;
+        ChonThe(!XemXepHang);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_theChoTieuDiem != XemXepHang)
+            return;
+        _theChoTieuDiem = null;
+        try
+        {
+            await (XemXepHang ? _nutXepHang : _nutLichSu).FocusAsync();
+        }
+        catch (JSDisconnectedException)
+        {
+            // Mạch đã ngắt: không còn trình duyệt để đặt tiêu điểm.
+        }
+    }
+
+    private static string LopTrangThai(string trangThai) => trangThai switch
+    {
+        TrangThaiLuotChoi.DangChoi => "canh-bao",
+        TrangThaiLuotChoi.Thang => "thanh-cong",
+        TrangThaiLuotChoi.Thua => "loi",
+        _ => "",
+    };
+}

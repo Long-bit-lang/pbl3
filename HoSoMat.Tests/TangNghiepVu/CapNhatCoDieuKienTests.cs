@@ -56,7 +56,7 @@ public sealed class CapNhatCoDieuKienTests : IDisposable
         var luot = await _mt.BatDauVuAnMauAsync();
         BoQuaCapNhat("LuotChoi", "TrangThai");
 
-        var loi = await Assert.ThrowsAsync<NghiepVuException>(() => _mt.Game.BoCuocAsync(luot));
+        var loi = await Assert.ThrowsAsync<LuotChoiDaKetThucException>(() => _mt.Game.BoCuocAsync(luot));
 
         Assert.Equal(GameService.LuotVuaKetThuc, loi.Message);
         Assert.Equal(TrangThaiLuotChoi.DangChoi, DocLuot().TrangThai);
@@ -71,7 +71,7 @@ public sealed class CapNhatCoDieuKienTests : IDisposable
         _mt.Csdl.ChayLenh("CREATE TRIGGER bo_cuoc AFTER UPDATE OF DiemLapLuan ON KetLuan BEGIN " +
                           $"UPDATE LuotChoi SET TrangThai = '{TrangThaiLuotChoi.Bo}' WHERE MaLuotChoi = NEW.MaLuotChoi; END");
 
-        var loi = await Assert.ThrowsAsync<NghiepVuException>(() => _mt.Game.KetLuanAsync(luot, _mt.Ma.Loc, LapLuan));
+        var loi = await Assert.ThrowsAsync<LuotChoiDaKetThucException>(() => _mt.Game.KetLuanAsync(luot, _mt.Ma.Loc, LapLuan));
 
         Assert.Equal(GameService.LuotVuaKetThuc, loi.Message);
         Assert.Equal(TrangThaiLuotChoi.DangChoi, DocLuot().TrangThai);

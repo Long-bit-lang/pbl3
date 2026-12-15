@@ -1,0 +1,54 @@
+@* Đồng hồ điều tra. Thời gian tính trên máy chủ, cùng đồng hồ BLL dùng để tính điểm (không theo giờ của trình duyệt).
+   Là component riêng để mỗi giây chỉ vẽ lại đồng hồ, không vẽ lại cả trang. *@
+@implements IDisposable
+
+@{
+    var thoiGian = (DangChay ? DateTime.Now : KetThuc ?? BatDau) - BatDau;
+}
+<span class="dong-ho @(thoiGian.TotalMinutes > LuatChoi.SoPhutKhongPhat ? "qua-gio" : null)" title="@ChuThich">
+    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+        <circle cx="8" cy="8" r="6.75" fill="none" stroke="currentColor" stroke-width="1.5" />
+        <path d="M8 4.5V8l2.5 1.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"
+              stroke-linejoin="round" />
+    </svg>
+    @HienThi.DongHo(thoiGian)
+</span>
+
+@code {
+    private static readonly string ChuThich =
+        $"Thời gian điều tra. Sau {LuatChoi.SoPhutKhongPhat} phút, mỗi phút bị trừ {LuatChoi.PhatMoiPhut} điểm " +
+        $"(tối đa {LuatChoi.PhatThoiGianToiDa} điểm).";
+
+    private PeriodicTimer? _nhip;
+
+    [Parameter, EditorRequired] public DateTime BatDau { get; set; }
+
+    /// <summary>Lúc lượt chơi kết thúc: đồng hồ đứng ở đó.</summary>
+    [Parameter] public DateTime? KetThuc { get; set; }
+
+    /// <summary>Lượt chơi còn đang điều tra: đồng hồ chạy từng giây.</summary>
+    [Parameter] public bool DangChay { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        if (DangChay && _nhip is null)
+        {
+            _nhip = new PeriodicTimer(TimeSpan.FromSeconds(1));
+            _ = DemGiayAsync(_nhip);
+        }
+        else if (!DangChay)
+        {
+            _nhip?.Dispose();
+            _nhip = null;
+        }
+    }
+
+    // Kết thúc khi đồng hồ bị dừng (lượt chơi kết thúc hoặc component bị bỏ): WaitForNextTickAsync trả false.
+    private async Task DemGiayAsync(PeriodicTimer nhip)
+    {
+        while (await nhip.WaitForNextTickAsync())
+            await InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose() => _nhip?.Dispose();
+}

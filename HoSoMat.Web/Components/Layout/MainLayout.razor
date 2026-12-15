@@ -6,15 +6,27 @@
         <Authorized>
             <nav class="menu">
                 <NavLink href="" Match="NavLinkMatch.All">Sảnh vụ án</NavLink>
+                <NavLink href="@DuongDan.LichSu">Lịch sử &amp; xếp hạng</NavLink>
             </nav>
-            <TenNguoiDung />
-            <a href="@DuongDan.DangXuat">Đăng xuất</a>
+            <div class="tai-khoan-tren">
+                <TenNguoiDung />
+                <a href="@DuongDan.DangXuat">Đăng xuất</a>
+            </div>
         </Authorized>
     </AuthorizeView>
 </header>
 
 <main class="noi-dung">
-    @Body
+    @* Lỗi chưa bắt trong một trang chỉ hỏng trang đó (ErrorBoundary tự ghi nhật ký), không giết cả mạch. *@
+    <ErrorBoundary @ref="_loiTrang">
+        <ChildContent>@Body</ChildContent>
+        <ErrorContent>
+            <div class="alert alert-danger" role="alert">
+                Đã xảy ra lỗi không mong muốn khi hiển thị trang này.
+                <a href="" class="alert-link">Về sảnh vụ án</a>
+            </div>
+        </ErrorContent>
+    </ErrorBoundary>
 </main>
 
 <KhungHopThoai />
@@ -24,3 +36,10 @@
     <a href="" class="reload">Tải lại trang</a>
     <a class="dismiss">🗙</a>
 </div>
+
+@code {
+    private ErrorBoundary? _loiTrang;
+
+    // Layout nhận Body mới mỗi lần chuyển trang: bỏ trạng thái lỗi của trang trước.
+    protected override void OnParametersSet() => _loiTrang?.Recover();
+}

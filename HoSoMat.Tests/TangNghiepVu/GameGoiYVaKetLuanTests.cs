@@ -111,8 +111,8 @@ public sealed class GameGoiYVaKetLuanTests : IDisposable
         var trongCsdl = DocLuot();
         Assert.Equal((TrangThaiLuotChoi.Thang, (int?)700), (trongCsdl.TrangThai, trongCsdl.Diem));
         Assert.NotNull(trongCsdl.KetThuc);
-        await Assert.ThrowsAsync<NghiepVuException>(() => _mt.Game.KetLuanAsync(luot, Ma.Loc, LapLuanNgan));
-        await Assert.ThrowsAsync<NghiepVuException>(() => _mt.Game.ThamVanAsync(luot, Ma.Loc, "Hỏi", null));
+        await Assert.ThrowsAsync<LuotChoiDaKetThucException>(() => _mt.Game.KetLuanAsync(luot, Ma.Loc, LapLuanNgan));
+        await Assert.ThrowsAsync<LuotChoiDaKetThucException>(() => _mt.Game.ThamVanAsync(luot, Ma.Loc, "Hỏi", null));
     }
 
     [Fact]

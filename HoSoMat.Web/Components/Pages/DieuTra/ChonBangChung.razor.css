@@ -1,0 +1,68 @@
+/* Hộp chọn bằng chứng: chỉ danh sách cuộn, tiêu đề và hai nút luôn hiện. */
+.nen-hop-thoai:focus {
+    outline: none;
+}
+
+.hop-chon {
+    display: flex;
+    flex-direction: column;
+    max-width: 560px;
+    max-height: min(540px, calc(100vh - 2rem));
+    overflow: hidden;
+}
+
+.ds-bang-chung {
+    display: flex;
+    flex-direction: column;
+    gap: .5rem;
+    min-height: 0;
+    padding: 2px; /* chừa chỗ cho viền tiêu điểm */
+    overflow-y: auto;
+}
+
+.muc {
+    display: flex;
+    align-items: flex-start;
+    gap: .6rem;
+    padding: .6rem .75rem;
+    border: 1px solid var(--mau-vien);
+    border-radius: .375rem;
+    cursor: pointer;
+    overflow-wrap: anywhere;
+}
+
+.muc:hover {
+    background: var(--mau-the-trong);
+}
+
+.muc.dang-chon {
+    background: var(--nen-canh-bao);
+    border-color: var(--mau-nhan);
+}
+
+.muc input {
+    flex-shrink: 0;
+    margin-top: .3rem;
+}
+
+.muc span {
+    display: block;
+    min-width: 0;
+}
+
+.ten {
+    font-size: 1rem;
+    font-weight: 600;
+}
+
+.nguon {
+    margin: .1rem 0 .3rem;
+}
+
+.nut-hop-thoai {
+    margin-top: 1rem;
+}
+
+.nut-hop-thoai .btn {
+    min-width: 96px;
+}

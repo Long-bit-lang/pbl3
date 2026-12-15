@@ -76,9 +76,9 @@ public sealed class GameSanhVaHienTruongTests : IDisposable
         var cu = _mt.Csdl.Doc(db => db.LuotChois.Single(l => l.MaLuotChoi == luot1));
         Assert.Equal(TrangThaiLuotChoi.Bo, cu.TrangThai);
         Assert.NotNull(cu.KetThuc);
-        await Assert.ThrowsAsync<NghiepVuException>(() => _mt.Game.BoCuocAsync(luot1));
-        await Assert.ThrowsAsync<NghiepVuException>(() => _mt.Game.ThuThapManhMoiAsync(luot1, Ma.M1));
-        await Assert.ThrowsAsync<NghiepVuException>(() => _mt.Game.YeuCauGoiYAsync(luot1));
+        await Assert.ThrowsAsync<LuotChoiDaKetThucException>(() => _mt.Game.BoCuocAsync(luot1));
+        await Assert.ThrowsAsync<LuotChoiDaKetThucException>(() => _mt.Game.ThuThapManhMoiAsync(luot1, Ma.M1));
+        await Assert.ThrowsAsync<LuotChoiDaKetThucException>(() => _mt.Game.YeuCauGoiYAsync(luot1));
         Assert.Equal(new[] { luot2, luot1 }, (await _mt.Game.LayLichSuAsync()).Select(l => l.MaLuotChoi));
     }
 

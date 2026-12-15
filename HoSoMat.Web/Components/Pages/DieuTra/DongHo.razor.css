@@ -1,0 +1,23 @@
+.dong-ho {
+    display: inline-flex;
+    align-items: center;
+    gap: .45rem;
+    padding: .3rem .75rem;
+    border: 1px solid var(--mau-vien);
+    border-radius: .5rem;
+    background: var(--mau-the);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    cursor: help;
+}
+
+.dong-ho svg {
+    flex-shrink: 0;
+    color: var(--mau-nhan-chu);
+}
+
+/* Đã quá thời gian miễn phạt: mỗi phút thêm bị trừ điểm. */
+.qua-gio {
+    color: var(--mau-canh-bao);
+}

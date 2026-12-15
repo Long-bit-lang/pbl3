@@ -1,0 +1,91 @@
+@* Hộp chọn một manh mối trong sổ tay để đưa ra khi thẩm vấn. Không lọc hay đánh dấu manh mối "liên quan": BLL chỉ
+   quyết định điều đó khi câu hỏi được gửi. *@
+<div class="nen-hop-thoai" tabindex="-1" @onkeydown="KhiBamPhimAsync">
+    <span tabindex="0" @onfocus="() => DatTieuDiemAsync(dauDanhSach: false)"></span>
+    <div class="hop-thoai hop-chon" role="dialog" aria-modal="true" aria-labelledby="tieu-de-chon-bang-chung">
+        <h2 id="tieu-de-chon-bang-chung">Đưa bằng chứng nào ra?</h2>
+        @if (ManhMois.Count == 0)
+        {
+            <p class="trong">Sổ tay chưa có manh mối nào.</p>
+        }
+        else
+        {
+            <div class="ds-bang-chung" role="radiogroup" aria-labelledby="tieu-de-chon-bang-chung"
+                 @onkeydown="KhiBamPhimTrongDsAsync">
+                @foreach (var manhMoi in ManhMois)
+                {
+                    var dangChon = manhMoi == _chon;
+                    <label class="muc @(dangChon ? "dang-chon" : null)" @key="manhMoi.MaManhMoi"
+                           @ondblclick="() => DuaRaAsync(manhMoi)">
+                        <input type="radio" class="form-check-input" name="chon-bang-chung" checked="@dangChon"
+                               @ref="_oChon[manhMoi.MaManhMoi]" @onchange="() => _chon = manhMoi" />
+                        <span>
+                            <span class="ten">@manhMoi.TenManhMoi</span>
+                            <span class="chu-phu nguon">@MoTaNguon(manhMoi)</span>
+                            <span class="van-ban">@manhMoi.MoTa</span>
+                        </span>
+                    </label>
+                }
+            </div>
+        }
+        <div class="nut-hop-thoai">
+            <button type="button" class="btn btn-outline-secondary" @ref="_nutHuy"
+                    @onclick="() => DongAsync(null)">Hủy</button>
+            <button type="button" class="btn btn-primary" @ref="_nutDuaRa" disabled="@(_chon is null)"
+                    @onclick="() => DuaRaAsync(_chon)">Đưa ra</button>
+        </div>
+    </div>
+    <span tabindex="0" @onfocus="() => DatTieuDiemAsync(dauDanhSach: true)"></span>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<ManhMoiDaThuDTO> ManhMois { get; set; } = [];
+
+    /// <summary>Manh mối được chọn; null khi bấm Hủy hoặc Esc.</summary>
+    [Parameter] public EventCallback<ManhMoiDaThuDTO?> KhiChon { get; set; }
+
+    private readonly Dictionary<int, ElementReference> _oChon = new();
+    private ElementReference _nutHuy;
+    private ElementReference _nutDuaRa;
+    private ManhMoiDaThuDTO? _chon;
+    private bool _daDong;
+
+    protected override Task OnAfterRenderAsync(bool firstRender)
+        => firstRender ? DatTieuDiemAsync(dauDanhSach: true) : Task.CompletedTask;
+
+    private Task KhiBamPhimAsync(KeyboardEventArgs e) => e.Key == "Escape" ? DongAsync(null) : Task.CompletedTask;
+
+    private Task KhiBamPhimTrongDsAsync(KeyboardEventArgs e) => e.Key == "Enter" ? DuaRaAsync(_chon) : Task.CompletedTask;
+
+    private Task DuaRaAsync(ManhMoiDaThuDTO? manhMoi) => manhMoi is null ? Task.CompletedTask : DongAsync(manhMoi);
+
+    // Trả kết quả đúng một lần (nhấp đúp, Enter lặp).
+    private Task DongAsync(ManhMoiDaThuDTO? ketQua)
+    {
+        if (_daDong)
+            return Task.CompletedTask;
+        _daDong = true;
+        return KhiChon.InvokeAsync(ketQua);
+    }
+
+    // Giữ tiêu điểm trong hộp: Tab qua nút cuối thì về danh sách, Shift+Tab ra khỏi danh sách thì tới nút cuối.
+    private async Task DatTieuDiemAsync(bool dauDanhSach)
+    {
+        var muc = _chon ?? ManhMois.FirstOrDefault();
+        var dich = !dauDanhSach ? (_chon is null ? _nutHuy : _nutDuaRa)
+            : muc is null ? _nutHuy
+            : _oChon[muc.MaManhMoi];
+        try
+        {
+            await dich.FocusAsync();
+        }
+        catch (JSDisconnectedException)
+        {
+            // mạch đã ngắt
+        }
+    }
+
+    private static string MoTaNguon(ManhMoiDaThuDTO manhMoi) => string.IsNullOrWhiteSpace(manhMoi.TenNguon)
+        ? HienThi.Chu(manhMoi.Loai)
+        : $"{HienThi.Chu(manhMoi.Loai)} · {manhMoi.TenNguon}";
+}

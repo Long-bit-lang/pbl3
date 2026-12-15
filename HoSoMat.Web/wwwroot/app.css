@@ -1,15 +1,40 @@
+/* Màu dùng chung. Giao diện sáng (giấy hồ sơ); trang riêng đặt CSS trong Trang.razor.css (CSS isolation). */
 :root {
     --mau-nen: #f4f1ea;
+    --mau-the: #fffdf8;
+    --mau-the-trong: #f8f4ea;
     --mau-chu: #1f2328;
     --mau-phu: #6c757d;
     --mau-dau-moc: #7a1f1f;
+    --mau-nhan: #9c7a12;
+    --mau-nhan-chu: #7a5f0e; /* chữ màu nhấn: đủ tương phản 4.5:1 trên nền sáng */
     --mau-thanh-tren: #1d2433;
     --mau-vien: #d8d2c4;
+    --mau-thanh-cong: #2e7d4f;
+    --nen-thanh-cong: #e3f1e8;
+    --mau-loi: #b3261e;
+    --nen-loi: #fbe9e7;
+    --mau-canh-bao: #8a5a00;
+    --nen-canh-bao: #fff4d6;
+    --mau-tin-tuong: #2f6fb3;
+    --mau-cang-thang: #c0392b;
+    /* Không dùng Georgia: thiếu chữ có hai dấu chồng (ấ, ồ, ế...), dấu bị tách rời. */
+    --chu-serif: Cambria, "Palatino Linotype", "Noto Serif", "Times New Roman", serif;
 }
 
 body {
     background: var(--mau-nen);
     color: var(--mau-chu);
+}
+
+h1, h2, h3 {
+    font-family: var(--chu-serif);
+}
+
+h1 {
+    font-size: 1.75rem;
+    font-weight: 700;
+    color: var(--mau-dau-moc);
 }
 
 /* FocusOnNavigate đặt tiêu điểm vào h1 sau mỗi lần chuyển trang (cho trình đọc màn hình), không cần viền. */
@@ -34,6 +59,7 @@ h1:focus {
 }
 
 .thuong-hieu {
+    font-family: var(--chu-serif);
     font-weight: 700;
     font-size: 1.25rem;
     letter-spacing: .05em;
@@ -42,12 +68,14 @@ h1:focus {
 
 .menu {
     display: flex;
-    gap: 1rem;
+    flex-wrap: wrap;
+    gap: .25rem 1rem;
     flex: 1;
 }
 
 .menu a {
     opacity: .75;
+    white-space: nowrap;
 }
 
 .menu a.active,
@@ -56,39 +84,254 @@ h1:focus {
     text-decoration: underline;
 }
 
+.tai-khoan-tren {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    min-width: 0;
+    margin-left: auto;
+}
+
 .nguoi-dung {
-    opacity: .75;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    min-width: 0;
+    line-height: 1.2;
+}
+
+.nguoi-dung .ten {
+    max-width: 16rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.nguoi-dung small {
+    opacity: .7;
+}
+
+/* Điện thoại: hàng 1 tên trang web + tài khoản, hàng 2 menu một dòng cuộn ngang (menu dài thêm theo vai trò). */
+@media (max-width: 767.98px) {
+    .thanh-tren {
+        gap: .35rem 1rem;
+        padding: .5rem 1rem;
+    }
+
+    .thuong-hieu {
+        font-size: 1.1rem;
+    }
+
+    .menu {
+        flex: 1 0 100%;
+        flex-wrap: nowrap;
+        order: 3;
+        overflow-x: auto;
+        padding-bottom: .25rem;
+    }
+
+    .nguoi-dung .ten {
+        max-width: 40vw;
+    }
 }
 
 .noi-dung {
-    max-width: 1100px;
+    max-width: 1200px;
     margin: 0 auto;
-    padding: 1.5rem 1rem;
+    padding: 1.5rem 1rem 3rem;
 }
 
-/* --- Sảnh vụ án --- */
-.danh-sach-vu-an {
-    display: grid;
-    gap: 1rem;
-    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+/* Khung cuộn ngang của bảng chứa luôn phần tử ẩn cho trình đọc màn hình (.visually-hidden là position: absolute):
+   nếu không, phần tử đó tính theo cả trang và làm trang cuộn ngang trên điện thoại. */
+.table-responsive {
+    position: relative;
 }
 
-.the-vu-an {
-    background: #fff;
+/* --- Thành phần dùng chung --- */
+
+/* Hàng tiêu đề trang: h1 (và dòng phụ) bên trái, nút bên phải. */
+.dau-trang {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: .75rem 1rem;
+    margin-bottom: 1rem;
+}
+
+.dau-trang h1 {
+    margin-bottom: .25rem;
+}
+
+.nhom-nut {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+}
+
+.the {
+    background: var(--mau-the);
     border: 1px solid var(--mau-vien);
-    border-left: 4px solid var(--mau-dau-moc);
+    border-radius: .5rem;
+    padding: 1rem;
+}
+
+.the-trong {
+    background: var(--mau-the-trong);
+    border: 1px solid var(--mau-vien);
     border-radius: .375rem;
-    padding: 1rem 1.25rem;
+    padding: .75rem;
 }
 
-.the-vu-an h2 {
-    font-size: 1.15rem;
-}
-
-.the-vu-an .chi-tiet {
+.chu-phu {
     color: var(--mau-phu);
     font-size: .875rem;
-    margin: 0;
+}
+
+.van-ban {
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+}
+
+.trong {
+    color: var(--mau-phu);
+    text-align: center;
+    padding: 1.5rem .5rem;
+}
+
+/* Nhãn trạng thái dạng viên thuốc. */
+.huy-hieu {
+    display: inline-block;
+    padding: .1rem .6rem;
+    border: 1px solid var(--mau-vien);
+    border-radius: 1rem;
+    font-size: .75rem;
+    white-space: nowrap;
+    color: var(--mau-phu);
+    background: var(--mau-the-trong);
+}
+
+.huy-hieu.thanh-cong {
+    color: var(--mau-thanh-cong);
+    border-color: var(--mau-thanh-cong);
+    background: var(--nen-thanh-cong);
+}
+
+.huy-hieu.loi {
+    color: var(--mau-loi);
+    border-color: var(--mau-loi);
+    background: var(--nen-loi);
+}
+
+.huy-hieu.canh-bao {
+    color: var(--mau-canh-bao);
+    border-color: var(--mau-canh-bao);
+    background: var(--nen-canh-bao);
+}
+
+.anh-dai-dien {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: var(--co);
+    height: var(--co);
+    border-radius: 50%;
+    color: #fff;
+    font-weight: 600;
+    font-size: calc(var(--co) * .38);
+    user-select: none;
+}
+
+/* Thanh chỉ số 0–100 (độ tin tưởng, độ căng thẳng): <div class="chi-so tin-tuong"><span style="width: 40%"> */
+.chi-so {
+    height: 6px;
+    border-radius: 3px;
+    background: var(--mau-vien);
+    overflow: hidden;
+}
+
+.chi-so > span {
+    display: block;
+    height: 100%;
+    border-radius: 3px;
+}
+
+.chi-so.tin-tuong > span {
+    background: var(--mau-tin-tuong);
+}
+
+.chi-so.cang-thang > span {
+    background: var(--mau-cang-thang);
+}
+
+/* Khung báo manh mối mới. */
+.bao-manh-moi {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem 1rem;
+    padding: .6rem 1rem;
+    margin-bottom: 1rem;
+    border: 2px solid var(--mau-nhan);
+    border-radius: .375rem;
+    background: var(--nen-canh-bao);
+    font-weight: 600;
+}
+
+.da-ghi-so-tay {
+    color: var(--mau-thanh-cong);
+    font-size: .8rem;
+}
+
+/* Dòng lỗi / thông báo của trang (ThongDiep). */
+.thong-diep {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+    white-space: pre-line;
+}
+
+/* Thanh bận mỏng trên cùng màn hình (ThongDiep khi trang đang chạy thao tác). */
+.thanh-ban {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 1100;
+    height: 3px;
+}
+
+/* Thanh chờ trong dòng: trợ lý đang soạn gợi ý, thẩm phán đang chấm. */
+.thanh-cho {
+    height: 4px;
+    margin-top: .35rem;
+    border-radius: 2px;
+    background-color: var(--mau-vien);
+}
+
+.thanh-ban,
+.thanh-cho {
+    background-image: linear-gradient(90deg, transparent, var(--mau-nhan), transparent);
+    background-size: 40% 100%;
+    background-repeat: no-repeat;
+    animation: thanh-ban-chay 1.1s linear infinite;
+}
+
+@keyframes thanh-ban-chay {
+    from { background-position: -40% 0; }
+    to { background-position: 140% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .thanh-ban,
+    .thanh-cho {
+        animation: none;
+        background-image: none;
+        background-color: var(--mau-nhan);
+        opacity: .6;
+    }
 }
 
 /* --- Trang tài khoản --- */
@@ -139,6 +382,47 @@ h1:focus {
     top: .5rem;
 }
 
+/* --- Mất kết nối với mạch (App.razor) --- */
+#components-reconnect-modal {
+    display: none;
+}
+
+#components-reconnect-modal.components-reconnect-show,
+#components-reconnect-modal.components-reconnect-failed,
+#components-reconnect-modal.components-reconnect-rejected {
+    position: fixed;
+    inset: 0;
+    z-index: 2000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+    background: rgba(0, 0, 0, .45);
+}
+
+.hop-ket-noi-lai {
+    max-width: 420px;
+    padding: 1.25rem 1.5rem;
+    background: #fff;
+    border-radius: .5rem;
+    text-align: center;
+}
+
+.hop-ket-noi-lai p {
+    display: none;
+}
+
+.components-reconnect-show .dang-ket-noi,
+.components-reconnect-failed .khong-ket-noi-duoc,
+.components-reconnect-rejected .het-phien {
+    display: block;
+}
+
+/* Đang thử kết nối lại thì chưa cần nút tải lại. */
+.components-reconnect-show .hop-ket-noi-lai button {
+    display: none;
+}
+
 /* --- Hộp thoại xác nhận (KhungHopThoai) --- */
 .nen-hop-thoai {
     position: fixed;
@@ -154,6 +438,8 @@ h1:focus {
 .hop-thoai {
     width: 100%;
     max-width: 480px;
+    max-height: calc(100vh - 2rem);
+    overflow-y: auto;
     padding: 1.25rem 1.5rem;
     background: #fff;
     border-radius: .5rem;

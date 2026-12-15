@@ -133,7 +133,7 @@ public partial class GameService
         await using var uow = _uowFactory.Tao();
         await TaiLuotChoiDangChoiAsync(uow, toi, maLuotChoi, ct);
         if (!await uow.LuotChoi.KetThucAsync(maLuotChoi, TrangThaiLuotChoi.Bo, DateTime.Now, null, ct))
-            throw new NghiepVuException(LuotVuaKetThuc);
+            throw new LuotChoiDaKetThucException(LuotVuaKetThuc);
     }
 
     /// <summary>Lượt chơi vừa kết thúc bởi một yêu cầu khác (thẻ trình duyệt hoặc cửa sổ khác).</summary>
@@ -332,7 +332,7 @@ public partial class GameService
     {
         var luot = await DieuTraService.TaiLuotChoiAsync(uow, toi.MaTaiKhoan, maLuotChoi, ct);
         if (luot.TrangThai != TrangThaiLuotChoi.DangChoi)
-            throw new NghiepVuException("Lượt chơi đã kết thúc, không thể tiếp tục thao tác.");
+            throw new LuotChoiDaKetThucException();
         return luot;
     }
 
