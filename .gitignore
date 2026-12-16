@@ -15,7 +15,7 @@ TestResults/
 *.swp
 
 # --- Cấu hình chứa bí mật (chuỗi kết nối) ---
-# Sao chép appsettings.example.json (trong HoSoMat.Web hoặc HoSoMat.GUI) thành appsettings.json rồi sửa; KHÔNG đưa lên Git.
+# Sao chép appsettings.example.json (trong HoSoMat.Web) thành appsettings.json rồi sửa; KHÔNG đưa lên Git.
 **/appsettings.json
 **/appsettings.*.local.json
 .env

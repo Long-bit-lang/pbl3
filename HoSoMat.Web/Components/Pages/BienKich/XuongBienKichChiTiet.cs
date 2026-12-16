@@ -5,7 +5,7 @@ using HoSoMat.DTO;
 namespace HoSoMat.Web.Components.Pages.BienKich;
 
 // Mô hình hiển thị (chỉ đọc) của một bản nháp ở Xưởng biên kịch: nội dung JSON được đọc ra và đổi các ma_tam thành tên.
-// Chuyển từ bản desktop (XuongBienKichChiTiet của HoSoMat.GUI); tính một lần mỗi khi chọn bản nháp, không tính lúc vẽ.
+// Chuyển từ lớp cùng tên ở bản desktop cũ; tính một lần mỗi khi chọn bản nháp, không tính lúc vẽ.
 
 public sealed record XuongBienKichDong(string Nhan, string NoiDung, string GhiChu);
 

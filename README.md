@@ -1,6 +1,6 @@
 # Hồ Sơ Mật
 
-Game trinh thám trên máy tính (WPF, .NET 8) – đồ án PBL3. Người chơi đóng vai thám tử: khám phá hiện trường,
+Game trinh thám chạy trên web (Blazor Server, .NET 8) – đồ án PBL3. Người chơi đóng vai thám tử: khám phá hiện trường,
 thu thập manh mối, thẩm vấn nhân vật do AI đóng vai, đối chất bằng bằng chứng rồi buộc tội hung thủ.
 Biên kịch soạn vụ án (tự viết hoặc nhờ AI sinh bản nháp); quản trị viên quản lý tài khoản, cấu hình AI và xem
 nhật ký.
@@ -11,13 +11,14 @@ Mô hình AI mặc định chạy ngay trên máy bằng **Ollama** (miễn phí
 
 | Thành phần | Ghi chú |
 |---|---|
-| Windows 10 hoặc 11 | Giao diện WPF chỉ chạy trên Windows |
-| .NET 8 SDK | Visual Studio 2022 (17.8 trở lên, workload **.NET desktop development**) đã kèm sẵn |
-| SQL Server 2019 trở lên | Bản Express, Developer hoặc LocalDB |
+| .NET 8 SDK | Hoặc Visual Studio 2022 (17.8 trở lên) với workload **ASP.NET and web development** |
+| Trình duyệt | Edge hoặc Chrome bản mới |
+| SQL Server 2019 trở lên | Bản Express, Developer hoặc LocalDB (nhóm dùng Express trên Windows) |
 | Ollama | Khoảng 5 GB đĩa cho model `qwen3:8b` |
 | RAM | Nên có 16 GB với `qwen3:8b`; máy 8 GB dùng `qwen3:4b` |
 
-Không có card đồ họa rời thì vẫn chạy được, nhưng nhân vật trả lời chậm hơn nhiều.
+Ứng dụng là máy chủ web nên về nguyên tắc chạy được trên Windows, Linux hay macOS; nhóm phát triển và SQL Server
+Express chạy trên Windows. Không có card đồ họa rời thì vẫn chạy được, nhưng nhân vật trả lời chậm hơn nhiều.
 
 ## 2. Cài đặt và chạy
 
@@ -32,10 +33,10 @@ Chọn một trong các bản:
 
 ### Bước 2 – Tạo tệp cấu hình
 
-Trong thư mục `HoSoMat.GUI`, chép `appsettings.example.json` thành `appsettings.json`:
+Trong thư mục `HoSoMat.Web`, chép `appsettings.example.json` thành `appsettings.json`:
 
 ```powershell
-Copy-Item HoSoMat.GUI\appsettings.example.json HoSoMat.GUI\appsettings.json
+Copy-Item HoSoMat.Web\appsettings.example.json HoSoMat.Web\appsettings.json
 ```
 
 Sửa dòng `ConnectionStrings` → `HoSoMatDB` cho đúng máy chủ. Trong tệp JSON, **mỗi dấu `\` phải viết thành `\\`**.
@@ -103,20 +104,10 @@ Không ghi khóa vào mã nguồn hay `appsettings.json`.
 Từ thư mục chứa `HoSoMat.sln`:
 
 ```powershell
-dotnet run --project HoSoMat.GUI
-```
-
-Hoặc mở `HoSoMat.sln` bằng Visual Studio 2022, đặt `HoSoMat.GUI` làm *Startup Project* rồi nhấn **F5**.
-
-### Bản web (đang chuyển dần từ WPF sang)
-
-`HoSoMat.Web` (Blazor Server) dùng chung CSDL, nghiệp vụ và AI với bản WPF. Hiện có đăng nhập, đăng ký, đăng xuất
-và sảnh vụ án; các màn hình còn lại đang được chuyển sang.
-
-```powershell
-Copy-Item HoSoMat.Web\appsettings.example.json HoSoMat.Web\appsettings.json   # rồi sửa chuỗi kết nối như bước 2
 dotnet run --project HoSoMat.Web
 ```
+
+Hoặc mở `HoSoMat.sln` bằng Visual Studio 2022, đặt `HoSoMat.Web` làm *Startup Project* rồi nhấn **F5**.
 
 Mở <http://localhost:5080>. Thay cho tệp cấu hình có thể đặt biến môi trường, ví dụ
 `$env:HOSOMAT_ConnectionStrings__HoSoMatDB = "Server=localhost\SQLEXPRESS;Database=HoSoMatDB;Trusted_Connection=True;TrustServerCertificate=True"`.
@@ -137,9 +128,7 @@ yêu cầu từ chính máy chạy nó, nên đừng trỏ đường hầm công
 | `quantri` | `QuanTri@123` | Quản trị |
 
 Đây là mật khẩu công khai của dữ liệu mẫu: **hãy đổi** trong màn hình **Hồ sơ cá nhân** sau khi đăng nhập lần đầu
-(bản web chạy công khai tự đổi, xem mục *Bản web* ở trên).
-Màn hình đăng nhập đang in sẵn ba tài khoản này để tiện chạy thử; muốn bỏ thì xóa dòng ghi chú cuối trong
-`HoSoMat.GUI/Views/DangNhapView.xaml`.
+(khi chạy ở môi trường khác `Development`, ứng dụng tự đổi mật khẩu công khai — xem **Chạy công khai** ở Bước 6).
 
 ## 4. Cách chơi vụ án mẫu “Đêm mưa ở biệt thự Hoa Sứ”
 
@@ -195,8 +184,7 @@ Sau đó cập nhật `database/schema.sql` cho khớp, kể cả thêm một d�
 | `HoSoMat.DAL` | Entity Framework Core: entity, repository, migration, dữ liệu mẫu |
 | `HoSoMat.BLL` | Nghiệp vụ: đăng nhập, lượt chơi, chấm điểm, soạn và kiểm tra vụ án, quản trị |
 | `HoSoMat.AI` | Kết nối Ollama/Claude, công cụ và 4 agent: nghi phạm, trợ lý, thẩm phán, biên kịch |
-| `HoSoMat.GUI` | Giao diện WPF theo MVVM; điểm khởi động của ứng dụng |
-| `HoSoMat.Web` | Giao diện web Blazor Server (đang chuyển từ WPF sang) |
+| `HoSoMat.Web` | Giao diện web Blazor Server; điểm khởi động của ứng dụng |
 | `HoSoMat.Tests` | Kiểm thử xUnit cho DTO/DAL/BLL/AI/Web |
 | `database/` | Script tạo CSDL SQL Server |
 

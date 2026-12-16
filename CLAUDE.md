@@ -2,15 +2,14 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-Hồ Sơ Mật: a detective game for PBL3, built with WPF on .NET 8, SQL Server and EF Core 8, with LLM-driven NPCs served by Ollama by default, or Claude API as an option. It is being moved to the web (`HoSoMat.Web`, Blazor Server); the WPF app stays until every screen is ported, then it is deleted. Identifiers, comments, UI text and exception messages are all in Vietnamese. Keep that convention, for example `MaTaiKhoan`, `LuotChoi`, `KhoiTaoAsync`, `NghiepVuException`.
+Hồ Sơ Mật: a detective game for PBL3 — a Blazor Server web app (`HoSoMat.Web`) on .NET 8, SQL Server and EF Core 8, with LLM-driven NPCs served by Ollama by default, or Claude API as an option. (A WPF desktop app, `HoSoMat.GUI`, was the original front end and was deleted once every screen had been ported to the web; the `HoSoMat.BLL`/`DAL`/`AI` layers below are shared and were designed for it, which is why they are UI-agnostic.) Identifiers, comments, UI text and exception messages are all in Vietnamese. Keep that convention, for example `MaTaiKhoan`, `LuotChoi`, `KhoiTaoAsync`, `NghiepVuException`.
 
 ## Commands
 
 Run these from the folder that contains `HoSoMat.sln`:
 
 - Build: `dotnet build`
-- Run the app (Windows only): `dotnet run --project HoSoMat.GUI`. Before the first run, copy `HoSoMat.GUI/appsettings.example.json` to `appsettings.json`. That file is gitignored, and its config values can be overridden with env vars prefixed `HOSOMAT_`.
-- Run the web app: `dotnet run --project HoSoMat.Web` (http://localhost:5080, `Development` via launchSettings). Same config scheme, with `HoSoMat.Web/appsettings.example.json`.
+- Run the app: `dotnet run --project HoSoMat.Web` (http://localhost:5080, `Development` via launchSettings). Copy `HoSoMat.Web/appsettings.example.json` to `appsettings.json` (gitignored) or set the connection string through an env var prefixed `HOSOMAT_`, e.g. `HOSOMAT_ConnectionStrings__HoSoMatDB`.
 - All tests: `dotnet test`. They use in-memory SQLite and fakes, so they need no SQL Server, Ollama or API key.
 - Single test: `dotnet test --filter "FullyQualifiedName~GameThamVanTests"`, or for one method `--filter "FullyQualifiedName~ClassName.MethodName"`.
 - SQL Server integration tests (`HoSoMat.Tests/TichHop`, `[FactSqlServer]`) are skipped unless `HOSOMAT_SQLSERVER` is set to a connection string with no `Database=` part, e.g. `Server=localhost\SQLEXPRESS;Trusted_Connection=True;TrustServerCertificate=True`. Each test creates and drops a `HoSoMat_KT_*` database.
@@ -20,14 +19,14 @@ NuGet versions are centralized in `Directory.Packages.props`: csproj files use `
 
 ## Architecture
 
-Layers: DTO ← DAL ← BLL ← AI ← GUI/Web, with Tests (net8.0) referencing DTO, DAL, BLL, AI and Web; the WPF GUI is not testable from there. Two points are not obvious:
+Layers: DTO ← DAL ← BLL ← AI ← Web, with Tests referencing DTO, DAL, BLL, AI and Web. Two points are not obvious:
 
 - **Dependency inversion for AI.** BLL defines the agent interfaces in `HoSoMat.BLL/Abstractions/IAgents.cs`: `INpcAgent`, `IAssistantAgent`, `IJudgeAgent`, `ICaseWriterAgent`, `IKiemTraKetNoiAI`. `HoSoMat.AI` references BLL and implements them. BLL never references AI.
 - **Win/lose and scoring are decided in C#, never by the LLM.** `HoSoMat.BLL/Services/CongThucDiem.cs` and `HoSoMat.DTO/HangSo.cs` (`LuatChoi`) hold that logic. The judge agent only grades the reasoning, on a 0–100 scale.
 
-DI wiring: the composition roots are `HoSoMat.GUI/App.xaml.cs` (builds with `ValidateOnBuild` and `ValidateScopes`) and `HoSoMat.Web/Program.cs` (the host validates only in Development). Both call `AddHoSoMatDAL(conn).AddHoSoMatBLL().AddHoSoMatAI(cfg)`, each defined in an `*ServiceCollectionExtensions.cs` file in its own project.
+DI wiring: the composition root is `HoSoMat.Web/Program.cs` (the host validates the container only in Development). It calls `AddHoSoMatDAL(conn).AddHoSoMatBLL().AddHoSoMatAI(cfg)`, each defined in an `*ServiceCollectionExtensions.cs` file in its own project.
 
-- **One DI scope per window (desktop) or per Blazor circuit / HTTP request (web), reused across logout/login.** `PhienLamViec` (the current user) and every service that reads it (`AuthService`, `GameService`, `CaseService`, `DraftService`, `AdminService`) are Scoped; stateless services stay singletons. Never register these as singletons or cache them in a singleton; a scoped service must not cache per-user data, or must reset it on `PhienLamViec.NguoiDungThayDoi`.
+- **One DI scope per Blazor circuit / HTTP request, reused across logout/login.** `PhienLamViec` (the current user) and every service that reads it (`AuthService`, `GameService`, `CaseService`, `DraftService`, `AdminService`) are Scoped; stateless services stay singletons. Never register these as singletons or cache them in a singleton; a scoped service must not cache per-user data, or must reset it on `PhienLamViec.NguoiDungThayDoi`.
 - **Concurrent requests are expected.** Guard read-modify-write on shared rows with a conditional `ExecuteUpdateAsync` (compare-and-set), as `LuotChoiRepository.TangSoGoiYAsync` does for hint charging, rather than load-modify-save.
 
 ### DAL
@@ -45,19 +44,13 @@ DI wiring: the composition roots are `HoSoMat.GUI/App.xaml.cs` (builds with `Val
 - The provider and model for each agent come from the DB (`CauHinhAI`, edited on the admin screen), not from appsettings. The Claude key is read only from the `ANTHROPIC_API_KEY` env var.
 - Daily quotas count model calls, not questions. One question can take 2–7 calls.
 
-### GUI (MVVM with CommunityToolkit.Mvvm)
-
-- Navigation (`HoSoMat.GUI/Services/DieuHuong.cs`) creates screen ViewModels with `ActivatorUtilities`, so they are not registered in DI. It keeps a back stack of (VM type, parameter).
-- `ViewLocator` maps `ViewModels.XxxViewModel` to `Views.XxxView` by naming convention. A new screen only needs a correctly named VM/View pair.
-- Business errors are thrown as `NghiepVuException`, and the global handler in `App.xaml.cs` shows the message as is. Culture is vi-VN.
-
 ### Web (Blazor Server, `HoSoMat.Web`)
 
 - **Render modes** are chosen per page in `Components/App.razor` (`DuongDan.LaTrangTinh`): `/tai-khoan/*` and `/loi` render static SSR, because signing in/out writes the cookie through `HttpContext`; every other page is `InteractiveServer` with prerendering off, so a page initializes once, inside the circuit. `TaiKhoanLayout` force-reloads an account page that the interactive router opened.
 - **Session.** The cookie carries the account id, the role (only for showing/hiding menus) and `DauPhien` (a hash of role + password hash). `AuthService.KhoiPhucPhienAsync` rebuilds `PhienLamViec` from the DB on every HTTP request (`XacThuc/XacThucCookie`), when a circuit opens (`Components/KhoiPhucPhien`, which holds back the Router until it is done) and every minute (`XacThuc/XacThucMach`). Changing the password or role therefore ends existing sessions; a locked account is refused while locked. The password is changed on the static page `/tai-khoan/doi-mat-khau`, which re-issues this browser's cookie with the new `DauPhien` (keeping "remember me"); the login page sends a signed-in GET straight to `ReturnUrl` (except right after registering, so the user can switch to the new account), so other tabs of the same browser come back by themselves. Logging out only deletes this browser's cookie: other open tabs keep their circuit until they reload. Display the user from `PhienLamViec`, never from claims.
-- **Login lock.** The web passes the client's address (`XacThuc/NguonYeuCau`: IPv4 per address, IPv6 per /64) to `AuthService.DangNhapAsync` and `DoiMatKhauAsync`, so 5 wrong passwords (login and current password share one counter) lock only that (account, source) pair, in memory (`GioiHanDangNhap`, singleton); a stranger cannot lock someone else out. Without a source (desktop) the whole account is locked in the DB.
+- **Login lock.** The web passes the client's address (`XacThuc/NguonYeuCau`: IPv4 per address, IPv6 per /64) to `AuthService.DangNhapAsync` and `DoiMatKhauAsync`, so 5 wrong passwords (login and current password share one counter) lock only that (account, source) pair, in memory (`GioiHanDangNhap`, singleton); a stranger cannot lock someone else out. Without a source the whole account would be locked in the DB, but the web always supplies one.
 - Pages call BLL services from the circuit and show `NghiepVuException.Message`. `GioiHanYeuCauAI` (singleton) allows one AI request per account at a time, across tabs.
-- **Interactive pages** inherit `Components/TrangCoBan`. `ChayAsync` runs one BLL call at a time (`DangBan` disables the page's controls, `KhiRoiTrang` cancels it when the page goes away) and turns exceptions into the `Loi`/`ThongBao` lines that `Chung/ThongDiep` shows. A multi-step flow (dialog, then BLL call, then reload) runs inside `LuongAsync` (`DangXuLy` blocks a second flow while a dialog waits) and calls `ChayVaVeAsync`, which renders the busy state at once and gives keyboard focus back to the clicked button (`wwwroot/hosomat.js`). Dialogs come from the scoped `Chung/HopThoai` (`XacNhanAsync`, `ThongBaoAsync`, `LoiAsync`, `NhapChuoiAsync`), drawn by `KhungHopThoai` in the layout; a button only answers the dialog that drew it. Unsaved-change guards use `NavigationLock`. Routes are in `DuongDan.cs`.
+- **Interactive pages** inherit `Components/TrangCoBan`. `ChayAsync` runs one BLL call at a time (`DangBan` disables the page's controls, `KhiRoiTrang` cancels it when the page goes away) and turns exceptions into the `Loi`/`ThongBao` lines that `Chung/ThongDiep` shows. A multi-step flow (dialog, then BLL call, then reload) runs inside `LuongAsync` (`DangXuLy` blocks a second flow while a dialog waits) and calls `ChayVaVeAsync`, which renders the busy state at once and gives keyboard focus back to the clicked button (`wwwroot/hosomat.js`). Dialogs come from the scoped `Chung/HopThoai` (`XacNhanAsync`, `ThongBaoAsync`, `LoiAsync`, `NhapChuoiAsync`), drawn by `KhungHopThoai` in the layout; a button only answers the dialog that drew it. Unsaved-change guards use `NavigationLock`. Routes are in `DuongDan.cs`. Culture is vi-VN.
 - Edge logs "Permissions policy violation: unload is not allowed in this document." on every full page load: .NET 8's `blazor.web.js` registers an `unload` listener to tell the server that a tab closed, so a closed tab's circuit lingers for about 3 minutes. It is not an app error; browser tests ignore exactly that line.
 - Outside `Development`, startup runs `BaoVeTaiKhoanMau`: seed accounts still on their published passwords get new ones, and it refuses to start without `TaiKhoanMau:QuanTri` (env `HOSOMAT_TaiKhoanMau__QuanTri`).
 - Static forms (`method="post"`) are submitted once: `wwwroot/hosomat.js` disables the submit button until the next page loads. Form POSTs under `/tai-khoan` (except logout) are rate-limited per source, keyed like the login lock; forwarded headers are trusted from localhost only (the Cloudflare tunnel runs on the same machine). In `Development` the app answers only requests from the machine itself (seed passwords and detailed errors), so a tunnel pointed at a dev instance gets 403.
