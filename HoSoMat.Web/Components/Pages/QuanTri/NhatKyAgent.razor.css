@@ -108,10 +108,11 @@
     outline-offset: 2px;
 }
 
-/* Bốn ô tổng: một hàng trên máy tính, hai cột trên điện thoại. */
+/* Bốn ô tổng: một hàng trên máy tính, hai cột trên điện thoại, một cột ở 320px. Số không bao giờ bị bẻ dòng ("25.000.0"
+   rồi "00" đọc thành hai số khác): cột 10rem đủ cho số tới hàng trăm triệu. */
 .o-so {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
     gap: .75rem;
     margin: 0 0 1rem;
 }
@@ -131,7 +132,7 @@
     font-size: 1.6rem;
     font-weight: 600;
     line-height: 1.25;
-    overflow-wrap: anywhere;
+    white-space: nowrap;
 }
 
 @media (max-width: 767.98px) {

@@ -8,7 +8,7 @@ namespace HoSoMat.Web.Components.Pages.QuanTri;
 /// Dòng nhật ký agent đang chọn, định dạng sẵn một lần khi chọn (không tính lại mỗi lần vẽ). Đầu vào và kết quả là chữ
 /// người chơi gõ và chữ mô hình sinh: trang chỉ hiện chúng dưới dạng chữ.
 /// </summary>
-public sealed record NhatKyAgentChiTiet(AgentLogDTO Dong, string TomTat, string DauVao, string KetQua)
+public sealed record NhatKyAgentChiTiet(string TomTat, string DauVao, string KetQua)
 {
     /// <summary>Cột "Công cụ / mô hình" của dòng gọi mô hình (TenTool null).</summary>
     public const string GoiMoHinh = "gọi mô hình";
@@ -19,7 +19,7 @@ public sealed record NhatKyAgentChiTiet(AgentLogDTO Dong, string TomTat, string 
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping, // giữ nguyên tiếng Việt, không thành \uXXXX
     };
 
-    public static NhatKyAgentChiTiet Tu(AgentLogDTO dong) => new(dong,
+    public static NhatKyAgentChiTiet Tu(AgentLogDTO dong) => new(
         $"{dong.ThoiDiem:dd/MM/yyyy HH:mm:ss} · {dong.TenDangNhap} · {HienThi.Chu(dong.LoaiAgent)} · "
         + $"{dong.TenTool ?? GoiMoHinh} · {dong.Model}"
         + (dong.MaLuotChoi is int ma ? $" · lượt chơi #{ma}" : ""),
