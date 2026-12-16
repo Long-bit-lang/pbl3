@@ -1,0 +1,367 @@
+@page "/quan-tri/nhat-ky-agent"
+@attribute [Authorize(Roles = VaiTroTen.QuanTri)]
+@inherits TrangCoBan
+@inject AdminService Admin
+@inject IJSRuntime JS
+
+<PageTitle>Nhật ký agent – Hồ Sơ Mật</PageTitle>
+
+<h1 id="tieu-de-trang">Nhật ký agent</h1>
+
+<ThongDiep DangBan="DangBan" Loi="@Loi" ThongBao="@ThongBao" KhiDong="XoaThongDiep" />
+
+@* Bộ lọc chỉ áp dụng khi bấm "Lọc" (hay Enter trong một ô). Lúc bận hai nút bị khóa, Enter cũng không gửi được. *@
+<form class="the bo-loc" aria-label="Bộ lọc nhật ký" @onsubmit="LocAsync">
+    <div class="truong">
+        <label class="nhan-truong" for="tu-ngay">Từ ngày</label>
+        <input id="tu-ngay" type="date" class="form-control" @bind="_tuNgay" />
+    </div>
+    <div class="truong">
+        <label class="nhan-truong" for="den-ngay">Đến ngày</label>
+        <input id="den-ngay" type="date" class="form-control" @bind="_denNgay" />
+    </div>
+    <div class="truong">
+        <label class="nhan-truong" for="loai-agent">Loại agent</label>
+        <select id="loai-agent" class="form-select" @bind="_loaiAgent">
+            <option value="">Tất cả agent</option>
+            @foreach (var loai in LoaiAgent.TatCa)
+            {
+                <option value="@loai">@HienThi.Chu(loai)</option>
+            }
+        </select>
+    </div>
+    <div class="truong tu-khoa">
+        <label class="nhan-truong" for="tu-khoa">Từ khóa (công cụ, model, nội dung)</label>
+        <input id="tu-khoa" class="form-control" maxlength="100" @bind="_tuKhoa" />
+    </div>
+    <div class="form-check chi-loi">
+        <input id="chi-loi" type="checkbox" class="form-check-input" @bind="_chiLoi" />
+        <label class="form-check-label" for="chi-loi">Chỉ lỗi</label>
+    </div>
+    <div class="nhom-nut">
+        <button type="submit" class="btn btn-primary" disabled="@DangBan">Lọc</button>
+        <button type="button" class="btn btn-outline-secondary" disabled="@DangBan" @onclick="DatLaiAsync">Đặt lại</button>
+    </div>
+</form>
+
+@* Mẫu thẻ ARIA như trang Lịch sử: chỉ thẻ đang chọn nằm trong thứ tự phím Tab, mũi tên trái/phải chuyển thẻ. *@
+<div class="thanh-the" role="tablist" aria-labelledby="tieu-de-trang" @onkeydown="KhiBamPhimThe">
+    <button type="button" role="tab" id="the-nhat-ky" aria-controls="khung-nhat-ky"
+            aria-selected="@(_xemThongKe ? "false" : "true")" tabindex="@(_xemThongKe ? "-1" : "0")"
+            @ref="_nutNhatKy" @onclick="() => _xemThongKe = false">Nhật ký chi tiết</button>
+    <button type="button" role="tab" id="the-thong-ke" aria-controls="khung-thong-ke"
+            aria-selected="@(_xemThongKe ? "true" : "false")" tabindex="@(_xemThongKe ? "0" : "-1")"
+            @ref="_nutThongKe" @onclick="() => _xemThongKe = true">Thống kê theo ngày</button>
+</div>
+
+<div role="tabpanel" id="khung-nhat-ky" aria-labelledby="the-nhat-ky" tabindex="0" hidden="@_xemThongKe" @ref="_khungNhatKy">
+    @if (_nhatKy is null && DangBan)
+    {
+        <p class="chu-phu">Đang tải…</p>
+    }
+    <div class="@LopKetQua">
+        @* Dòng đếm luôn có mặt (rỗng khi chưa có kết quả): trình đọc màn hình chỉ đọc chữ đổi trong một vùng role=status
+           có sẵn, không đọc vùng được chèn vào cùng chữ của nó. *@
+        <p class="chu-phu" role="status">@TomTatSoDong</p>
+        @if (_nhatKy is { Count: 0 })
+        {
+            <p class="the trong">Chưa có nhật ký nào khớp với bộ lọc.</p>
+        }
+        else if (_nhatKy is not null)
+        {
+            <div class="khung-bang table-responsive">
+                <table class="table table-sm table-striped bang-chon mb-0">
+                    <caption class="visually-hidden">Nhật ký agent khớp bộ lọc, mới nhất trước</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">Thời gian</th>
+                            <th scope="col">Tài khoản</th>
+                            <th scope="col">Agent</th>
+                            <th scope="col">Công cụ / mô hình</th>
+                            <th scope="col" class="so">Token vào</th>
+                            <th scope="col" class="so">Token ra</th>
+                            <th scope="col" class="so">ms</th>
+                            <th scope="col">Lỗi</th>
+                        </tr>
+                    </thead>
+                    @* Cả bảng là một điểm dừng của phím Tab (dòng đang chọn, chưa chọn thì dòng đầu): mũi tên lên/xuống,
+                       Home, End chuyển dòng như bảng của bản desktop, Tab đi tiếp tới khung chi tiết. Dòng không có @key:
+                       phần tử thứ i giữ nguyên chỗ qua mỗi lần lọc nên _nutDong[i] luôn là nút của dòng thứ i (có @key thì
+                       dòng còn lại được dời chỗ mà không ghi lại @ref). *@
+                    <tbody @onkeydown="KhiBamPhimBang">
+                        @for (var i = 0; i < _nhatKy.Count; i++)
+                        {
+                            var dong = _nhatKy[i];
+                            var chiSo = i;
+                            <tr class="@(dong.CoLoi ? "co-loi" : null)"
+                                aria-current="@(chiSo == _chiSoChon ? "true" : null)" @onclick="ChonDong(chiSo)">
+                                <th scope="row">
+                                    <button type="button" class="nut-chon-dong" @ref="_nutDong[chiSo]"
+                                            tabindex="@(chiSo == Math.Max(_chiSoChon, 0) ? "0" : "-1")">@dong.ThoiDiem.ToString("dd/MM HH:mm:ss")</button>
+                                </th>
+                                <td>@dong.TenDangNhap</td>
+                                <td>@HienThi.Chu(dong.LoaiAgent)</td>
+                                <td>@(dong.TenTool ?? NhatKyAgentChiTiet.GoiMoHinh)</td>
+                                <td class="so">@dong.TokenVao?.ToString("N0")</td>
+                                <td class="so">@dong.TokenRa?.ToString("N0")</td>
+                                <td class="so">@dong.ThoiGianMs?.ToString("N0")</td>
+                                <td>
+                                    @if (dong.CoLoi)
+                                    {
+                                        <strong>Lỗi</strong>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            <section class="the chi-tiet" aria-label="Chi tiết dòng đã chọn">
+                @if (_chon is not { } chon)
+                {
+                    <p class="chu-phu mb-0">Chọn một dòng để xem đầu vào và kết quả.</p>
+                }
+                else
+                {
+                    <p class="tom-tat">@chon.TomTat</p>
+                    @* Khung tự cuộn: nhận tiêu điểm (có tên) để người dùng bàn phím cuộn được. *@
+                    <div class="hai-khung">
+                        <div>
+                            <p class="nhan-truong" id="nhan-dau-vao">Đầu vào</p>
+                            <pre class="khung-chu" tabindex="0" role="region" aria-labelledby="nhan-dau-vao">@chon.DauVao</pre>
+                        </div>
+                        <div>
+                            <p class="nhan-truong" id="nhan-ket-qua">Kết quả</p>
+                            <pre class="khung-chu" tabindex="0" role="region" aria-labelledby="nhan-ket-qua">@chon.KetQua</pre>
+                        </div>
+                    </div>
+                }
+            </section>
+        }
+    </div>
+</div>
+
+<div role="tabpanel" id="khung-thong-ke" aria-labelledby="the-thong-ke" tabindex="0" hidden="@(!_xemThongKe)">
+    @if (_thongKe is null && DangBan)
+    {
+        <p class="chu-phu">Đang tải…</p>
+    }
+    else
+    {
+        var tk = _thongKe;
+        <div class="@LopKetQua">
+            @if (tk is not null)
+            {
+                <p class="chu-phu">@tk.Khoang</p>
+                @if (!tk.CoLuotGoi)
+                {
+                    <p class="chu-canh-bao">Chưa có lượt gọi AI nào trong khoảng thời gian này.</p>
+                }
+            }
+            <dl class="o-so">
+                <div class="the">
+                    <dt>Lượt gọi mô hình</dt>
+                    <dd>@((tk?.LuotMoHinh ?? 0).ToString("N0"))</dd>
+                </div>
+                <div class="the">
+                    <dt>Lượt gọi công cụ</dt>
+                    <dd>@((tk?.LuotCongCu ?? 0).ToString("N0"))</dd>
+                </div>
+                <div class="the">
+                    <dt>Tổng token</dt>
+                    <dd>@((tk?.Token ?? 0).ToString("N0"))</dd>
+                </div>
+                <div class="the">
+                    <dt>Số lỗi</dt>
+                    <dd>@((tk?.SoLoi ?? 0).ToString("N0"))</dd>
+                </div>
+            </dl>
+            @if (tk is not null)
+            {
+                <NhatKyAgentBieuDo ThongKe="tk" />
+                <div class="the table-responsive">
+                    <table class="table table-sm table-striped bang-ngay mb-0">
+                        <caption class="visually-hidden">Số liệu từng ngày</caption>
+                        <thead>
+                            <tr>
+                                <th scope="col">Ngày</th>
+                                <th scope="col" class="so">Gọi mô hình</th>
+                                <th scope="col" class="so">Gọi công cụ</th>
+                                <th scope="col" class="so">Token vào</th>
+                                <th scope="col" class="so">Token ra</th>
+                                <th scope="col" class="so">Lỗi</th>
+                                <th scope="col" class="so">Tỉ lệ lỗi</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var ngay in tk.Ngay)
+                            {
+                                <tr @key="ngay.Ngay">
+                                    <th scope="row">@ngay.Ngay.ToString("dd/MM/yyyy")</th>
+                                    <td class="so">@ngay.SoLuotGoiMoHinh.ToString("N0")</td>
+                                    <td class="so">@ngay.SoLuotGoiTool.ToString("N0")</td>
+                                    <td class="so">@ngay.TongTokenVao.ToString("N0")</td>
+                                    <td class="so">@ngay.TongTokenRa.ToString("N0")</td>
+                                    <td class="so">@ngay.SoLoi.ToString("N0")</td>
+                                    <td class="so">@ngay.TiLeLoi.ToString("P1")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    /// <summary>Số dòng hiện tối đa; trang xin thêm một dòng để biết còn dòng khớp bộ lọc mà không hiện.</summary>
+    private const int SoDongHien = 500;
+
+    // Bộ lọc. Ngày theo giờ máy chủ, tính lúc mở trang; ngày kết thúc lúc 00:00 được BLL hiểu là hết ngày đó.
+    private DateTime? _tuNgay = DateTime.Today.AddDays(-6);
+    private DateTime? _denNgay = DateTime.Today;
+    private string _loaiAgent = "";
+    private string _tuKhoa = "";
+    private bool _chiLoi;
+
+    private List<AgentLogDTO>? _nhatKy;   // null: chưa có (đang tải lần đầu, hay lần lọc vừa rồi lỗi)
+    private bool _conDongKhac;            // còn dòng khớp bộ lọc ngoài các dòng đang hiện
+    private int _chiSoChon = -1;          // dòng đang chọn trong _nhatKy, -1: chưa chọn
+    private NhatKyAgentChiTiet? _chon;    // chi tiết của dòng đó
+    private NhatKyAgentThongKe? _thongKe; // null: chưa có, hay lần gọi thống kê vừa rồi lỗi (các ô tổng về 0)
+
+    private bool _xemThongKe;
+    private ElementReference _khungNhatKy;
+    private ElementReference _nutNhatKy;
+    private ElementReference _nutThongKe;
+    private readonly ElementReference[] _nutDong = new ElementReference[SoDongHien];
+    // Trình xử lý bấm của dòng thứ i, tạo một lần: lambda mới mỗi lần vẽ thì Blazor gắn lại sự kiện của cả 500 dòng
+    // (hơn 20 KB gửi xuống trình duyệt) mỗi lần vẽ, tức mỗi phím mũi tên, mỗi lần đổi một ô lọc.
+    private readonly Action?[] _chonDong = new Action?[SoDongHien];
+    private Func<ElementReference>? _tieuDiem; // nơi đặt tiêu điểm sau lần vẽ tới (thẻ, dòng vừa chọn)
+
+    private string? TomTatSoDong => _nhatKy is null ? null
+        : _conDongKhac ? $"Chỉ hiện {SoDongHien} dòng mới nhất – hãy thu hẹp bộ lọc để xem phần còn lại."
+        : $"{_nhatKy.Count} dòng.";
+
+    // Trong lúc lọc, kết quả cũ mờ đi tại chỗ (không nhấp nháy, không xô bố cục) tới khi có kết quả mới.
+    private string? LopKetQua => DangBan ? "dang-tai" : null;
+
+    protected override Task OnInitializedAsync() => ChayAsync(TaiAsync);
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (DaRoi)
+            return;
+        if (firstRender)
+        {
+            // Chỉ là tiện ích: không gắn được thì mũi tên vẫn chuyển dòng, khung bảng chỉ cuộn thêm theo phím.
+            await GoiJs.ThuAsync(async () =>
+            {
+                await using var moDun = await JS.InvokeAsync<IJSObjectReference>("import", KhiRoiTrang,
+                    "./Components/Pages/QuanTri/NhatKyAgent.razor.js");
+                await moDun.InvokeVoidAsync("chanCuonKhiChuyenDong", KhiRoiTrang, _khungNhatKy);
+            });
+        }
+        if (_tieuDiem is { } dich)
+        {
+            _tieuDiem = null;
+            await GoiJs.ThuAsync(() => dich().FocusAsync());
+        }
+    }
+
+    private Task LocAsync() => ChayVaVeAsync(TaiAsync);
+
+    private Task DatLaiAsync()
+    {
+        if (DangBan)
+            return Task.CompletedTask; // lần lọc đang chạy dùng bộ lọc cũ: không đổi bộ lọc dưới chân nó
+        _tuNgay = DateTime.Today.AddDays(-6);
+        _denNgay = DateTime.Today;
+        _loaiAgent = _tuKhoa = "";
+        _chiLoi = false;
+        return ChayVaVeAsync(TaiAsync);
+    }
+
+    // Một lần lọc: nhật ký rồi thống kê, nối nhau. ChayAsync không mở lần lọc thứ hai khi lần trước chưa xong (hai nút
+    // cũng khóa), nên không có kết quả cũ nào về sau kết quả mới; ct hủy cả hai lần gọi khi rời trang. Kết quả mới (bảng,
+    // dòng chọn, thống kê) vào trang cùng một lúc khi cả hai xong: lần vẽ giữa chừng (bấm chuột, đổi thẻ) vẫn thấy trọn
+    // kết quả cũ, mờ đi.
+    private async Task TaiAsync(CancellationToken ct)
+    {
+        var boLoc = new BoLocAgentLogDTO
+        {
+            TuNgay = _tuNgay,
+            DenNgay = _denNgay,
+            LoaiAgent = _loaiAgent,
+            ChiLoi = _chiLoi,
+            TuKhoa = _tuKhoa,
+            SoDongToiDa = SoDongHien + 1,
+        };
+        // Thống kê cần khoảng ngày cụ thể: để trống thì tới hôm nay, 30 ngày (ô ngày nhận cả năm 0001: không lùi quá đó).
+        var den = _denNgay ?? DateTime.Today;
+        var tu = _tuNgay ?? (den > DateTime.MinValue.AddDays(29) ? den.AddDays(-29) : DateTime.MinValue);
+        List<AgentLogDTO>? ds = null;
+        NhatKyAgentThongKe? thongKe = null;
+        try
+        {
+            ds = await Admin.LayNhatKyAsync(boLoc, ct);
+            thongKe = new NhatKyAgentThongKe(tu, den, await Admin.ThongKeTheoNgayAsync(tu, den, ct));
+        }
+        finally
+        {
+            // Nhật ký lỗi: xóa cả bảng lẫn thống kê, không để kết quả của bộ lọc trước nằm lại như thể nó khớp bộ lọc
+            // đang hiện. Chỉ thống kê lỗi (khoảng ngày quá 366 ngày...): bảng mới vẫn hiện, các ô tổng về 0.
+            _conDongKhac = ds?.Count > SoDongHien;
+            _nhatKy = _conDongKhac ? ds!.GetRange(0, SoDongHien) : ds;
+            _chiSoChon = -1;
+            _chon = null;
+            _thongKe = thongKe;
+        }
+    }
+
+    // Chọn dòng thứ chiSo (chuột hay phím) rồi đặt tiêu điểm vào nút của nó để mũi tên chuyển dòng tiếp được. Trong lúc
+    // lọc, bảng mờ là kết quả cũ: không chọn. chiSo ngoài bảng: cú bấm đến trễ vào một dòng vừa bị gỡ.
+    private void Chon(int chiSo)
+    {
+        if (DangBan || _nhatKy is not { } ds || chiSo >= ds.Count)
+            return;
+        if (chiSo != _chiSoChon)
+        {
+            _chiSoChon = chiSo;
+            _chon = NhatKyAgentChiTiet.Tu(ds[chiSo]);
+        }
+        _tieuDiem = () => _nutDong[chiSo];
+    }
+
+    private Action ChonDong(int chiSo) => _chonDong[chiSo] ??= () => Chon(chiSo);
+
+    private void KhiBamPhimBang(KeyboardEventArgs e)
+    {
+        if (e.AltKey || e.MetaKey || e.CtrlKey || _nhatKy is not { } ds)
+            return;
+        // Phím đến từ nút của dòng đang chọn (nút duy nhất trong thứ tự Tab), chưa chọn thì dòng đầu.
+        var hienTai = Math.Max(_chiSoChon, 0);
+        var moi = e.Key switch
+        {
+            "ArrowDown" => hienTai + 1,
+            "ArrowUp" => hienTai - 1,
+            "Home" => 0,
+            "End" => ds.Count - 1,
+            _ => -1,
+        };
+        if (moi >= 0)
+            Chon(moi);
+    }
+
+    private void KhiBamPhimThe(KeyboardEventArgs e)
+    {
+        // Alt/Cmd + mũi tên là phím Back của trình duyệt.
+        if (e.AltKey || e.MetaKey || e.CtrlKey || e.Key is not ("ArrowLeft" or "ArrowRight"))
+            return;
+        _xemThongKe = !_xemThongKe;
+        _tieuDiem = () => _xemThongKe ? _nutThongKe : _nutNhatKy;
+    }
+}

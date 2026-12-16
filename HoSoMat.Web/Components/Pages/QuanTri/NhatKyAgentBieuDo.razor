@@ -1,0 +1,61 @@
+@* Hai biểu đồ cột của tab "Thống kê theo ngày", mỗi biểu đồ một đại lượng trên một trục: mỗi ngày một cột, số chỉ ghi ở
+   cột cao nhất và cột mới nhất, rê chuột vào cột thì hiện số của ngày đó. Bảng số liệu bên dưới (trang) là bản đầy đủ
+   cho trình đọc màn hình; mỗi biểu đồ chỉ mang một câu tóm tắt. Cố ý không có trục dọc chia vạch (như đặc tả và bản
+   desktop): cột đứng trên đường đáy 0 nên cao thấp tỉ lệ với số, số ở cột cao nhất làm mốc, cần số chính xác thì xem
+   bảng. *@
+<div class="hai-bieu-do" style="--so-cot: @ThongKe.Ngay.Count">
+    @VeBieuDo(ThongKe.BieuDoLuot, "luot")
+    @VeBieuDo(ThongKe.BieuDoToken, "token")
+</div>
+
+@code {
+    // Tọa độ dọc (px): nhãn số ở trên cột, cột cao tối đa NhatKyAgentThongKe.CaoCotToiDa đứng trên đường đáy, nhãn ngày
+    // ở dưới. Mỗi ngày là một khung <svg> con rộng 1/n biểu đồ: phần trăm (ngang) không cần biết bề rộng thật.
+    private const int CaoKhung = 156;
+    private const int DuongDay = 130;
+
+    [Parameter, EditorRequired] public NhatKyAgentThongKe ThongKe { get; set; } = default!;
+
+    private RenderFragment VeBieuDo(NhatKyAgentChuoi chuoi, string loai) =>
+        @<section class="the bieu-do @loai">
+            <h2>@chuoi.TieuDe</h2>
+            <div class="cuon-ngang">
+                <svg class="khung" role="img" aria-label="@chuoi.MoTa" height="@CaoKhung">
+                    @* Chromium vẫn đưa phần tử con của svg role="img" vào cây trợ năng (mỗi cột một nhóm có tên, kèm chữ):
+                       giấu đi để trình đọc màn hình chỉ gặp câu tóm tắt. Chú thích <title> khi rê chuột vẫn hiện. *@
+                    <g aria-hidden="true">
+                        @for (var i = 0; i < chuoi.Cot.Count; i++)
+                        {
+                            var cot = chuoi.Cot[i];
+                            <svg x="@PhanTram(i, chuoi.Cot.Count)" width="@PhanTram(1, chuoi.Cot.Count)" overflow="visible">
+                                <g class="cot">
+                                    <title>@cot.GoiY</title>
+                                    <rect class="vung-cham" width="100%" height="100%" />
+                                    @if (cot.Cao > 0)
+                                    {
+                                        <svg x="50%" overflow="visible"><path class="thanh" d="@DuongCot(cot.Cao)" /></svg>
+                                    }
+                                    <text class="so" x="50%" y="@(DuongDay - cot.Cao - 6)">@cot.NhanSo</text>
+                                    <text class="ngay" x="50%" y="@(DuongDay + 18)">@cot.NhanNgay</text>
+                                </g>
+                            </svg>
+                        }
+                        <line class="day" x1="0" x2="100%" y1="@DuongDay" y2="@DuongDay" />
+                    </g>
+                </svg>
+            </div>
+        </section>;
+
+    // Số trong thuộc tính SVG luôn dùng dấu chấm thập phân (văn hóa vi-VN viết dấu phẩy).
+    private static string PhanTram(int phan, int tong) => FormattableString.Invariant($"{phan * 100.0 / tong:0.####}%");
+
+    // Cột rộng 22px quanh gốc tọa độ (khung <svg x="50%"> bao ngoài đặt gốc ở giữa ngày), đỉnh bo tròn 4px, chân vuông
+    // trên đường đáy.
+    private static string DuongCot(int cao)
+    {
+        var r = Math.Min(4, cao);
+        var dinh = DuongDay - cao;
+        return FormattableString.Invariant(
+            $"M-11 {DuongDay}V{dinh + r}A{r} {r} 0 0 1 {r - 11} {dinh}H{11 - r}A{r} {r} 0 0 1 11 {dinh + r}V{DuongDay}Z");
+    }
+}
