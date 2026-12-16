@@ -40,7 +40,7 @@ public sealed class OllamaLlmClient : ILlmClient
         ArgumentNullException.ThrowIfNull(yeuCau);
         ct.ThrowIfCancellationRequested();
 
-        string json = TaoYeuCau(yeuCau, _cauHinh.OllamaKeepAlivePhut).ToJsonString(TuyChonJson);
+        string json = TaoYeuCau(yeuCau, _cauHinh).ToJsonString(TuyChonJson);
         using var thongDiep = new HttpRequestMessage(HttpMethod.Post, TaoDiaChi("api/chat"))
         {
             Content = new StringContent(json, Encoding.UTF8, "application/json"),
@@ -140,7 +140,7 @@ public sealed class OllamaLlmClient : ILlmClient
     // ===================== Tạo yêu cầu (hàm thuần, kiểm thử được) =====================
 
     /// <summary>Chuyển yêu cầu trung lập thành JSON cho <c>POST /api/chat</c> của Ollama.</summary>
-    internal static JsonObject TaoYeuCau(LlmRequest yeuCau, int keepAlivePhut)
+    internal static JsonObject TaoYeuCau(LlmRequest yeuCau, CauHinhKetNoiAI cauHinh)
     {
         var tinNhans = new JsonArray();
         if (!string.IsNullOrWhiteSpace(yeuCau.SystemPrompt))
@@ -154,19 +154,18 @@ public sealed class OllamaLlmClient : ILlmClient
                 tinNhans.Add(TaoTinMoHinh(tin));
         }
 
-        int maxTokens = yeuCau.MaxTokens > 0 ? yeuCau.MaxTokens : 1024;
+        // num_ctx chung (AI:OllamaNumCtx), không theo MaxTokens: num_ctx khác lúc nạp buộc Ollama nạp lại model và giữ
+        // hàng đợi.
+        var tuyChon = new JsonObject { ["num_predict"] = yeuCau.MaxTokens > 0 ? yeuCau.MaxTokens : 1024 };
+        if (cauHinh.OllamaNumCtx > 0)
+            tuyChon["num_ctx"] = cauHinh.OllamaNumCtx;
         var ketQua = new JsonObject
         {
             ["model"] = yeuCau.Model.Trim(),
             ["messages"] = tinNhans,
             ["stream"] = true,
-            ["keep_alive"] = $"{keepAlivePhut}m",
-            ["options"] = new JsonObject
-            {
-                ["num_predict"] = maxTokens,
-                // Cửa sổ ngữ cảnh: đủ chỗ cho prompt + lịch sử + câu trả lời, nhưng không quá lớn để vừa RAM/VRAM
-                ["num_ctx"] = Math.Clamp(maxTokens + 6144, 8192, 32768),
-            },
+            ["keep_alive"] = $"{cauHinh.OllamaKeepAlivePhut}m",
+            ["options"] = tuyChon,
         };
 
         if (yeuCau.Tools.Count > 0)

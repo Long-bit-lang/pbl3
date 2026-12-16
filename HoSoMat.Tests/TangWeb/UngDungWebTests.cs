@@ -1,10 +1,14 @@
 using System.Net;
+using System.Xml.Linq;
 using HoSoMat.DAL.Seed;
 using HoSoMat.DTO;
 using HoSoMat.Tests.HoTroKiemThu;
 using HoSoMat.Web;
 using HoSoMat.Web.XacThuc;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
 
 namespace HoSoMat.Tests.TangWeb;
 
@@ -275,6 +279,73 @@ public class UngDungWebTests
             .DatCookie(TrinhDuyetThu.CookieDangNhap));
         Assert.True((await trinhDuyet.DangNhapAsync(DuLieuMau.TenDangNhapQuanTri, matKhauMoi))
             .DatCookie(TrinhDuyetThu.CookieDangNhap));
+    }
+
+    // ---------- Tên miền được phép, khóa bảo vệ cookie ----------
+
+    [Fact]
+    public async Task ChuaKhaiBaoTenMien_ChiNhanTenCuaChinhMayNay()
+    {
+        await using var app = new UngDungWebThu();
+        var trinhDuyet = app.TaoTrinhDuyet();
+
+        Assert.Equal(HttpStatusCode.BadRequest, await MoVoiTenMienAsync(trinhDuyet, "hosomat.example"));
+        foreach (var ten in new[] { "localhost:5000", "127.0.0.1", "[::1]:5080" })
+            Assert.Equal(HttpStatusCode.OK, await MoVoiTenMienAsync(trinhDuyet, ten));
+    }
+
+    [Fact]
+    public async Task DaKhaiBaoTenMien_ChiNhanTenMienDo()
+    {
+        await using var app = new UngDungWebThu(Environments.Production, "QuanTriMoi@2026",
+            new Dictionary<string, string?> { ["AllowedHosts"] = "hosomat.example" });
+        var trinhDuyet = app.TaoTrinhDuyet();
+
+        Assert.Equal(HttpStatusCode.OK, await MoVoiTenMienAsync(trinhDuyet, "hosomat.example"));
+        Assert.Equal(HttpStatusCode.BadRequest, await MoVoiTenMienAsync(trinhDuyet, "localhost"));
+    }
+
+    [Fact]
+    public async Task KhoaBaoVe_LuuOThuMucCauHinh_MaHoaTrenDia_DungLaiSauKhoiDongLai()
+    {
+        var thuMuc = Directory.CreateTempSubdirectory("hosomat-khoa-");
+        try
+        {
+            var caiDat = new Dictionary<string, string?> { ["BaoVeDuLieu:ThuMucKhoa"] = thuMuc.FullName };
+            string banMa;
+            await using (var app = new UngDungWebThu(caiDat: caiDat))
+            {
+                Assert.Equal("HoSoMat",
+                    app.Services.GetRequiredService<IOptions<DataProtectionOptions>>().Value.ApplicationDiscriminator);
+                banMa = BoBaoVe(app).Protect("phiên đăng nhập");
+            }
+
+            var khoa = File.ReadAllText(Assert.Single(thuMuc.GetFiles("key-*.xml")).FullName);
+            if (OperatingSystem.IsWindows())
+            {
+                Assert.Contains("DpapiXmlDecryptor", khoa);
+                // DPAPI cấp máy, không theo người dùng: dịch vụ mới đọc được khóa mà quản trị viên tạo lúc chạy tay
+                // (README mục 8). Khối DPAPI ghi cờ ở byte 40 (dwFlags); CRYPTPROTECT_LOCAL_MACHINE = 4.
+                var khoiDpapi = Convert.FromBase64String(XElement.Parse(khoa).Descendants("value").Single().Value);
+                Assert.Equal(4u, BitConverter.ToUInt32(khoiDpapi, 40) & 4u);
+            }
+            await using var khoiDongLai = new UngDungWebThu(caiDat: caiDat);
+            Assert.Equal("phiên đăng nhập", BoBaoVe(khoiDongLai).Unprotect(banMa));
+        }
+        finally
+        {
+            thuMuc.Delete(recursive: true);
+        }
+
+        static IDataProtector BoBaoVe(UngDungWebThu app)
+            => app.Services.GetRequiredService<IDataProtectionProvider>().CreateProtector("kiem-thu");
+    }
+
+    private static async Task<HttpStatusCode> MoVoiTenMienAsync(HttpClient trinhDuyet, string tenMien)
+    {
+        using var yeuCau = new HttpRequestMessage(HttpMethod.Get, TrangDangNhap);
+        yeuCau.Headers.Host = tenMien;
+        return (await trinhDuyet.SendAsync(yeuCau)).StatusCode;
     }
 
     // ---------- Hồ sơ, đổi mật khẩu ----------

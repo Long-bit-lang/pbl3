@@ -9,6 +9,8 @@
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.16" />
     <!-- Bảo mật -->
     <PackageVersion Include="BCrypt.Net-Next" Version="4.2.1" />
+    <!-- Web: chạy như dịch vụ Windows -->
+    <PackageVersion Include="Microsoft.Extensions.Hosting.WindowsServices" Version="10.0.16" />
     <!-- AI: SDK chính thức của Anthropic (Claude API, tùy chọn). Ollama gọi qua HttpClient. -->
     <PackageVersion Include="Anthropic" Version="13.20.0" />
     <!-- Kiểm thử -->

@@ -62,6 +62,8 @@ public class DraftService
         var toi = YeuCauBienKich();
         KiemTraYeuCau(yeuCau);
         using var luotAI = _gioiHanAI.Giu(toi.MaTaiKhoan);
+        // Một lần soạn chiếm máy chủ mô hình nhiều phút (người chơi chờ theo): cả máy chủ chỉ soạn một vụ án mỗi lúc.
+        using var luotSoan = _gioiHanAI.GiuSoanVuAn();
 
         if (!await _nhatKy.ConLuotAsync(toi.MaTaiKhoan, LoaiAgent.BienKich, ct))
             throw new NghiepVuException("Agent biên kịch đang tắt hoặc bạn đã dùng hết lượt sinh vụ án hôm nay. " +

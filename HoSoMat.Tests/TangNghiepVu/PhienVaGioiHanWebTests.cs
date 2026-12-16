@@ -76,9 +76,9 @@ public sealed class PhienVaGioiHanWebTests : IDisposable
         Assert.Throws<NghiepVuException>(() => gioiHan.Giu(1));
         gioiHan.Giu(2).Dispose();
         luot.Dispose();
-        luot.Dispose(); // trả hai lần không gỡ lượt của yêu cầu sau
 
         using var sau = gioiHan.Giu(1);
+        luot.Dispose(); // trả hai lần không gỡ lượt của yêu cầu sau
         Assert.Throws<NghiepVuException>(() => gioiHan.Giu(1));
     }
 
@@ -119,6 +119,56 @@ public sealed class PhienVaGioiHanWebTests : IDisposable
         await Assert.ThrowsAsync<NghiepVuException>(() => _mt.BanNhap.SinhBanNhapAsync(yeuCau));
 
         Assert.Equal(0, _mt.Csdl.Doc(db => db.BanNhapVuAns.Count()));
+    }
+
+    // ---------- Một lần soạn vụ án cho cả máy chủ ----------
+
+    [Fact]
+    public void GioiHanAI_SoanVuAn_MotLanChoCaMayChu_DocLapVoiLuotTaiKhoan()
+    {
+        var gioiHan = new GioiHanYeuCauAI();
+
+        var soan = gioiHan.GiuSoanVuAn();
+        Assert.Contains("đang soạn vụ án cho một biên kịch khác",
+            Assert.Throws<NghiepVuException>(() => gioiHan.GiuSoanVuAn()).Message);
+        gioiHan.Giu(1).Dispose(); // lượt của tài khoản không dính tới khóa soạn vụ án
+        soan.Dispose();
+
+        using var sau = gioiHan.GiuSoanVuAn();
+        soan.Dispose(); // trả hai lần không gỡ khóa của lần soạn sau
+        Assert.Throws<NghiepVuException>(() => gioiHan.GiuSoanVuAn());
+    }
+
+    [Fact]
+    public async Task SinhBanNhap_BienKichKhacDangSoan_TuChoiNgay_KhongGoiAgentKhongLuu()
+    {
+        var bienKich = _mt.LaBienKich();
+        var yeuCau = new YeuCauSinhVuAnDTO { BoiCanh = "Nhà máy ngoại ô", SoNghiPham = 4, DoKho = 3 };
+
+        using (_mt.GioiHanAI.GiuSoanVuAn())
+        {
+            Assert.Contains("đang soạn vụ án cho một biên kịch khác",
+                (await Assert.ThrowsAsync<NghiepVuException>(() => _mt.BanNhap.SinhBanNhapAsync(yeuCau))).Message);
+            // Chính biên kịch này đang soạn ở thẻ khác: báo như mọi yêu cầu AI chưa xong (khóa tài khoản đứng trước).
+            using (_mt.GioiHanAI.Giu(bienKich.MaTaiKhoan))
+                await DangBanAI(() => _mt.BanNhap.SinhBanNhapAsync(yeuCau));
+        }
+
+        Assert.Equal(0, _mt.BienKich.SoLanGoi);
+        Assert.Equal(0, _mt.Csdl.Doc(db => db.BanNhapVuAns.Count()));
+        // Cả khóa soạn vụ án lẫn lượt của tài khoản đã được trả: lần sau soạn được.
+        await _mt.BanNhap.SinhBanNhapAsync(yeuCau);
+        Assert.Equal(1, _mt.BienKich.SoLanGoi);
+        Assert.Equal(1, _mt.Csdl.Doc(db => db.BanNhapVuAns.Count()));
+        // Soạn xong, bị hủy hay agent lỗi đều trả khóa soạn vụ án (còn bị giữ thì GiuSoanVuAn ném): giữ mãi thì không
+        // biên kịch nào soạn được nữa cho tới khi khởi động lại máy chủ.
+        _mt.GioiHanAI.GiuSoanVuAn().Dispose();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            _mt.BanNhap.SinhBanNhapAsync(yeuCau, new CancellationToken(canceled: true)));
+        _mt.GioiHanAI.GiuSoanVuAn().Dispose();
+        _mt.BienKich.Loi = new InvalidOperationException("mất kết nối");
+        await Assert.ThrowsAsync<NghiepVuException>(() => _mt.BanNhap.SinhBanNhapAsync(yeuCau));
+        _mt.GioiHanAI.GiuSoanVuAn().Dispose();
     }
 
     // ---------- Bảo vệ tài khoản mẫu khi chạy công khai ----------

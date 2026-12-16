@@ -15,7 +15,7 @@ Mô hình AI mặc định chạy ngay trên máy bằng **Ollama** (miễn phí
 | Trình duyệt | Edge hoặc Chrome bản mới |
 | SQL Server 2019 trở lên | Bản Express, Developer hoặc LocalDB (nhóm dùng Express trên Windows) |
 | Ollama | Khoảng 5 GB đĩa cho model `qwen3:8b` |
-| RAM | Nên có 16 GB với `qwen3:8b`; máy 8 GB dùng `qwen3:4b` |
+| RAM | Nên có 16 GB với `qwen3:8b`; máy 8 GB dùng `qwen3:4b-instruct-2507-q4_K_M` |
 
 Ứng dụng là máy chủ web nên về nguyên tắc chạy được trên Windows, Linux hay macOS; nhóm phát triển và SQL Server
 Express chạy trên Windows. Không có card đồ họa rời thì vẫn chạy được, nhưng nhân vật trả lời chậm hơn nhiều.
@@ -79,9 +79,37 @@ sqlcmd -S localhost\SQLEXPRESS -E -f 65001 -i database\schema.sql
 
 3. Trên Windows, Ollama thường tự chạy nền sau khi cài. Nếu chưa, chạy `ollama serve`.
 
-**Máy yếu:** `ollama pull qwen3:4b`, sau đó đăng nhập `quantri`, vào **Cấu hình AI**, đổi model của **cả 4 agent**
-sang `qwen3:4b` và bấm **Lưu**. Nếu hay bị quá thời gian, tăng ô **Chờ (giây)**. Model càng nhỏ, nhân vật trả lời và
-thẩm phán chấm càng kém.
+**Máy yếu:** `ollama pull qwen3:4b-instruct-2507-q4_K_M` (bản không suy nghĩ; tên `qwen3:4b` nay là bản *Thinking*,
+chạy trên CPU rất chậm), sau đó đăng nhập `quantri`, vào **Cấu hình AI**, đổi model của **cả 4 agent** sang tên này và
+bấm **Lưu**. Nếu hay bị quá thời gian, tăng ô **Chờ (giây)**. Model càng nhỏ, nhân vật trả lời và thẩm phán chấm càng
+kém.
+
+#### Máy chủ chỉ có CPU (RAM 8 GB)
+
+Trên máy của nhóm (i5 4 nhân, 8 GB, model như trên), một lần gọi mô hình mất khoảng một phút, và một câu hỏi có thể gọi
+nhiều lần. Trong **Cấu hình AI**:
+
+- **Chờ (giây)**: 300 cho Nghi phạm và Trợ lý, 600 cho Thẩm phán. Thời gian chờ tính cả lúc yêu cầu xếp hàng ở Ollama.
+- **Biên kịch**: bỏ chọn **Bật AI**, hoặc chuyển sang Claude (Bước 5). Trên CPU một lần soạn vụ án không xong trong
+  600 giây mà chiếm Ollama suốt thời gian đó, người chơi phải chờ theo. Máy chủ chỉ soạn một vụ án mỗi lúc.
+
+Phía Ollama:
+
+- Ứng dụng gửi cùng một cửa sổ ngữ cảnh (`num_ctx`) cho mọi agent, lấy từ khóa `AI:OllamaNumCtx` trong
+  `appsettings.json` (mặc định 8192), vì Ollama nạp lại model mỗi khi giá trị này đổi. Bộ nhớ KV tốn khoảng 1,1 GB ở
+  8192 và 2,3 GB ở 16384; chỉ nâng lên 16384 khi để Biên kịch chạy bằng Ollama trên máy dư RAM.
+- Giữ `OLLAMA_NUM_PARALLEL` mặc định (1) trừ khi dư RAM: mỗi khe thêm một bộ nhớ KV. Có 2 khe thì người chơi vẫn được
+  trả lời trong lúc một lượt dài (như soạn vụ án) đang chạy.
+- Các biến khác của Ollama để mặc định: ứng dụng tự gửi `num_ctx` và thời gian giữ model trong RAM
+  (`AI:OllamaKeepAlivePhut`, mặc định 30 phút) kèm mỗi yêu cầu, và cả 4 agent dùng chung một model.
+
+| Ollama, model như trên | RAM ước tính (số lớn: bộ đệm lời nhắc đầy) |
+|---|---|
+| num_ctx 8192, 1 khe | 3,6–4,7 GB |
+| num_ctx 16384, 1 khe | 4,8–7,1 GB |
+| num_ctx 8192, 2 khe | 4,8–7,1 GB |
+
+Máy 8 GB còn phải chứa Windows, SQL Server và ứng dụng, nên chỉ dòng đầu là an toàn.
 
 ### Bước 5 (tùy chọn) – Dùng Claude API
 
@@ -117,7 +145,7 @@ Mở <http://localhost:5080>. Thay cho tệp cấu hình có thể đặt biến
 `HOSOMAT_TaiKhoanMau__QuanTri`; lần khởi động đó đổi mật khẩu `quantri` sang giá trị này. `bienkich` và `nguoichoi`
 còn mật khẩu công khai thì nhận mật khẩu ở `HOSOMAT_TaiKhoanMau__BienKich` / `HOSOMAT_TaiKhoanMau__NguoiChoi`, bỏ trống
 thì nhận mật khẩu ngẫu nhiên. Không ghi các mật khẩu này vào tệp. Bản `Development` (`dotnet run` như trên) chỉ trả lời
-yêu cầu từ chính máy chạy nó, nên đừng trỏ đường hầm công khai vào bản này.
+yêu cầu từ chính máy chạy nó, nên đừng trỏ đường hầm công khai vào bản này. Triển khai công khai: xem **mục 8**.
 
 ## 3. Tài khoản mặc định
 
@@ -212,7 +240,8 @@ Luật thắng/thua và điểm số do mã C# quyết định, không do mô h�
 **“Model … không hỗ trợ gọi công cụ (tools)”** – chọn model có hỗ trợ tools, ví dụ `qwen3:8b`, `qwen3:4b`,
 `llama3.1:8b`.
 
-**Trả lời quá chậm hoặc quá thời gian chờ** – dùng model nhỏ hơn, tắt bớt chương trình nặng, tăng **Chờ (giây)**.
+**Trả lời quá chậm hoặc quá thời gian chờ** – dùng model nhỏ hơn, tắt bớt chương trình nặng, tăng **Chờ (giây)**; máy
+chỉ có CPU xem **Máy chủ chỉ có CPU** ở Bước 4.
 
 **“Hết lượt” AI trong ngày**
 
@@ -232,3 +261,82 @@ phút ghi trong thông báo. Đổi họ tên mà giữ nguyên email thì vẫn
 
 **Đăng nhập bị khóa** – sai mật khẩu 5 lần thì bị khóa 15 phút. Trên bản web chỉ máy (địa chỉ IP) đã nhập sai bị chặn;
 đăng nhập từ nơi khác vẫn được. Quản trị viên Đặt lại mật khẩu thì vào được ngay.
+
+**“Bad Request - Invalid Hostname” (400)** – tên miền trên thanh địa chỉ chưa có trong `AllowedHosts` (mục 8). Thêm
+tên miền đó rồi khởi động lại ứng dụng.
+
+**Dịch vụ HoSoMat không chạy** – xem Event Viewer → *Windows Logs* → *Application*, nguồn `HoSoMat.Web`. Thường gặp:
+chưa chạy tay lần đầu (thiếu `HOSOMAT_TaiKhoanMau__QuanTri`) hoặc tài khoản `NT SERVICE\HoSoMat` chưa có quyền trên
+CSDL.
+
+**Dịch vụ chạy nhưng mọi trang báo lỗi** – nếu Event Viewer (như trên) có “An error occurred while reading the key
+ring” thì tài khoản `NT SERVICE\HoSoMat` chưa có quyền trên thư mục `BaoVeDuLieu:ThuMucKhoa`: chạy lại lệnh `icacls`
+ở mục 8 bước 2.
+
+## 8. Triển khai công khai (dịch vụ Windows + Cloudflare Tunnel)
+
+Ứng dụng chạy cùng máy với SQL Server và Ollama, chỉ nghe `localhost`; Cloudflare Tunnel đưa tên miền công khai (HTTPS)
+về cổng đó. Chạy các lệnh trong **Windows PowerShell quyền quản trị**, từ thư mục chứa `HoSoMat.sln`. Ví dụ dưới cài vào
+`D:\HoSoMat`, tên miền `hosomat.example.com`, CSDL riêng `HoSoMatCongKhai` (không dùng chung CSDL phát triển: lần chạy
+công khai đầu tiên đổi mật khẩu tài khoản mẫu).
+
+**1. Xuất bản và cấu hình**
+
+```powershell
+dotnet publish HoSoMat.Web -c Release -r win-x64 --self-contained false -o D:\HoSoMat
+Copy-Item D:\HoSoMat\appsettings.example.json D:\HoSoMat\appsettings.json
+```
+
+Trong `D:\HoSoMat\appsettings.json`: sửa `Database=` của chuỗi kết nối thành `HoSoMatCongKhai`, điền hai khóa có sẵn
+`AllowedHosts`, `BaoVeDuLieu` và thêm khóa `Urls`, để có:
+
+```json
+"Urls": "http://localhost:5000",
+"AllowedHosts": "hosomat.example.com;localhost",
+"BaoVeDuLieu": { "ThuMucKhoa": "C:\\ProgramData\\HoSoMat\\KhoaBaoVe" },
+```
+
+- `AllowedHosts`: tên miền được phép, ngăn bằng `;` (tên khác nhận 400). Bỏ trống thì chỉ nhận `localhost`,
+  `127.0.0.1`, `[::1]`. Không dùng `*`.
+- `BaoVeDuLieu:ThuMucKhoa`: khóa ký cookie đăng nhập và biểu mẫu, mã hóa DPAPI cấp máy, nằm ngoài thư mục cài đặt nên
+  cài lại hay đổi tài khoản chạy dịch vụ không làm ai bị đăng xuất. Mất thư mục này thì mọi người đăng nhập lại.
+- Sửa cấu hình xong phải khởi động lại dịch vụ. Không đặt `ASPNETCORE_FORWARDEDHEADERS_ENABLED`: ứng dụng đã chỉ tin
+  forwarded headers từ `localhost` (cloudflared).
+
+**2. Tạo dịch vụ** chạy bằng tài khoản ảo `NT SERVICE\HoSoMat` (ít quyền), phụ thuộc dịch vụ SQL Server, và thư mục
+khóa chỉ tài khoản đó cùng quản trị viên đọc được:
+
+```powershell
+sc.exe create HoSoMat binPath= "D:\HoSoMat\HoSoMat.Web.exe" obj= "NT SERVICE\HoSoMat" start= delayed-auto depend= 'MSSQL$SQLEXPRESS'
+sc.exe failure HoSoMat reset= 86400 actions= restart/60000
+New-EventLog -LogName Application -Source HoSoMat.Web
+New-Item -ItemType Directory -Force C:\ProgramData\HoSoMat\KhoaBaoVe
+icacls C:\ProgramData\HoSoMat\KhoaBaoVe /inheritance:r /grant:r "*S-1-5-18:(OI)(CI)F" "*S-1-5-32-544:(OI)(CI)F" "NT SERVICE\HoSoMat:(OI)(CI)M"
+```
+
+**3. Chạy tay lần đầu** để tạo CSDL và đổi mật khẩu tài khoản mẫu (**Chạy công khai**, Bước 6). Thấy
+`Application started` thì nhấn Ctrl+C, rồi cấp quyền CSDL cho dịch vụ và khởi động nó:
+
+```powershell
+Set-Location D:\HoSoMat   # phải đứng trong thư mục cài đặt thì mới đọc appsettings.json
+$env:HOSOMAT_TaiKhoanMau__QuanTri = "<mật khẩu quản trị mới>"
+.\HoSoMat.Web.exe
+Remove-Item Env:HOSOMAT_TaiKhoanMau__QuanTri
+sqlcmd -S "localhost\SQLEXPRESS" -E -Q "CREATE LOGIN [NT SERVICE\HoSoMat] FROM WINDOWS; USE HoSoMatCongKhai; CREATE USER [NT SERVICE\HoSoMat]; ALTER ROLE db_owner ADD MEMBER [NT SERVICE\HoSoMat];"
+Start-Service HoSoMat
+```
+
+**4. Cloudflare Tunnel** – trên dashboard Cloudflare, *Networking* → *Tunnels* → *Create a tunnel* (cloudflared), chạy
+lệnh cài cho Windows mà trang đưa ra (`cloudflared.exe service install <token>`). Trong tab *Routes* của tunnel thêm
+*Published application*: tên miền `hosomat.example.com`, Service URL `http://localhost:5000`. Bật *Always Use HTTPS*
+cho tên miền. Chỉ đưa cổng của ứng dụng ra tunnel, **không** đưa SQL Server. Giới hạn 10 lần gửi biểu mẫu tài khoản
+(đăng nhập, đăng ký, đổi mật khẩu) mỗi phút tính theo IP công khai của người dùng, nên cả lớp dùng chung một mạng sẽ
+chia nhau giới hạn này: dặn mọi người tick **Ghi nhớ trên máy này** khi đăng nhập.
+
+**5. Ollama và khóa Claude** – Ollama không có xác thực: giữ nó chỉ nghe `127.0.0.1` như mặc định (đừng đặt
+`OLLAMA_HOST=0.0.0.0`) và không đưa cổng 11434 ra tunnel. Ollama trên Windows chạy theo phiên đăng nhập; muốn nhân vật
+trả lời được cả khi máy khởi động lại mà chưa ai đăng nhập, tạo tác vụ Task Scheduler chạy `ollama serve` lúc khởi động
+bằng tài khoản đã tải model. Chọn model và tinh chỉnh Ollama: xem **Máy chủ chỉ có CPU** ở Bước 4. Dịch vụ không thấy
+biến môi trường của tài khoản bạn: nếu dùng Claude, thêm giá trị `Environment` (REG_MULTI_SZ) chứa dòng
+`ANTHROPIC_API_KEY=...` vào khóa registry `HKLM\SYSTEM\CurrentControlSet\Services\HoSoMat` rồi khởi động lại dịch vụ.
+Tài khoản cục bộ khác đọc được giá trị này, nên chỉ đặt khóa API theo cách này trên máy dành riêng cho ứng dụng.

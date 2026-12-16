@@ -17,8 +17,8 @@ namespace HoSoMat.Tests.TangWeb;
 /// Ứng dụng web chạy trong bộ nhớ (TestServer) trên CSDL SQLite có dữ liệu mẫu của riêng nó. Mỗi test tạo một ứng
 /// dụng mới để không dùng chung CSDL hay bộ đếm giới hạn tần suất.
 /// </summary>
-public sealed class UngDungWebThu(string moiTruong = "Development", string? matKhauQuanTri = null)
-    : WebApplicationFactory<Program>
+public sealed class UngDungWebThu(string moiTruong = "Development", string? matKhauQuanTri = null,
+    IReadOnlyDictionary<string, string?>? caiDat = null) : WebApplicationFactory<Program>
 {
     public CsdlKiemThu Csdl { get; } = CsdlKiemThu.CoDuLieuMau();
 
@@ -29,6 +29,10 @@ public sealed class UngDungWebThu(string moiTruong = "Development", string? matK
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment(moiTruong);
+        // Program.cs đọc AllowedHosts và BaoVeDuLieu:ThuMucKhoa trước builder.Build(): UseSetting đến kịp lúc đó,
+        // còn ConfigureAppConfiguration bên dưới chỉ áp dụng khi Build.
+        foreach (var (khoa, giaTri) in caiDat ?? new Dictionary<string, string?>())
+            builder.UseSetting(khoa, giaTri);
         // Ghi đè mọi nguồn cấu hình (kể cả biến môi trường HOSOMAT_TaiKhoanMau__* của máy chạy test): rỗng = chưa
         // cấu hình, nên kết quả test không phụ thuộc máy.
         builder.ConfigureAppConfiguration((_, cauHinh) => cauHinh.AddInMemoryCollection(new Dictionary<string, string?>

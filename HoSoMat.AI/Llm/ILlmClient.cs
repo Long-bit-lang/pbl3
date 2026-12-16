@@ -34,6 +34,13 @@ public sealed class CauHinhKetNoiAI
     public string? AnthropicApiKey { get; set; }
     /// <summary>Giữ model trong bộ nhớ của Ollama bao lâu sau lượt gọi cuối (phút).</summary>
     public int OllamaKeepAlivePhut { get; set; } = 30;
+    /// <summary>
+    /// Cửa sổ ngữ cảnh (num_ctx) gửi kèm MỌI yêu cầu tới Ollama, mọi agent như nhau: Ollama nạp lại model (và giữ các
+    /// yêu cầu khác chờ) mỗi khi num_ctx đổi, nên giá trị này không suy ra từ MaxTokens của từng agent. Phải đủ cho lời
+    /// nhắc + lịch sử + câu trả lời của agent lớn nhất. RAM bộ nhớ KV tăng theo nó (qwen3 4B/8B: khoảng 144 KB mỗi
+    /// token, 8192 → 1,1 GB). ≤ 0: không gửi, Ollama tự chọn (OLLAMA_CONTEXT_LENGTH).
+    /// </summary>
+    public int OllamaNumCtx { get; set; } = 8192;
 }
 
 /// <summary>Lỗi khi gọi mô hình (mất kết nối, HTTP lỗi, phản hồi sai định dạng, mô hình từ chối...).</summary>

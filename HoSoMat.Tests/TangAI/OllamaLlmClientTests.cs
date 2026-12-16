@@ -12,7 +12,8 @@ public class OllamaLlmClientTests
     private const string Xong = """{"message":{"content":""},"done":true,"done_reason":"stop"}""";
 
     private OllamaLlmClient Client(string url = "http://may-chu:11434/") =>
-        new(new HttpClient(_http), new CauHinhKetNoiAI { OllamaUrl = url, OllamaKeepAlivePhut = 15 });
+        new(new HttpClient(_http),
+            new CauHinhKetNoiAI { OllamaUrl = url, OllamaKeepAlivePhut = 15, OllamaNumCtx = 12288 });
 
     private static LlmRequest YeuCau(string model = "qwen3:8b") => new()
     {
@@ -52,6 +53,7 @@ public class OllamaLlmClientTests
         Assert.True((bool)j["stream"]!);
         Assert.Equal("15m", (string?)j["keep_alive"]);
         Assert.Equal(1024, (int)j["options"]!["num_predict"]!);
+        Assert.Equal(12288, (int)j["options"]!["num_ctx"]!);
         Assert.Equal(new[] { "system", "user" }, j["messages"]!.AsArray().Select(m => (string)m!["role"]!));
         Assert.Null(j["tools"]);
         Assert.Null(j["format"]);
@@ -65,27 +67,39 @@ public class OllamaLlmClientTests
     [InlineData("qwen2.5:7b", false)]
     public void TaoYeuCau_ThinkFalseChiChoModelCoCheDoSuyNghi(string model, bool coThink)
     {
-        var j = OllamaLlmClient.TaoYeuCau(YeuCau(model), 30);
+        var j = OllamaLlmClient.TaoYeuCau(YeuCau(model), new CauHinhKetNoiAI());
 
         if (coThink) Assert.False((bool)j["think"]!);
         else Assert.False(j.ContainsKey("think"));
     }
 
-    [Theory]
-    [InlineData(100, 100, 8192)]
-    [InlineData(4096, 4096, 10240)]
-    [InlineData(60000, 60000, 32768)]
-    [InlineData(0, 1024, 8192)]
-    public void TaoYeuCau_KepCuaSoNguCanh(int maxTokens, int duDoan, int ctx)
+    private static LlmRequest YeuCauMaxTokens(int maxTokens) => new()
     {
-        var j = OllamaLlmClient.TaoYeuCau(new LlmRequest
-        {
-            Model = "m", SystemPrompt = "", Messages = new[] { LlmMessage.CuaNguoiDung("a") }, MaxTokens = maxTokens,
-        }, 30);
+        Model = "m", SystemPrompt = "", Messages = new[] { LlmMessage.CuaNguoiDung("a") }, MaxTokens = maxTokens,
+    };
+
+    [Theory]
+    [InlineData(100, 100)]
+    [InlineData(16000, 16000)]
+    [InlineData(0, 1024)]
+    public void TaoYeuCau_NumCtxChungChoMoiAgent_KhongTheoMaxTokens(int maxTokens, int duDoan)
+    {
+        var j = OllamaLlmClient.TaoYeuCau(YeuCauMaxTokens(maxTokens), new CauHinhKetNoiAI());
 
         Assert.Equal(duDoan, (int)j["options"]!["num_predict"]!);
-        Assert.Equal(ctx, (int)j["options"]!["num_ctx"]!);
+        Assert.Equal(8192, (int)j["options"]!["num_ctx"]!); // num_ctx khác nhau làm Ollama nạp lại model
         Assert.Single(j["messages"]!.AsArray()); // system trống thì không gửi
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public void TaoYeuCau_NumCtxKhongDuong_KhongGuiDeMayChuTuChon(int numCtx)
+    {
+        var j = OllamaLlmClient.TaoYeuCau(YeuCauMaxTokens(500), new CauHinhKetNoiAI { OllamaNumCtx = numCtx });
+
+        Assert.Equal(500, (int)j["options"]!["num_predict"]!);
+        Assert.False(j["options"]!.AsObject().ContainsKey("num_ctx"));
     }
 
     [Fact]
@@ -112,7 +126,7 @@ public class OllamaLlmClientTests
             JsonSchemaDauRa = Tien.Obj("""{"type":"object","properties":{}}"""),
         };
 
-        var j = OllamaLlmClient.TaoYeuCau(yeuCau, 30);
+        var j = OllamaLlmClient.TaoYeuCau(yeuCau, new CauHinhKetNoiAI());
         var tin = j["messages"]!.AsArray();
 
         Assert.Equal(new[] { "system", "user", "assistant", "tool", "tool", "user" }, tin.Select(m => (string)m!["role"]!));

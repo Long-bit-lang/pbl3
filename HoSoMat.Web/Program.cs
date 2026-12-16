@@ -15,6 +15,7 @@ using HoSoMat.Web.TroChoi;
 using HoSoMat.Web.XacThuc;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Components.Authorization;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 
@@ -24,6 +25,12 @@ CultureInfo.DefaultThreadCurrentCulture = CultureInfo.DefaultThreadCurrentUICult
 var builder = WebApplication.CreateBuilder(args);
 // Như bản desktop: ghi đè cấu hình bằng biến môi trường tiền tố HOSOMAT_, vd HOSOMAT_ConnectionStrings__HoSoMatDB.
 builder.Configuration.AddEnvironmentVariables(prefix: "HOSOMAT_");
+// Chỉ nhận yêu cầu gửi tới tên miền khai báo trong AllowedHosts (chặn Host giả mạo); chưa khai báo thì chỉ nhận chính
+// máy này. Chạy công khai qua Cloudflare Tunnel: AllowedHosts = tên miền công khai (README mục 8).
+if (string.IsNullOrWhiteSpace(builder.Configuration["AllowedHosts"]))
+    builder.Configuration.AddInMemoryCollection([new("AllowedHosts", "localhost;127.0.0.1;[::1]")]);
+// Chạy được như dịch vụ Windows (README mục 8); chạy thường (dotnet run, chạy tay) thì không có tác dụng.
+builder.Services.AddWindowsService(o => o.ServiceName = "HoSoMat");
 
 var chuoiKetNoi = builder.Configuration.GetConnectionString("HoSoMatDB");
 if (string.IsNullOrWhiteSpace(chuoiKetNoi))
@@ -37,6 +44,8 @@ if (ketNoiAI.OllamaKeepAlivePhut < 0) ketNoiAI.OllamaKeepAlivePhut = new CauHinh
 // Mặc định ASP.NET Core ghi mọi câu SQL và mọi yêu cầu ở mức Information: chỉ giữ cảnh báo trở lên của hai khung này.
 builder.Logging.AddFilter("Microsoft.EntityFrameworkCore", LogLevel.Warning)
     .AddFilter("Microsoft.AspNetCore", LogLevel.Warning);
+// Dòng nhật ký console kèm ngày giờ; Logging:Console:FormatterOptions:TimestampFormat (nếu đặt) được ưu tiên.
+builder.Logging.AddSimpleConsole(o => o.TimestampFormat ??= "yyyy-MM-dd HH:mm:ss ");
 
 builder.Services.AddHoSoMatDAL(chuoiKetNoi)
     .AddHoSoMatBLL()
@@ -47,6 +56,18 @@ builder.Services.AddHoSoMatDAL(chuoiKetNoi)
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents(o => o.DetailedErrors = builder.Environment.IsDevelopment())
     .AddHubOptions(o => o.MaximumReceiveMessageSize = 512 * 1024);
+
+// Khóa bảo vệ cookie đăng nhập và mã chống giả mạo. Tên ứng dụng cố định: chuyển thư mục cài đặt không làm mất phiên.
+// BaoVeDuLieu:ThuMucKhoa: lưu khóa ở thư mục đó, mã hóa bằng DPAPI cấp máy nên đổi tài khoản chạy dịch vụ vẫn đọc được
+// (thư mục chỉ cấp quyền cho tài khoản dịch vụ, README mục 8). Bỏ trống: ASP.NET lưu trong hồ sơ tài khoản đang chạy.
+var baoVeDuLieu = builder.Services.AddDataProtection().SetApplicationName("HoSoMat");
+var thuMucKhoa = builder.Configuration["BaoVeDuLieu:ThuMucKhoa"];
+if (!string.IsNullOrWhiteSpace(thuMucKhoa))
+{
+    baoVeDuLieu.PersistKeysToFileSystem(new DirectoryInfo(thuMucKhoa));
+    if (OperatingSystem.IsWindows())
+        baoVeDuLieu.ProtectKeysWithDpapi(protectToLocalMachine: true);
+}
 
 // Đăng nhập bằng cookie. Mỗi yêu cầu HTTP dựng lại phiên từ CSDL (XacThucCookie), mỗi mạch Blazor dựng lại phiên
 // khi mở (Components/KhoiPhucPhien) và kiểm tra lại mỗi phút (XacThucMach).
