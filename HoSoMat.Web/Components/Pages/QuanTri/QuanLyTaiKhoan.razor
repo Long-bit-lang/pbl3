@@ -24,7 +24,7 @@
             <button type="submit" class="btn btn-outline-secondary">Tìm</button>
             <div class="o-loc">
                 <label class="nhan-truong" for="loc-vai-tro">Vai trò</label>
-                <select id="loc-vai-tro" class="form-select" @bind="_locVaiTro" @bind:after="TimAsync">
+                <select id="loc-vai-tro" class="form-select" @bind:get="_locVaiTro" @bind:set="DoiLocVaiTroAsync">
                     <option value="">Tất cả vai trò</option>
                     @foreach (var vaiTro in VaiTroTen.TatCa)
                     {
@@ -252,6 +252,7 @@
     private readonly ElementReference[] _nutDong = new ElementReference[SoDongMoiTrang];
 
     private bool DangTai => _dangTai is not null;
+    private bool CoTheTim => !DangBan && !DangXuLy && !_dangTao;
     private int SoTrang => ((_ds?.Count ?? 0) + SoDongMoiTrang - 1) / SoDongMoiTrang;
 
     private static DateTime? KhoaTamDen(TaiKhoanDTO tk, DateTime bayGio) => tk.KhoaDen > bayGio ? tk.KhoaDen : null;
@@ -282,7 +283,7 @@
     /// </summary>
     private async Task TimAsync()
     {
-        if (DangBan || DangXuLy || _dangTao)
+        if (!CoTheTim)
             return;
         XoaThongDiep();
         try
@@ -294,6 +295,17 @@
             if (!DaRoi)
                 BaoLoi(ex);
         }
+    }
+
+    // Ô lọc vai trò (@bind:get/@bind:set, không phải @bind:after): lựa chọn tới lúc không tìm được (trước khi lần vẽ khóa
+    // ô tới trình duyệt) thì không gán, để lần vẽ sau đưa ô về vai trò đang lọc thay vì hiện một vai trò mà bảng không
+    // lọc theo.
+    private Task DoiLocVaiTroAsync(string vaiTro)
+    {
+        if (!CoTheTim)
+            return Task.CompletedTask;
+        _locVaiTro = vaiTro;
+        return TimAsync();
     }
 
     /// <summary>

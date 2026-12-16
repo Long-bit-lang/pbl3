@@ -18,8 +18,10 @@
     <section class="cot-trai" aria-label="Bản nháp của bạn">
         <fieldset disabled="@DangBan">
             <button type="button" class="btn btn-outline-secondary" @onclick="YeuCauMoi">+ Yêu cầu mới</button>
-            <select class="form-select" aria-label="Lọc bản nháp theo trạng thái" value="@(_locChon ?? LocHopLe)"
-                    @onchange="DoiLocAsync">
+            @* @bind:get/@bind:set, không phải value + @onchange: lựa chọn bị bỏ qua lúc trang bận thì ô tự về bộ lọc đang
+               dùng (Blazor chỉ ép giá trị trên ô theo biến khi có @bind). *@
+            <select class="form-select" aria-label="Lọc bản nháp theo trạng thái" @bind:get="_locChon ?? LocHopLe"
+                    @bind:set="DoiLocAsync">
                 <option value="">Tất cả bản nháp</option>
                 @foreach (var ma in CacTrangThai)
                 {
@@ -558,11 +560,10 @@
             _canTieuDiemPhai = true;
     }
 
-    private Task DoiLocAsync(ChangeEventArgs e) => LuongAsync(async () =>
+    private Task DoiLocAsync(string loc) => LuongAsync(async () =>
     {
         // So với lựa chọn đang hiện trên ô, có thể chưa lên URL: chọn lại bộ lọc của URL trước khi lần chuyển trang trước
         // tới nơi thì vẫn phải chuyển, kẻo danh sách theo lựa chọn trước mà ô lọc hiện lựa chọn sau.
-        var loc = e.Value as string ?? "";
         if (loc == (_locChon ?? LocHopLe))
             return;
         var locTruoc = _locChon;
