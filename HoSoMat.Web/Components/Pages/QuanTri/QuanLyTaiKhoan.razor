@@ -84,7 +84,8 @@
             </div>
             @if (_loiTao is not null)
             {
-                <p class="loi-tao" role="alert">@_loiTao</p>
+                @* Khóa mới mỗi lần báo: dòng được chèn lại nên trình đọc màn hình đọc lại cả lỗi y như lần trước. *@
+                <p class="loi-tao" role="alert" @key="_lanLoiTao">@_loiTao</p>
             }
             <div class="nut-form-tao">
                 <button type="button" class="btn btn-outline-secondary" @onclick="HuyTao">Hủy</button>
@@ -145,7 +146,7 @@
                     var (lop, trangThai) = !tk.TrangThai ? ("loi", "Bị khóa")
                         : khoaTam is not null ? ("canh-bao", "Khóa tạm") : ("thanh-cong", "Hoạt động");
                     <tr @key="tk.MaTaiKhoan" aria-current="@(tk.MaTaiKhoan == _chon?.MaTaiKhoan ? "true" : null)"
-                        @onclick="() => ChonDong(tk)">
+                        @onclick="e => ChonDong(tk, e)">
                         <th scope="row">
                             <button type="button" class="nut-chon-dong" @ref="_nutDong[chiSo]">@tk.TenDangNhap</button>
                         </th>
@@ -232,11 +233,13 @@
     private TaiKhoanDTO? _chon;
     private string _vaiTroMoi = "";
     private CancellationTokenSource? _dangTai; // lần đọc bảng đang chạy; lần mới hủy lần này và bỏ kết quả của nó
+    private BoLoc _boLocDangTai = new("", ""); // bộ lọc của lần đọc đó
 
     private bool _dangTao;
     private TaoTaiKhoanDTO _tao = new();
     private string _nhapLai = "";
     private string? _loiTao;
+    private int _lanLoiTao;
 
     // Nơi đặt tiêu điểm sau lần vẽ tới (khi hết bận): phần vừa hiện ra, hay chỗ thay cho nút vừa bị khóa.
     private Func<ElementReference?>? _tieuDiem;
@@ -303,6 +306,7 @@
         _dangTai?.Cancel();
         using var tai = CancellationTokenSource.CreateLinkedTokenSource(ct);
         _dangTai = tai;
+        _boLocDangTai = boLoc;
         try
         {
             var ds = await Admin.TimTaiKhoanAsync(boLoc.TuKhoa, boLoc.VaiTro, tai.Token);
@@ -326,9 +330,12 @@
         }
     }
 
-    // Đọc lại bảng sau khi đã ghi: lỗi trả về thành câu báo, để dòng báo thành công không bị mất.
+    // Đọc lại bảng sau khi đã ghi: lỗi trả về thành câu báo, để dòng báo thành công không bị mất. Trang đã bị bỏ trong
+    // lúc ghi thì thôi: không còn ai xem, và truy vấn mở với token đã hủy bị EF ghi thành lỗi kết nối trong nhật ký.
     private async Task<string?> DocLaiAsync(BoLoc boLoc, int maChon, CancellationToken ct)
     {
+        if (DaRoi)
+            return null;
         try
         {
             await TaiBangAsync(boLoc, maChon, trangCuaDongChon: true, ct);
@@ -347,11 +354,13 @@
         _vaiTroMoi = tk?.TenVaiTro ?? "";
     }
 
-    // Chọn xong thì tiêu điểm tới thẻ thao tác bên dưới bảng: người dùng bàn phím không phải Tab qua mọi dòng còn lại.
-    private void ChonDong(TaiKhoanDTO tk)
+    // Chọn bằng bàn phím (Enter, Space trên nút của dòng: click có Detail 0) thì tiêu điểm tới thẻ thao tác bên dưới bảng,
+    // để khỏi Tab qua mọi dòng còn lại. Bấm chuột, chạm thì không: tiêu điểm cuộn trang, dòng vừa bấm chạy khỏi con trỏ.
+    private void ChonDong(TaiKhoanDTO tk, MouseEventArgs e)
     {
         Chon(tk);
-        _tieuDiem = TieuDiemThe;
+        if (e.Detail == 0)
+            _tieuDiem = TieuDiemThe;
     }
 
     private ElementReference? TieuDiemThe() => _chon is null ? _goiYThe : _tieuDeThe;
@@ -364,6 +373,9 @@
 
     private void DoiTrang(int buoc)
     {
+        // Cú bấm vào thanh phân trang cũ tới sau khi lần tìm mới (một trang, không dòng nào) đã thay bảng: bỏ qua.
+        if (SoTrang <= 1)
+            return;
         _trang = Math.Clamp(_trang + buoc, 0, SoTrang - 1);
         // Tới trang đầu/cuối thì nút vừa bấm bị khóa và mất tiêu điểm: chuyển sang nút còn lại, vẫn trong thanh phân trang.
         if (_trang == 0 || _trang == SoTrang - 1)
@@ -371,21 +383,23 @@
     }
 
     /// <summary>
-    /// Ghi một thay đổi lên tài khoản rồi đọc lại bảng theo bộ lọc đã áp dụng và chọn lại tài khoản đó. Dòng của nó được
-    /// thay ngay bằng bản BLL trả về: đọc lại lỗi thì dòng và các nút vẫn đúng, dòng xanh giữ nguyên, lỗi hiện kèm.
+    /// Ghi một thay đổi lên tài khoản rồi đọc lại bảng và chọn lại tài khoản đó. Dòng của nó được thay ngay bằng bản BLL
+    /// trả về: đọc lại lỗi thì dòng và các nút vẫn đúng, dòng xanh giữ nguyên, lỗi hiện kèm. <paramref name="ghi"/> gọi
+    /// BLL với CancellationToken.None, không theo KhiRoiTrang: rời trang giữa chừng thì vẫn ghi cho xong.
     /// </summary>
-    private async Task<bool> GhiAsync(Func<CancellationToken, Task<TaiKhoanDTO>> ghi, string thongBao)
+    private async Task<bool> GhiAsync(Func<Task<TaiKhoanDTO>> ghi, string thongBao)
     {
         string? loiDocLai = null;
         var xong = await ChayVaVeAsync(async ct =>
         {
-            var tk = await ghi(ct);
+            var tk = await ghi();
             if (_ds?.FindIndex(t => t.MaTaiKhoan == tk.MaTaiKhoan) is int i and >= 0)
             {
                 _ds[i] = tk;
                 Chon(tk);
             }
-            loiDocLai = await DocLaiAsync(_daTim, tk.MaTaiKhoan, ct);
+            // Lần tìm vừa gửi mà chưa xong thì bị lần đọc lại này thay chỗ: đọc theo bộ lọc của nó, kẻo nó mất trắng.
+            loiDocLai = await DocLaiAsync(DangTai ? _boLocDangTai : _daTim, tk.MaTaiKhoan, ct);
         }, thongBao);
         if (xong)
             Loi = loiDocLai;
@@ -401,7 +415,8 @@
                 $"Khóa tài khoản \"{tk.TenDangNhap}\"? Người này sẽ không đăng nhập được cho tới khi được mở khóa. {GhiChuPhien}",
                 "Khóa tài khoản", nguyHiem: true))
             return;
-        if (await GhiAsync(ct => Admin.KhoaTaiKhoanAsync(tk.MaTaiKhoan, ct), $"Đã khóa tài khoản \"{tk.TenDangNhap}\"."))
+        if (await GhiAsync(() => Admin.KhoaTaiKhoanAsync(tk.MaTaiKhoan, CancellationToken.None),
+                $"Đã khóa tài khoản \"{tk.TenDangNhap}\"."))
             _tieuDiem = TieuDiemThe;
     });
 
@@ -409,7 +424,8 @@
     {
         if (_chon is not { } tk || !await HopThoai.XacNhanAsync($"Mở khóa tài khoản \"{tk.TenDangNhap}\"?", "Mở khóa tài khoản"))
             return;
-        if (await GhiAsync(ct => Admin.MoKhoaTaiKhoanAsync(tk.MaTaiKhoan, ct), $"Đã mở khóa tài khoản \"{tk.TenDangNhap}\"."))
+        if (await GhiAsync(() => Admin.MoKhoaTaiKhoanAsync(tk.MaTaiKhoan, CancellationToken.None),
+                $"Đã mở khóa tài khoản \"{tk.TenDangNhap}\"."))
             _tieuDiem = TieuDiemThe;
     });
 
@@ -430,7 +446,7 @@
             await HopThoai.LoiAsync("Hai lần nhập mật khẩu không khớp. Mật khẩu chưa được thay đổi.");
             return;
         }
-        await GhiAsync(ct => Admin.DatLaiMatKhauAsync(tk.MaTaiKhoan, matKhau, ct),
+        await GhiAsync(() => Admin.DatLaiMatKhauAsync(tk.MaTaiKhoan, matKhau, CancellationToken.None),
             $"Đã đặt lại mật khẩu cho \"{tk.TenDangNhap}\". {GhiChuPhien}");
     });
 
@@ -444,7 +460,7 @@
                 $"Đổi vai trò của \"{tk.TenDangNhap}\" từ \"{HienThi.Chu(tk.TenVaiTro)}\" sang \"{tenMoi}\"? {GhiChuPhien}",
                 "Đổi vai trò"))
             return;
-        if (await GhiAsync(ct => Admin.DoiVaiTroAsync(tk.MaTaiKhoan, vaiTro, ct),
+        if (await GhiAsync(() => Admin.DoiVaiTroAsync(tk.MaTaiKhoan, vaiTro, CancellationToken.None),
                 $"Đã đổi vai trò của \"{tk.TenDangNhap}\" thành \"{tenMoi}\"."))
             _tieuDiem = TieuDiemThe;
     });
@@ -489,7 +505,7 @@
         // Kiểm tra trước mọi luật của BLL, như bản desktop.
         if (_tao.MatKhau != _nhapLai)
         {
-            _loiTao = "Mật khẩu nhập lại không khớp.";
+            BaoLoiTao("Mật khẩu nhập lại không khớp.");
             return;
         }
         var tao = _tao;
@@ -497,7 +513,8 @@
         string? loiDocLai = null;
         if (await ChayVaVeAsync(async ct =>
             {
-                var moi = await Admin.TaoTaiKhoanAsync(tao, ct);
+                // Không theo KhiRoiTrang: rời trang giữa chừng thì vẫn tạo cho xong.
+                var moi = await Admin.TaoTaiKhoanAsync(tao, CancellationToken.None);
                 maMoi = moi.MaTaiKhoan;
                 DongFormTao();
                 ThongBao = $"Đã tạo tài khoản \"{moi.TenDangNhap}\".";
@@ -511,8 +528,14 @@
         else if (_dangTao)
         {
             // Lỗi của form hiện ngay trong form (form vẫn mở, giữ mọi chữ đã nhập), không ở dòng đầu trang.
-            _loiTao = Loi;
+            BaoLoiTao(Loi);
             Loi = null;
         }
     });
+
+    private void BaoLoiTao(string? loi)
+    {
+        _loiTao = loi;
+        _lanLoiTao++;
+    }
 }
