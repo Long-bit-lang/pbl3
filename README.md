@@ -283,9 +283,12 @@ công khai đầu tiên đổi mật khẩu tài khoản mẫu).
 **1. Xuất bản và cấu hình**
 
 ```powershell
-dotnet publish HoSoMat.Web -c Release -r win-x64 --self-contained false -o D:\HoSoMat
+dotnet publish HoSoMat.Web -c Release -r win-x64 --self-contained true -o D:\HoSoMat
 Copy-Item D:\HoSoMat\appsettings.example.json D:\HoSoMat\appsettings.json
 ```
+
+Bản tự chứa (`--self-contained true`) mang theo .NET 10 nên dịch vụ chạy được cả khi máy chỉ có SDK cài ở thư mục riêng:
+dịch vụ không thấy `DOTNET_ROOT` hay `PATH` của tài khoản bạn. Bản vá .NET chỉ tới khi xuất bản lại (Bước 6).
 
 Trong `D:\HoSoMat\appsettings.json`: sửa `Database=` của chuỗi kết nối thành `HoSoMatCongKhai`, điền hai khóa có sẵn
 `AllowedHosts`, `BaoVeDuLieu` và thêm khóa `Urls`, để có:
@@ -303,8 +306,9 @@ Trong `D:\HoSoMat\appsettings.json`: sửa `Database=` của chuỗi kết nối
 - Sửa cấu hình xong phải khởi động lại dịch vụ. Không đặt `ASPNETCORE_FORWARDEDHEADERS_ENABLED`: ứng dụng đã chỉ tin
   forwarded headers từ `localhost` (cloudflared).
 
-**2. Tạo dịch vụ** chạy bằng tài khoản ảo `NT SERVICE\HoSoMat` (ít quyền), phụ thuộc dịch vụ SQL Server, và thư mục
-khóa chỉ tài khoản đó cùng quản trị viên đọc được:
+**2. Tạo dịch vụ** chạy bằng tài khoản ảo `NT SERVICE\HoSoMat` (ít quyền), phụ thuộc dịch vụ SQL Server. Thư mục
+khóa chỉ tài khoản đó cùng quản trị viên đọc được; thư mục cài đặt chỉ quản trị viên ghi được (để mặc định thì tài
+khoản nào trên máy cũng thay được tệp mà dịch vụ chạy):
 
 ```powershell
 sc.exe create HoSoMat binPath= "D:\HoSoMat\HoSoMat.Web.exe" obj= "NT SERVICE\HoSoMat" start= delayed-auto depend= 'MSSQL$SQLEXPRESS'
@@ -312,16 +316,26 @@ sc.exe failure HoSoMat reset= 86400 actions= restart/60000
 New-EventLog -LogName Application -Source HoSoMat.Web
 New-Item -ItemType Directory -Force C:\ProgramData\HoSoMat\KhoaBaoVe
 icacls C:\ProgramData\HoSoMat\KhoaBaoVe /inheritance:r /grant:r "*S-1-5-18:(OI)(CI)F" "*S-1-5-32-544:(OI)(CI)F" "NT SERVICE\HoSoMat:(OI)(CI)M"
+icacls D:\HoSoMat /inheritance:r /grant:r "*S-1-5-18:(OI)(CI)F" "*S-1-5-32-544:(OI)(CI)F" "NT SERVICE\HoSoMat:(OI)(CI)RX"
 ```
 
-**3. Chạy tay lần đầu** để tạo CSDL và đổi mật khẩu tài khoản mẫu (**Chạy công khai**, Bước 6). Thấy
-`Application started` thì nhấn Ctrl+C, rồi cấp quyền CSDL cho dịch vụ và khởi động nó:
+**3. Chạy tay lần đầu** để tạo CSDL và đổi mật khẩu tài khoản mẫu (**Chạy công khai**, Bước 6). Chạy **từng dòng
+một**, đừng dán cả khối: `Read-Host` sẽ đọc các dòng dán sau làm mật khẩu. Mật khẩu gõ hai lần, không hiện lên màn
+hình và không nằm lại trong lịch sử lệnh; hai lần không khớp thì biến môi trường không được đặt và ứng dụng từ chối chạy.
 
 ```powershell
 Set-Location D:\HoSoMat   # phải đứng trong thư mục cài đặt thì mới đọc appsettings.json
-$env:HOSOMAT_TaiKhoanMau__QuanTri = "<mật khẩu quản trị mới>"
+$mk = 'Mật khẩu quản trị mới', 'Nhập lại' | ForEach-Object { [Net.NetworkCredential]::new('', (Read-Host $_ -AsSecureString)).Password }
+if ($mk[0] -ceq $mk[1]) { $env:HOSOMAT_TaiKhoanMau__QuanTri = $mk[0] } else { 'Hai lần nhập không khớp: chạy lại dòng trên.' }
 .\HoSoMat.Web.exe
-Remove-Item Env:HOSOMAT_TaiKhoanMau__QuanTri
+```
+
+Thấy `Application started` thì mở `http://localhost:5000` và đăng nhập `quantri` bằng mật khẩu vừa đặt. Không vào được
+thì nhấn Ctrl+C, xóa CSDL (`sqlcmd -S "localhost\SQLEXPRESS" -E -Q "DROP DATABASE HoSoMatCongKhai"`) rồi làm lại bước
+này. Vào được thì nhấn Ctrl+C, xóa mật khẩu khỏi phiên PowerShell, cấp quyền CSDL cho dịch vụ và khởi động nó:
+
+```powershell
+Remove-Item Env:HOSOMAT_TaiKhoanMau__QuanTri; Remove-Variable mk
 sqlcmd -S "localhost\SQLEXPRESS" -E -Q "CREATE LOGIN [NT SERVICE\HoSoMat] FROM WINDOWS; USE HoSoMatCongKhai; CREATE USER [NT SERVICE\HoSoMat]; ALTER ROLE db_owner ADD MEMBER [NT SERVICE\HoSoMat];"
 Start-Service HoSoMat
 ```
@@ -340,3 +354,14 @@ bằng tài khoản đã tải model. Chọn model và tinh chỉnh Ollama: xem 
 biến môi trường của tài khoản bạn: nếu dùng Claude, thêm giá trị `Environment` (REG_MULTI_SZ) chứa dòng
 `ANTHROPIC_API_KEY=...` vào khóa registry `HKLM\SYSTEM\CurrentControlSet\Services\HoSoMat` rồi khởi động lại dịch vụ.
 Tài khoản cục bộ khác đọc được giá trị này, nên chỉ đặt khóa API theo cách này trên máy dành riêng cho ứng dụng.
+
+**6. Cập nhật** – dừng dịch vụ (nó đang giữ các tệp trong thư mục cài đặt), lấy mã mới, xuất bản đè lên rồi khởi động
+lại. Bản xuất bản không chứa `appsettings.json` nên cấu hình công khai được giữ nguyên; CSDL tự nâng cấp khi dịch vụ
+khởi động.
+
+```powershell
+Stop-Service HoSoMat
+git pull
+dotnet publish HoSoMat.Web -c Release -r win-x64 --self-contained true -o D:\HoSoMat
+Start-Service HoSoMat
+```

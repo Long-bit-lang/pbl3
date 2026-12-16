@@ -17,5 +17,9 @@
   <ItemGroup>
     <InternalsVisibleTo Include="HoSoMat.Tests" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- Cấu hình của máy phát triển không vào bản xuất bản: xuất bản lại không ghi đè appsettings.json công khai. -->
+    <Content Update="appsettings.json;appsettings.Development.json" CopyToPublishDirectory="Never" />
+  </ItemGroup>
 
 </Project>
