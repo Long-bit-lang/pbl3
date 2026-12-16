@@ -204,8 +204,10 @@ public class AuthService
         taiKhoan.Email = emailMoi;
         await TrungTaiKhoan.LuuAsync(uow, null, emailMoi, taiKhoan.MaTaiKhoan, ct);
 
-        // Cập nhật phiên để giao diện hiển thị ngay họ tên mới.
+        // Cập nhật phiên để giao diện hiển thị ngay họ tên mới, giữ dấu phiên cũ: phiên đã hết hiệu lực (mật khẩu đổi ở
+        // nơi khác) không được làm mới bằng cách lưu hồ sơ.
         var dto = MapTaiKhoan(taiKhoan);
+        dto.DauPhien = nguoiDung.DauPhien;
         _phien.DatNguoiDung(dto);
         return dto;
     }
@@ -294,7 +296,7 @@ public class AuthService
         });
 
     /// <summary>Băm (vai trò, chuỗi băm mật khẩu): BCrypt sinh muối mới mỗi lần đổi mật khẩu nên dấu luôn đổi theo.</summary>
-    private static string TinhDauPhien(TaiKhoan tk)
+    internal static string TinhDauPhien(TaiKhoan tk)
         => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{tk.MaVaiTro}|{tk.MatKhauHash}")), 0, 12);
 
     private static TaiKhoanDTO MapTaiKhoan(TaiKhoan tk) => new()

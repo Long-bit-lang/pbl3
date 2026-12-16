@@ -124,7 +124,7 @@ public sealed class AdminServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task KhongLamMatQuanTriVienHoatDongCuoiCung()
+    public async Task PhienCuQuanTriBiKhoa_KhongKhoaHayHaQuyenQuanTriConLai()
     {
         var quanTri2 = _mt.Csdl.ThemTaiKhoan("quantri2", VaiTroTen.QuanTri);
         _mt.LaQuanTri();
@@ -144,19 +144,23 @@ public sealed class AdminServiceTests : IDisposable
     [Theory]
     [InlineData("Khoa")]
     [InlineData("HaQuyen")]
-    public async Task QuanTriVuaBiKhoaHoacHaQuyen_PhienCu_KhongGhiDuocGi(string cach)
+    [InlineData("DatLaiMatKhau")]
+    public async Task QuanTriBiThuHoi_PhienCu_KhongGhiDuocGi(string cach)
     {
         var quanTri2 = _mt.Csdl.ThemTaiKhoan("quantri2", VaiTroTen.QuanTri);
-        _mt.Csdl.ThemTaiKhoan("quantri3", VaiTroTen.QuanTri);   // còn quản trị viên khác: quy tắc "cuối cùng" không chặn
+        _mt.Csdl.ThemTaiKhoan("quantri3", VaiTroTen.QuanTri);   // còn quản trị viên khác: luật "cuối cùng" không chặn
         var biKhoa = _mt.Csdl.ThemTaiKhoan("bi_khoa", trangThai: false);
-        _mt.LaQuanTri();
-        await (cach == "Khoa"
-            ? _mt.Admin.KhoaTaiKhoanAsync(quanTri2)
-            : _mt.Admin.DoiVaiTroAsync(quanTri2, VaiTroTen.NguoiChoi));
-        var truoc = _mt.Csdl.Doc(AnhChup);
-        // Mạch của quantri2 chưa tới lần kiểm tra lại phiên: phiên trong bộ nhớ vẫn là quản trị viên.
+        // Mạch của quantri2 mở trước khi bị thu hồi và chưa tới lần kiểm tra lại phiên: vẫn giữ phiên cũ.
         var phienCu = _mt.DangNhapLam("quantri2");
-        phienCu.TenVaiTro = VaiTroTen.QuanTri;
+        _mt.LaQuanTri();
+        await (cach switch
+        {
+            "Khoa" => _mt.Admin.KhoaTaiKhoanAsync(quanTri2),
+            "HaQuyen" => _mt.Admin.DoiVaiTroAsync(quanTri2, VaiTroTen.NguoiChoi),
+            _ => _mt.Admin.DatLaiMatKhauAsync(quanTri2, "MatKhauMoi@1")
+        });
+        var truoc = _mt.Csdl.Doc(AnhChup);
+        _mt.Phien.DatNguoiDung(phienCu);
 
         var cacThaoTac = new Func<Task>[]
         {
@@ -165,6 +169,7 @@ public sealed class AdminServiceTests : IDisposable
                 TenDangNhap = "cua_sau", MatKhau = "MatKhau@123", HoTen = "Cửa sau", TenVaiTro = VaiTroTen.QuanTri
             }),
             () => _mt.Admin.DoiVaiTroAsync(Ma.NguoiChoi, VaiTroTen.QuanTri),
+            () => _mt.Admin.DoiVaiTroAsync(quanTri2, VaiTroTen.QuanTri),   // tự nâng quyền lại
             () => _mt.Admin.KhoaTaiKhoanAsync(Ma.QuanTri),
             () => _mt.Admin.MoKhoaTaiKhoanAsync(biKhoa),
             () => _mt.Admin.DatLaiMatKhauAsync(Ma.QuanTri, "MatKhau@456"),
@@ -176,6 +181,22 @@ public sealed class AdminServiceTests : IDisposable
 
         Assert.Contains("tự mở khóa", tuMoKhoa.Message);
         Assert.Equal(truoc, _mt.Csdl.Doc(AnhChup));
+    }
+
+    [Fact]
+    public async Task PhienCuSauDatLaiMatKhau_LuuHoSo_KhongLamMoiDauPhien()
+    {
+        var quanTri2 = _mt.Csdl.ThemTaiKhoan("quantri2", VaiTroTen.QuanTri);
+        var phienCu = _mt.DangNhapLam("quantri2");
+        _mt.LaQuanTri();
+        await _mt.Admin.DatLaiMatKhauAsync(quanTri2, "MatKhauMoi@1");
+        _mt.Phien.DatNguoiDung(phienCu);
+
+        var hoSo = await _mt.Auth.CapNhatHoSoAsync("Quản trị hai", null);
+
+        Assert.Equal((phienCu.DauPhien, phienCu.DauPhien), (hoSo.DauPhien, _mt.Phien.NguoiDung!.DauPhien));
+        await Assert.ThrowsAsync<KhongDuQuyenException>(
+            () => _mt.Admin.DoiVaiTroAsync(Ma.NguoiChoi, VaiTroTen.QuanTri));
     }
 
     // Mọi cột mà thao tác quản trị có thể ghi, gộp thành chuỗi để so trước/sau.

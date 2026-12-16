@@ -324,11 +324,12 @@ public class SqlServerTests
     }
 
     [FactSqlServer]
-    public async Task KhoaQuanTri_QuanTriKhacDangBiKhoaChuaXacNhan_ChoRoiGiuQuanTriCuoiCung()
+    public async Task KhoaQuanTri_NguoiBamDangBiKhoaChuaXacNhan_ChoRoiTuChoiNguoiBam()
     {
         await using var csdl = new CsdlSqlServer();
         await HoSoMatDbInitializer.KhoiTaoAsync(csdl);
         int maQuanTri, maQuanTri2;
+        string dauPhien2;
         await using (var db = csdl.CreateDbContext())
         {
             var quanTri = db.TaiKhoans.Single(t => t.TenDangNhap == "quantri");
@@ -342,10 +343,14 @@ public class SqlServerTests
             db.TaiKhoans.Add(quanTri2);
             await db.SaveChangesAsync();
             (maQuanTri, maQuanTri2) = (quanTri.MaTaiKhoan, quanTri2.MaTaiKhoan);
+            dauPhien2 = AuthService.TinhDauPhien(quanTri2);
         }
         // Phiên còn sống của quantri2 khóa quantri, đúng lúc quantri đang khóa quantri2 mà chưa xác nhận.
         var phien = new PhienLamViec();
-        phien.DatNguoiDung(new TaiKhoanDTO { MaTaiKhoan = maQuanTri2, TenVaiTro = VaiTroTen.QuanTri });
+        phien.DatNguoiDung(new TaiKhoanDTO
+        {
+            MaTaiKhoan = maQuanTri2, TenVaiTro = VaiTroTen.QuanTri, DauPhien = dauPhien2
+        });
         var admin = new AdminService(new UnitOfWorkFactory(csdl), phien, new KiemTraKetNoiGia(), new GioiHanDangNhap());
         await using var giu = csdl.CreateDbContext();
         await KiemTraBatRcsiAsync(giu);

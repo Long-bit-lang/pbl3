@@ -11,7 +11,7 @@ namespace HoSoMat.BLL.Services;
 /// <summary>
 /// Chức năng của Quản trị viên: quản lý tài khoản và phân quyền (UC18), cấu hình AI cho từng loại agent (UC19),
 /// xem nhật ký agent và thống kê lượt gọi AI (UC20). Mọi phương thức chỉ dành cho vai trò QuanTri; phương thức ghi còn
-/// xét lại trong CSDL rằng người bấm vẫn là quản trị viên đang hoạt động (<see cref="YeuCauConLaQuanTriAsync"/>).
+/// xét lại phiên của người bấm trong CSDL (<see cref="YeuCauConLaQuanTriAsync"/>).
 /// </summary>
 public class AdminService
 {
@@ -76,6 +76,7 @@ public class AdminService
         string hoTen = KiemTraTaiKhoan.ChuanHoaHoTen(dto.HoTen);
         string? email = KiemTraTaiKhoan.ChuanHoaEmail(dto.Email);
         string tenVaiTro = KiemTraTaiKhoan.ChuanHoaTenVaiTro(dto.TenVaiTro);
+        string matKhauHash = await BamMatKhauAsync(dto.MatKhau); // trước khi xét người bấm: xét xong là ghi ngay
 
         await using var uow = _uowFactory.Tao();
         await YeuCauConLaQuanTriAsync(uow, toi, ct);
@@ -85,7 +86,7 @@ public class AdminService
         var taiKhoan = new TaiKhoan
         {
             TenDangNhap = tenDangNhap,
-            MatKhauHash = await BamMatKhauAsync(dto.MatKhau),
+            MatKhauHash = matKhauHash,
             HoTen = hoTen,
             Email = email,
             MaVaiTro = vaiTro.MaVaiTro,
@@ -118,6 +119,7 @@ public class AdminService
         if (!taiKhoan.TrangThai)
             return MapTaiKhoan(taiKhoan);
 
+        // Chốt chặn: người bấm đang hoạt động đã được giữ và đếm, nên chỉ một cuộc đua hiếm mới tới được đây.
         if (LaQuanTri(taiKhoan) && soQuanTri <= 1)
             throw new NghiepVuException("Không thể khóa quản trị viên đang hoạt động cuối cùng của hệ thống.");
 
@@ -156,11 +158,12 @@ public class AdminService
     {
         var toi = _phien.YeuCauVaiTro(VaiTroTen.QuanTri);
         KiemTraTaiKhoan.KiemTraMatKhau(matKhauMoi);
+        string matKhauHash = await BamMatKhauAsync(matKhauMoi); // như TaoTaiKhoanAsync
 
         await using var uow = _uowFactory.Tao();
         await YeuCauConLaQuanTriAsync(uow, toi, ct);
         var taiKhoan = await LayTaiKhoanAsync(uow, maTaiKhoan, ct);
-        taiKhoan.MatKhauHash = await BamMatKhauAsync(matKhauMoi);
+        taiKhoan.MatKhauHash = matKhauHash;
         taiKhoan.SoLanSaiMatKhau = 0;
         taiKhoan.KhoaDen = null;
         await uow.SaveChangesAsync(ct);
@@ -189,7 +192,7 @@ public class AdminService
         {
             if (taiKhoan.MaTaiKhoan == toi.MaTaiKhoan)
                 throw new NghiepVuException("Bạn không thể tự hạ quyền quản trị của chính mình.");
-            if (taiKhoan.TrangThai && soQuanTri <= 1)
+            if (taiKhoan.TrangThai && soQuanTri <= 1) // chốt chặn, như KhoaTaiKhoanAsync
                 throw new NghiepVuException(
                     "Không thể đổi vai trò của quản trị viên đang hoạt động cuối cùng của hệ thống.");
         }
@@ -377,14 +380,16 @@ public class AdminService
     // ==================================================================================
 
     /// <summary>
-    /// Phiên trong bộ nhớ chỉ được bản web kiểm tra lại mỗi phút. Thao tác ghi đọc lại người bấm từ CSDL: quản trị viên
-    /// vừa bị khóa hay hạ quyền ở thẻ khác không còn tự mở khóa, tạo hay nâng quyền tài khoản khác để thoát lệnh khóa.
+    /// Phiên trong bộ nhớ chỉ được bản web kiểm tra lại mỗi phút. Thao tác ghi xét lại phiên của người bấm trong CSDL
+    /// như <see cref="AuthService.KhoiPhucPhienAsync"/> (còn hoạt động, cùng dấu phiên) và còn là quản trị viên: quản
+    /// trị viên vừa bị khóa, hạ quyền hay đặt lại mật khẩu ở thẻ khác không tự mở khóa, tạo hay nâng quyền ai được nữa.
     /// </summary>
     private static async Task YeuCauConLaQuanTriAsync(IUnitOfWork uow, TaiKhoanDTO toi, CancellationToken ct)
     {
-        if (await uow.TaiKhoan.LayTheoIdAsync(toi.MaTaiKhoan, ct) is not { TrangThai: true } tk || !LaQuanTri(tk))
-            throw new KhongDuQuyenException(
-                "Tài khoản của bạn đã bị khóa hoặc không còn là quản trị viên, nên không thực hiện được thao tác này.");
+        if (await uow.TaiKhoan.LayTheoIdAsync(toi.MaTaiKhoan, ct) is not { TrangThai: true } tk || !LaQuanTri(tk)
+            || AuthService.TinhDauPhien(tk) != toi.DauPhien)
+            throw new KhongDuQuyenException("Phiên đăng nhập này không còn quyền quản trị: tài khoản vừa bị khóa, "
+                + "đổi vai trò hoặc đổi mật khẩu. Hãy tải lại trang.");
     }
 
     private static async Task<TaiKhoan> LayTaiKhoanAsync(IUnitOfWork uow, int maTaiKhoan, CancellationToken ct)

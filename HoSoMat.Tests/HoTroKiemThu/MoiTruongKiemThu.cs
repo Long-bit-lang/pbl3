@@ -53,7 +53,8 @@ public sealed class MoiTruongKiemThu : IDisposable
             Email = tk.Email,
             MaVaiTro = tk.MaVaiTro,
             TenVaiTro = tk.VaiTro.TenVaiTro,
-            TrangThai = tk.TrangThai
+            TrangThai = tk.TrangThai,
+            DauPhien = AuthService.TinhDauPhien(tk)
         };
         Phien.DatNguoiDung(dto);
         return dto;
