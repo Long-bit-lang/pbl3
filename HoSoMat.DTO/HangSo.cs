@@ -127,6 +127,12 @@ public static class LuatChoi
     public const int DoDaiGhiChuToiDa = 10000;
     public const int SoLanSaiMatKhauToiDa = 5;
     public const int SoPhutKhoaTaiKhoan = 15;
+    /// <summary>
+    /// Số lần thử đổi email tối đa của một tài khoản trong <see cref="SoPhutDemDoiEmail"/> phút, tính cả lần bị từ chối
+    /// vì trùng: câu báo trùng cho biết địa chỉ đó đã có tài khoản, nên trang hồ sơ không được thành chỗ dò email.
+    /// </summary>
+    public const int SoLanDoiEmailToiDa = 5;
+    public const int SoPhutDemDoiEmail = 60;
     /// <summary>Số tin nhắn gần nhất đưa vào ngữ cảnh của agent nghi phạm.</summary>
     public const int SoTinNhanLichSu = 20;
     /// <summary>Số tin nhắn gần nhất hiện khi mở (lại) một cuộc thẩm vấn, để trang không tải cả lịch sử dài.</summary>

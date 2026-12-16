@@ -276,6 +276,46 @@ public sealed class AuthServiceTests : IDisposable
     }
 
     [Fact]
+    public void GioiHanDoiEmail_HetLuotThiChoHetChuKy_TaiKhoanKhacKhongAnhHuong()
+    {
+        var gioiHan = new GioiHanDoiEmail();
+        var bayGio = DateTime.Now;
+        var hetChuKy = bayGio.AddMinutes(LuatChoi.SoPhutDemDoiEmail);
+
+        for (var i = 0; i < LuatChoi.SoLanDoiEmailToiDa; i++)
+            Assert.True(gioiHan.GhiNhanLanDoi(1, bayGio.AddMinutes(i), out _));
+
+        Assert.False(gioiHan.GhiNhanLanDoi(1, hetChuKy.AddSeconds(-1), out var den));
+        Assert.Equal(hetChuKy, den);
+        Assert.True(gioiHan.GhiNhanLanDoi(2, bayGio, out _));
+        Assert.True(gioiHan.GhiNhanLanDoi(1, hetChuKy, out _));   // chu kỳ mới
+    }
+
+    [Fact]
+    public async Task CapNhatHoSo_DoiEmailQuaHanMuc_TuChoiMaKhongBaoTrung_GiuEmailVanLuuDuoc()
+    {
+        _mt.Csdl.ThemTaiKhoan(Ten, email: "trung@hosomat.vn");
+        _mt.LaNguoiChoi();
+
+        // Lần 1 bị từ chối vì trùng vẫn tính: câu báo trùng cũng cho biết địa chỉ đã có tài khoản.
+        Assert.Contains("đã được sử dụng", (await Assert.ThrowsAsync<NghiepVuException>(
+            () => _mt.Auth.CapNhatHoSoAsync("Tên Mới", "trung@hosomat.vn"))).Message);
+        for (var i = 2; i <= LuatChoi.SoLanDoiEmailToiDa; i++)
+            await _mt.Auth.CapNhatHoSoAsync("Tên Mới", $"moi{i}@hosomat.vn");
+        var loi = await Assert.ThrowsAsync<NghiepVuException>(
+            () => _mt.Auth.CapNhatHoSoAsync("Tên Mới", "trung@hosomat.vn"));
+
+        Assert.StartsWith("Bạn chỉ được thử đổi email 5 lần trong 60 phút.", loi.Message);
+        Assert.DoesNotContain("đã được sử dụng", loi.Message);
+        Assert.Equal("moi5@hosomat.vn", DocTaiKhoan("nguoichoi").Email);
+        // Giữ email (khác hoa thường) hay xóa email thì không tính lượt.
+        await _mt.Auth.CapNhatHoSoAsync("Tên Mới", "MOI5@HoSoMat.vn");
+        await _mt.Auth.CapNhatHoSoAsync("Tên Mới Hơn", null);
+        var tk = DocTaiKhoan("nguoichoi");
+        Assert.Equal(("Tên Mới Hơn", (string?)null), (tk.HoTen, tk.Email));
+    }
+
+    [Fact]
     public async Task DoiMatKhau_SaiMatKhauCuHoacTrungMatKhauMoi_BaoLoi_DungThiDoiDuoc()
     {
         _mt.Csdl.ThemTaiKhoan(Ten);
@@ -352,7 +392,7 @@ public sealed class AuthServiceTests : IDisposable
     {
         var matKetNoi = false; // mất kết nối từ lúc lưu: câu lệnh ghi và lần kiểm tra lại đều lỗi
         var auth = new AuthService(_mt.Csdl.TaoUowFactory(new GhiChenTruocKhiLuu(() => matKetNoi = true),
-            new LoiKhiDocCsdl(() => matKetNoi)), _mt.Phien, _mt.GioiHanDangNhap);
+            new LoiKhiDocCsdl(() => matKetNoi)), _mt.Phien, _mt.GioiHanDangNhap, _mt.GioiHanDoiEmail);
 
         var loi = await Assert.ThrowsAsync<DbUpdateException>(() => auth.DangKyAsync(DangKy(email: null)));
 
@@ -361,5 +401,6 @@ public sealed class AuthServiceTests : IDisposable
 
     /// <summary>AuthService mà ngay trước lần lưu đầu tiên, <paramref name="ghiChen"/> ghi vào CSDL như một yêu cầu khác.</summary>
     private AuthService AuthGhiChen(Action ghiChen)
-        => new(_mt.Csdl.TaoUowFactory(new GhiChenTruocKhiLuu(ghiChen)), _mt.Phien, _mt.GioiHanDangNhap);
+        => new(_mt.Csdl.TaoUowFactory(new GhiChenTruocKhiLuu(ghiChen)), _mt.Phien, _mt.GioiHanDangNhap,
+            _mt.GioiHanDoiEmail);
 }

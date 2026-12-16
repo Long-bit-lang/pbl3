@@ -90,4 +90,31 @@ public sealed class CapNhatCoDieuKienTests : IDisposable
         Assert.Contains("tạm khóa", loi.Message);
         Assert.False(_mt.Phien.DaDangNhap);
     }
+
+    [Theory]
+    [InlineData("Duyet")]
+    [InlineData("TuChoi")]
+    [InlineData("SuaJson")]
+    public async Task BanNhap_VuaDuyetHoacTuChoiOTheKhac_BaoLoiKhongGhiDe(string thaoTac)
+    {
+        _mt.LaBienKich();
+        var bn = await _mt.BanNhap.SinhBanNhapAsync(
+            new YeuCauSinhVuAnDTO { BoiCanh = "Nhà máy ngoại ô", SoNghiPham = 4, DoKho = 3 });
+        // Thẻ khác vừa duyệt hoặc từ chối bản nháp sau khi thao tác này đã đọc thấy ChoDuyet.
+        BoQuaCapNhat("BanNhapVuAn", thaoTac == "SuaJson" ? "NoiDungJson" : "TrangThai");
+
+        var loi = await Assert.ThrowsAsync<NghiepVuException>(() => thaoTac switch
+        {
+            "Duyet" => _mt.BanNhap.DuyetAsync(bn.MaBanNhap),
+            "TuChoi" => _mt.BanNhap.TuChoiAsync(bn.MaBanNhap, "Trùng"),
+            _ => _mt.BanNhap.CapNhatNoiDungAsync(bn.MaBanNhap, bn.NoiDungJson),
+        });
+
+        Assert.Equal(DraftService.BanNhapVuaDoi, loi.Message);
+        // Duyệt: vụ án vừa tạo đã được hoàn tác; bản nháp không bị ghi gì.
+        Assert.Equal((1, 5), _mt.Csdl.Doc(db => (db.VuAns.Count(), db.NhanVats.Count())));
+        var banNhap = _mt.Csdl.Doc(db => db.BanNhapVuAns.Single());
+        Assert.Equal((TrangThaiBanNhap.ChoDuyet, (int?)null, (int?)null, (string?)null),
+            (banNhap.TrangThai, banNhap.MaVuAnTao, banNhap.MaNguoiDuyet, banNhap.GhiChuDuyet));
+    }
 }

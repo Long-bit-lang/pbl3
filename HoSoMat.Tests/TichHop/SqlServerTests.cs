@@ -16,8 +16,8 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace HoSoMat.Tests.TichHop;
 
 /// <summary>
-/// Kiểm thử trên SQL Server thật. Chỉ chạy khi đặt HOSOMAT_SQLSERVER (chuỗi kết nối, tài khoản có quyền tạo CSDL).
-/// Mỗi test tạo CSDL riêng HoSoMat_KT_&lt;guid&gt; rồi xóa.
+/// Kiểm thử trên SQL Server thật. Chỉ chạy khi đặt HOSOMAT_SQLSERVER (chuỗi kết nối, tài khoản có quyền tạo CSDL; các
+/// test chờ khóa dòng cần thêm quyền VIEW SERVER STATE). Mỗi test tạo CSDL riêng HoSoMat_KT_&lt;guid&gt; rồi xóa.
 /// </summary>
 public class SqlServerTests
 {
@@ -229,7 +229,7 @@ public class SqlServerTests
         var uowFactory = new UnitOfWorkFactory(csdl);
 
         // Đăng nhập: bộ đếm tăng bằng UPDATE ... CASE; lần thứ 5 khóa tạm, kể cả với mật khẩu đúng sau đó.
-        var auth = new AuthService(uowFactory, new PhienLamViec(), new GioiHanDangNhap());
+        var auth = new AuthService(uowFactory, new PhienLamViec(), new GioiHanDangNhap(), new GioiHanDoiEmail());
         for (var i = 1; i < LuatChoi.SoLanSaiMatKhauToiDa; i++)
             await Assert.ThrowsAsync<NghiepVuException>(() => auth.DangNhapAsync("nguoichoi", "sai-mat-khau"));
         var lan5 = await Assert.ThrowsAsync<NghiepVuException>(() => auth.DangNhapAsync("nguoichoi", "sai-mat-khau"));
@@ -278,6 +278,124 @@ public class SqlServerTests
 
         await using var sau = csdl.CreateDbContext();
         Assert.Equal((0, 0, 0), (sau.VuAns.Count(), sau.NhanVats.Count(), sau.ManhMois.Count()));
+    }
+
+    [FactSqlServer]
+    public async Task DuyetBanNhap_TheKhacDangTuChoiChuaXacNhan_ChoRoiKhongTaoVuAn()
+    {
+        await using var csdl = new CsdlSqlServer();
+        await HoSoMatDbInitializer.KhoiTaoAsync(csdl);
+        var uowFactory = new UnitOfWorkFactory(csdl);
+        var phien = new PhienLamViec();
+        int ma;
+        await using (var db = csdl.CreateDbContext())
+        {
+            var bienKich = db.TaiKhoans.Single(t => t.TenDangNhap == "bienkich");
+            phien.DatNguoiDung(new TaiKhoanDTO { MaTaiKhoan = bienKich.MaTaiKhoan, TenVaiTro = VaiTroTen.BienKich });
+            var banNhap = new BanNhapVuAn
+            {
+                MaNguoiYeuCau = bienKich.MaTaiKhoan,
+                NoiDungJson = JsonVuAnNhap.GhiJson(VuAnNhapMau.HopLe()),
+            };
+            db.BanNhapVuAns.Add(banNhap);
+            await db.SaveChangesAsync();
+            ma = banNhap.MaBanNhap;
+        }
+        var draft = new DraftService(uowFactory, phien, new CaseValidator(), new BienKichAgentGia(),
+            new NhatKyAgentService(uowFactory), new GioiHanYeuCauAI());
+
+        // Thẻ khác đang từ chối bản nháp, chưa xác nhận giao dịch.
+        await using var giu = csdl.CreateDbContext();
+        await KiemTraBatRcsiAsync(giu);
+        await using var gd = await giu.Database.BeginTransactionAsync();
+        await giu.BanNhapVuAns.Where(b => b.MaBanNhap == ma)
+            .ExecuteUpdateAsync(s => s.SetProperty(b => b.TrangThai, TrangThaiBanNhap.TuChoi));
+
+        var duyet = draft.DuyetAsync(ma);
+        await ChoBiChanAsync(giu, duyet);
+        await gd.CommitAsync();
+
+        var loi = await Assert.ThrowsAsync<NghiepVuException>(() => duyet);
+        Assert.Equal(DraftService.BanNhapVuaDoi, loi.Message);
+        await using var sau = csdl.CreateDbContext();
+        var banNhapSau = sau.BanNhapVuAns.Single();
+        Assert.Equal((1, TrangThaiBanNhap.TuChoi, (int?)null),
+            (sau.VuAns.Count(), banNhapSau.TrangThai, banNhapSau.MaVuAnTao));
+    }
+
+    [FactSqlServer]
+    public async Task KhoaQuanTri_QuanTriKhacDangBiKhoaChuaXacNhan_ChoRoiGiuQuanTriCuoiCung()
+    {
+        await using var csdl = new CsdlSqlServer();
+        await HoSoMatDbInitializer.KhoiTaoAsync(csdl);
+        int maQuanTri, maQuanTri2;
+        await using (var db = csdl.CreateDbContext())
+        {
+            var quanTri = db.TaiKhoans.Single(t => t.TenDangNhap == "quantri");
+            var quanTri2 = new TaiKhoan
+            {
+                TenDangNhap = "quantri2",
+                MatKhauHash = quanTri.MatKhauHash,
+                HoTen = "Quản trị 2",
+                MaVaiTro = quanTri.MaVaiTro,
+            };
+            db.TaiKhoans.Add(quanTri2);
+            await db.SaveChangesAsync();
+            (maQuanTri, maQuanTri2) = (quanTri.MaTaiKhoan, quanTri2.MaTaiKhoan);
+        }
+        // Phiên còn sống của quantri2 khóa quantri, đúng lúc quantri đang khóa quantri2 mà chưa xác nhận.
+        var phien = new PhienLamViec();
+        phien.DatNguoiDung(new TaiKhoanDTO { MaTaiKhoan = maQuanTri2, TenVaiTro = VaiTroTen.QuanTri });
+        var admin = new AdminService(new UnitOfWorkFactory(csdl), phien, new KiemTraKetNoiGia(), new GioiHanDangNhap());
+        await using var giu = csdl.CreateDbContext();
+        await KiemTraBatRcsiAsync(giu);
+        await using var gd = await giu.Database.BeginTransactionAsync();
+        await giu.TaiKhoans.Where(t => t.MaTaiKhoan == maQuanTri2)
+            .ExecuteUpdateAsync(s => s.SetProperty(t => t.TrangThai, false));
+
+        var khoa = admin.KhoaTaiKhoanAsync(maQuanTri);
+        await ChoBiChanAsync(giu, khoa);
+        await gd.CommitAsync();
+
+        var loi = await Assert.ThrowsAsync<NghiepVuException>(() => khoa);
+        Assert.Contains("cuối cùng", loi.Message);
+        await using var sau = csdl.CreateDbContext();
+        Assert.Equal((true, false), (sau.TaiKhoans.Single(t => t.MaTaiKhoan == maQuanTri).TrangThai,
+            sau.TaiKhoans.Single(t => t.MaTaiKhoan == maQuanTri2).TrangThai));
+    }
+
+    /// <summary>
+    /// CSDL do EF tạo bật READ_COMMITTED_SNAPSHOT: SELECT đọc bản đã xác nhận, không chờ giao dịch đang ghi, chỉ UPDATE
+    /// chờ khóa dòng. Các test chờ khóa cần chế độ này để tái hiện cuộc đua giữa hai thẻ.
+    /// </summary>
+    private static async Task KiemTraBatRcsiAsync(HoSoMatDbContext db)
+    {
+        var batRcsi = await db.Database.SqlQuery<bool>(
+            $"SELECT is_read_committed_snapshot_on AS [Value] FROM sys.databases WHERE name = DB_NAME()").SingleAsync();
+        Assert.True(batRcsi, "CSDL do EF tạo phải bật READ_COMMITTED_SNAPSHOT");
+    }
+
+    /// <summary>
+    /// Chờ tới khi <paramref name="viec"/> bị chặn bởi giao dịch đang mở của <paramref name="giu"/>, tức thao tác đã
+    /// đọc xong và đang chờ khóa dòng để ghi. Thiếu quyền VIEW SERVER STATE thì sys.dm_exec_requests chỉ trả về phiên
+    /// hiện tại mà không báo lỗi, nên kiểm quyền trước để không báo nhầm là thao tác không chờ.
+    /// </summary>
+    private static async Task ChoBiChanAsync(HoSoMatDbContext giu, Task viec)
+    {
+        Assert.True(await giu.Database.SqlQuery<int>(
+                $"SELECT HAS_PERMS_BY_NAME(NULL, NULL, 'VIEW SERVER STATE') AS [Value]").SingleAsync() == 1,
+            "Tài khoản HOSOMAT_SQLSERVER cần quyền VIEW SERVER STATE để thấy thao tác bị chặn.");
+        for (var lan = 0; lan < 200 && !viec.IsCompleted; lan++)
+        {
+            if (await giu.Database.SqlQuery<int>(
+                    $"SELECT COUNT(*) AS [Value] FROM sys.dm_exec_requests WHERE blocking_session_id = @@SPID")
+                    .SingleAsync() > 0)
+                return;
+            await Task.Delay(50);
+        }
+        if (viec.IsCompleted)
+            await viec; // lỗi xảy ra sớm: hiện đúng nguyên nhân
+        Assert.Fail("Thao tác không chờ khóa dòng mà giao dịch đang mở giữ.");
     }
 
     /// <summary>CSDL tạm tên ngẫu nhiên; DisposeAsync xóa đúng CSDL đó.</summary>

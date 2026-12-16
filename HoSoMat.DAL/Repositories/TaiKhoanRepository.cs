@@ -59,8 +59,10 @@ public class TaiKhoanRepository : ITaiKhoanRepository
         return truyVan.OrderBy(t => t.MaTaiKhoan).ToListAsync(ct);
     }
 
-    public Task<int> DemTheoVaiTroAsync(string tenVaiTro, CancellationToken ct = default)
-        => _db.TaiKhoans.CountAsync(t => t.TrangThai && t.VaiTro.TenVaiTro == tenVaiTro, ct);
+    public Task<int> GiuVaDemTheoVaiTroAsync(string tenVaiTro, CancellationToken ct = default)
+        => _db.TaiKhoans
+            .Where(t => t.TrangThai && t.VaiTro.TenVaiTro == tenVaiTro)
+            .ExecuteUpdateAsync(s => s.SetProperty(t => t.TrangThai, true), ct);
 
     // Mọi vế phải của SET đọc giá trị cũ của dòng, nên hai SetProperty cùng so một bộ đếm.
     public async Task<bool> GhiNhanLanThuMatKhauAsync(int maTaiKhoan, int soLanToiDa, DateTime bayGio,

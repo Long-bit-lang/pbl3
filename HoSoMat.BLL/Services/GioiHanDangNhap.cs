@@ -34,7 +34,8 @@ public sealed class GioiHanDangNhap
             if (_dem.Count >= SoMucToiDa)
                 DonDep(bayGio);
 
-            // Giống câu UPDATE của bản desktop: lần thứ 5 về 0 và khóa; khóa hết hạn thì đếm lại từ đầu.
+            // Giống câu UPDATE của nhánh không nguồn (TaiKhoanRepository.GhiNhanLanThuMatKhauAsync): lần thứ 5 về 0 và
+            // khóa; khóa hết hạn thì đếm lại từ đầu.
             var soLan = (dem?.SoLanSai ?? 0) + 1;
             khoaDen = bayGio.AddMinutes(LuatChoi.SoPhutKhoaTaiKhoan);
             _dem[khoa] = soLan >= LuatChoi.SoLanSaiMatKhauToiDa
@@ -56,6 +57,17 @@ public sealed class GioiHanDangNhap
     {
         lock (_khoa)
             _dem.Remove((maTaiKhoan, nguon));
+    }
+
+    /// <summary>
+    /// Quản trị viên đặt lại mật khẩu hoặc mở khóa: xóa bộ đếm của mọi nguồn với tài khoản, để chủ tài khoản vào được
+    /// ngay cả từ nơi vừa bị khóa tạm.
+    /// </summary>
+    public void DatLaiMoiNguon(int maTaiKhoan)
+    {
+        lock (_khoa)
+            foreach (var khoa in _dem.Keys.Where(k => k.MaTaiKhoan == maTaiKhoan).ToList())
+                _dem.Remove(khoa);
     }
 
     private void DonDep(DateTime bayGio)

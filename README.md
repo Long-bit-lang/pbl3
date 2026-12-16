@@ -227,5 +227,8 @@ trong **Cấu hình AI** nếu cần.
 **Sửa vụ án đã xuất bản bị từ chối** – thay đổi đó làm vụ án không hợp lệ. Chuyển vụ án về *Bản nháp*, sửa xong
 rồi xuất bản lại.
 
+**Không đổi được email** – mỗi tài khoản chỉ được 5 lần thử đổi email (tính cả lần bị từ chối) trong 60 phút; chờ số
+phút ghi trong thông báo. Đổi họ tên mà giữ nguyên email thì vẫn lưu được.
+
 **Đăng nhập bị khóa** – sai mật khẩu 5 lần thì bị khóa 15 phút. Trên bản web chỉ máy (địa chỉ IP) đã nhập sai bị chặn;
-đăng nhập từ nơi khác vẫn được.
+đăng nhập từ nơi khác vẫn được. Quản trị viên Đặt lại mật khẩu thì vào được ngay.

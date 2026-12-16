@@ -1,11 +1,15 @@
+using System.Data.Common;
 using HoSoMat.BLL.Exceptions;
+using HoSoMat.BLL.Services;
 using HoSoMat.DTO;
 using HoSoMat.Tests.HoTroKiemThu;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 
 namespace HoSoMat.Tests.TangNghiepVu;
 
 public sealed class AdminServiceTests : IDisposable
 {
+    private const string NguonBiKhoa = "198.51.100.7";
     private readonly MoiTruongKiemThu _mt = new();
     private MaMau Ma => _mt.Ma;
 
@@ -96,11 +100,14 @@ public sealed class AdminServiceTests : IDisposable
             t.KhoaDen = DateTime.Now.AddMinutes(10);
             t.SoLanSaiMatKhau = 4;
         });
+        for (var i = 0; i < LuatChoi.SoLanSaiMatKhauToiDa; i++)
+            _mt.GioiHanDangNhap.GhiNhanLanThu(Ma.NguoiChoi, NguonBiKhoa, DateTime.Now, out _);
         var mo = await _mt.Admin.MoKhoaTaiKhoanAsync(Ma.NguoiChoi);
 
         Assert.True(mo.TrangThai);
         Assert.Null(mo.KhoaDen);
         Assert.Equal(0, mo.SoLanSaiMatKhau);
+        Assert.False(_mt.GioiHanDangNhap.DangKhoa(Ma.NguoiChoi, NguonBiKhoa, DateTime.Now));   // cả khóa theo nguồn
     }
 
     [Fact]
@@ -118,13 +125,37 @@ public sealed class AdminServiceTests : IDisposable
     public async Task KhongLamMatQuanTriVienHoatDongCuoiCung()
     {
         var quanTri2 = _mt.Csdl.ThemTaiKhoan("quantri2", VaiTroTen.QuanTri);
+        _mt.LaQuanTri();
+        Assert.False((await _mt.Admin.KhoaTaiKhoanAsync(quanTri2)).TrangThai);   // còn 2 quản trị viên: khóa được
+        // quantri2 bị quantri khóa nhưng phiên vẫn còn: quantri là quản trị viên hoạt động duy nhất.
         _mt.DangNhapLam("quantri2");
-        // quantri2 bị người khác khóa nhưng phiên vẫn còn: quantri là quản trị viên hoạt động duy nhất.
-        _mt.Csdl.Sua(db => db.TaiKhoans.Single(t => t.MaTaiKhoan == quanTri2).TrangThai = false);
 
         await Assert.ThrowsAsync<NghiepVuException>(() => _mt.Admin.KhoaTaiKhoanAsync(Ma.QuanTri));
         await Assert.ThrowsAsync<NghiepVuException>(
             () => _mt.Admin.DoiVaiTroAsync(Ma.QuanTri, VaiTroTen.BienKich));
+    }
+
+    [Theory]
+    [InlineData("Khoa")]
+    [InlineData("DoiVaiTro")]
+    public async Task KhoaHoacDoiVaiTro_GiuQuanTriVienDenKhiXacNhan(string thaoTac)
+    {
+        var quanTri2 = _mt.Csdl.ThemTaiKhoan("quantri2", VaiTroTen.QuanTri);
+        var ghi = new GhiLaiLenh();
+        var admin = new AdminService(_mt.Csdl.TaoUowFactory(ghi), _mt.Phien, _mt.KetNoi, _mt.GioiHanDangNhap);
+        _mt.LaQuanTri();
+
+        await (thaoTac == "Khoa"
+            ? admin.KhoaTaiKhoanAsync(quanTri2)
+            : admin.DoiVaiTroAsync(quanTri2, VaiTroTen.NguoiChoi));
+
+        // Lệnh đầu tiên giữ mọi quản trị viên đang hoạt động, lệnh ghi tài khoản đích chạy trong CÙNG giao dịch: quản
+        // trị viên khác khóa hay hạ quyền cùng lúc phải chờ giao dịch này xác nhận rồi mới đếm.
+        var capNhat = ghi.CacLenh.Where(l => l.Sql.StartsWith("UPDATE", StringComparison.Ordinal)).ToList();
+        Assert.Equal(2, capNhat.Count);
+        Assert.StartsWith("UPDATE", ghi.CacLenh[0].Sql);
+        Assert.NotNull(capNhat[0].GiaoDich);
+        Assert.Same(capNhat[0].GiaoDich, capNhat[1].GiaoDich);
     }
 
     [Fact]
@@ -151,6 +182,26 @@ public sealed class AdminServiceTests : IDisposable
         Assert.True(BCrypt.Net.BCrypt.Verify("Moi@12345",
             _mt.Csdl.Doc(db => db.TaiKhoans.Single(t => t.MaTaiKhoan == ma)).MatKhauHash));
         await Assert.ThrowsAsync<NghiepVuException>(() => _mt.Admin.DatLaiMatKhauAsync(ma, "123"));
+    }
+
+    [Fact]
+    public async Task DatLaiMatKhau_NguonDangBiKhoaTam_DangNhapDuocNgay()
+    {
+        // Bản web: 5 lần sai từ một nguồn khóa nguồn đó với tài khoản (trong bộ nhớ, không ghi cột KhoaDen).
+        var bayGio = DateTime.Now;
+        for (var i = 0; i < LuatChoi.SoLanSaiMatKhauToiDa; i++)
+        {
+            _mt.GioiHanDangNhap.GhiNhanLanThu(Ma.NguoiChoi, NguonBiKhoa, bayGio, out _);
+            _mt.GioiHanDangNhap.GhiNhanLanThu(Ma.BienKich, NguonBiKhoa, bayGio, out _);
+        }
+        _mt.LaQuanTri();
+
+        await _mt.Admin.DatLaiMatKhauAsync(Ma.NguoiChoi, "MatKhauMoi@1");
+
+        Assert.False(_mt.GioiHanDangNhap.DangKhoa(Ma.NguoiChoi, NguonBiKhoa, DateTime.Now));
+        Assert.True(_mt.GioiHanDangNhap.DangKhoa(Ma.BienKich, NguonBiKhoa, DateTime.Now));   // tài khoản khác giữ khóa
+        var tk = await _mt.Auth.DangNhapAsync("nguoichoi", "MatKhauMoi@1", NguonBiKhoa);
+        Assert.Equal(Ma.NguoiChoi, tk.MaTaiKhoan);
     }
 
     // ---------- Cấu hình AI ----------
@@ -279,5 +330,17 @@ public sealed class AdminServiceTests : IDisposable
             () => _mt.Admin.ThongKeTheoNgayAsync(homNay.AddDays(-366), homNay));
         await Assert.ThrowsAsync<NghiepVuException>(
             () => _mt.Admin.ThongKeTheoNgayAsync(homNay, homNay.AddDays(-1)));
+    }
+
+    /// <summary>Ghi lại câu SQL và giao dịch (null: tự xác nhận) của mọi lệnh EF gửi xuống CSDL.</summary>
+    private sealed class GhiLaiLenh : DbCommandInterceptor
+    {
+        public List<(string Sql, DbTransaction? GiaoDich)> CacLenh { get; } = [];
+
+        public override DbCommand CommandInitialized(CommandEndEventData eventData, DbCommand result)
+        {
+            CacLenh.Add((result.CommandText, result.Transaction));
+            return result;
+        }
     }
 }

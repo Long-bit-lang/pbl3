@@ -22,6 +22,10 @@ public class DraftService
     public const int DoDaiGhiChuThemToiDa = 2000;
     public const int DoDaiGhiChuDuyetToiDa = 500;
 
+    /// <summary>Bản nháp rời ChoDuyet giữa lúc đọc và lúc ghi (thẻ hoặc cửa sổ khác vừa duyệt/từ chối).</summary>
+    internal const string BanNhapVuaDoi =
+        "Bản nháp vừa được duyệt hoặc từ chối ở một thẻ hoặc cửa sổ khác, không thể thay đổi nữa.";
+
     private readonly IUnitOfWorkFactory _uowFactory;
     private readonly PhienLamViec _phien;
     private readonly CaseValidator _validator;
@@ -160,9 +164,12 @@ public class DraftService
         YeuCauChoDuyet(banNhap);
 
         var ketQua = _validator.KiemTra(vuAnNhap);
-        banNhap.NoiDungJson = JsonVuAnNhap.GhiJson(vuAnNhap); // ghi lại dạng chuẩn (luôn là JSON hợp lệ)
-        banNhap.KetQuaKiemTra = JsonVuAnNhap.GhiKetQuaKiemTra(ketQua);
-        await uow.SaveChangesAsync(ct);
+        var noiDung = JsonVuAnNhap.GhiJson(vuAnNhap); // ghi lại dạng chuẩn (luôn là JSON hợp lệ)
+        var ketQuaJson = JsonVuAnNhap.GhiKetQuaKiemTra(ketQua);
+        if (!await uow.BanNhap.SuaNoiDungAsync(maBanNhap, noiDung, ketQuaJson, ct))
+            throw new NghiepVuException(BanNhapVuaDoi);
+        banNhap.NoiDungJson = noiDung; // chỉ để SangDTO trả đúng bản vừa lưu, không SaveChanges
+        banNhap.KetQuaKiemTra = ketQuaJson;
         return SangDTO(banNhap);
     }
 
@@ -172,7 +179,7 @@ public class DraftService
 
     /// <summary>
     /// Duyệt bản nháp: tạo VuAn (TrangThai Nhap, người tạo = tôi) cùng toàn bộ bảng con trong MỘT giao dịch,
-    /// rồi đánh dấu bản nháp DaDuyet. Trả về mã vụ án mới.
+    /// rồi chốt bản nháp DaDuyet trong cùng giao dịch, chỉ khi nó còn ChoDuyet. Trả về mã vụ án mới.
     /// </summary>
     public async Task<int> DuyetAsync(int maBanNhap, CancellationToken ct = default)
     {
@@ -195,18 +202,17 @@ public class DraftService
         {
             var maVuAn = await GhiVuAnTuBanNhapAsync(uow, vuAnNhap, toi.MaTaiKhoan, ct);
 
-            banNhap.TrangThai = TrangThaiBanNhap.DaDuyet;
-            banNhap.MaNguoiDuyet = toi.MaTaiKhoan;
-            banNhap.NgayDuyet = DateTime.Now;
-            banNhap.MaVuAnTao = maVuAn;
-            await uow.SaveChangesAsync(ct);
+            // Chốt trong giao dịch: thẻ khác vừa duyệt/từ chối thì không ghi, catch bên dưới hoàn tác vụ án vừa tạo.
+            if (!await uow.BanNhap.ChotAsync(maBanNhap, TrangThaiBanNhap.DaDuyet, toi.MaTaiKhoan, DateTime.Now,
+                    null, maVuAn, ct))
+                throw new NghiepVuException(BanNhapVuaDoi);
 
             await giaoDich.XacNhanAsync(ct);
             return maVuAn;
         }
         catch (Exception ex)
         {
-            // 4a: hoàn tác mọi thay đổi; bản nháp trong CSDL giữ nguyên trạng thái ChoDuyet.
+            // 4a: hoàn tác mọi thay đổi; bản nháp giữ nguyên trạng thái đang có trong CSDL.
             try { await giaoDich.HoanTacAsync(CancellationToken.None); }
             catch (Exception) { /* Dispose của giao dịch cũng sẽ hoàn tác */ }
 
@@ -229,11 +235,9 @@ public class DraftService
         var banNhap = await LayBanNhapCuaToiAsync(uow, maBanNhap, toi, ct);
         YeuCauChoDuyet(banNhap);
 
-        banNhap.TrangThai = TrangThaiBanNhap.TuChoi;
-        banNhap.GhiChuDuyet = ghiChuChuan.Length == 0 ? null : ghiChuChuan;
-        banNhap.MaNguoiDuyet = toi.MaTaiKhoan;
-        banNhap.NgayDuyet = DateTime.Now;
-        await uow.SaveChangesAsync(ct);
+        if (!await uow.BanNhap.ChotAsync(maBanNhap, TrangThaiBanNhap.TuChoi, toi.MaTaiKhoan, DateTime.Now,
+                ghiChuChuan.Length == 0 ? null : ghiChuChuan, null, ct))
+            throw new NghiepVuException(BanNhapVuaDoi);
     }
 
     /// <summary>

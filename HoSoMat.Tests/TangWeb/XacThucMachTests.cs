@@ -44,7 +44,7 @@ public sealed class XacThucMachTests : IDisposable
 
     private XacThucMach TaoMach(LoiKhiDoc loi)
         => new(NullLoggerFactory.Instance,
-            new AuthService(_mt.Csdl.TaoUowFactory(loi), _mt.Phien, _mt.GioiHanDangNhap));
+            new AuthService(_mt.Csdl.TaoUowFactory(loi), _mt.Phien, _mt.GioiHanDangNhap, _mt.GioiHanDoiEmail));
 
     private static Task<bool> KiemTraLaiAsync(XacThucMach mach, CancellationToken ct)
     {

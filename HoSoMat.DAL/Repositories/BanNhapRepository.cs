@@ -1,4 +1,5 @@
 using HoSoMat.DAL.Entities;
+using HoSoMat.DTO;
 using Microsoft.EntityFrameworkCore;
 
 namespace HoSoMat.DAL.Repositories;
@@ -30,4 +31,23 @@ public class BanNhapRepository : IBanNhapRepository
             .ThenByDescending(b => b.MaBanNhap)
             .ToListAsync(ct);
     }
+
+    public async Task<bool> ChotAsync(int maBanNhap, string trangThai, int maNguoiDuyet, DateTime ngayDuyet,
+        string? ghiChuDuyet, int? maVuAnTao, CancellationToken ct = default)
+        => await _db.BanNhapVuAns
+            .Where(b => b.MaBanNhap == maBanNhap && b.TrangThai == TrangThaiBanNhap.ChoDuyet)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(b => b.TrangThai, trangThai)
+                .SetProperty(b => b.MaNguoiDuyet, (int?)maNguoiDuyet)
+                .SetProperty(b => b.NgayDuyet, (DateTime?)ngayDuyet)
+                .SetProperty(b => b.GhiChuDuyet, ghiChuDuyet)
+                .SetProperty(b => b.MaVuAnTao, maVuAnTao), ct) == 1;
+
+    public async Task<bool> SuaNoiDungAsync(int maBanNhap, string noiDungJson, string? ketQuaKiemTra,
+        CancellationToken ct = default)
+        => await _db.BanNhapVuAns
+            .Where(b => b.MaBanNhap == maBanNhap && b.TrangThai == TrangThaiBanNhap.ChoDuyet)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(b => b.NoiDungJson, noiDungJson)
+                .SetProperty(b => b.KetQuaKiemTra, ketQuaKiemTra), ct) == 1;
 }

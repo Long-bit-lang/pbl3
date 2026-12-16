@@ -35,12 +35,15 @@ public class AdminService
     private readonly IUnitOfWorkFactory _uowFactory;
     private readonly PhienLamViec _phien;
     private readonly IKiemTraKetNoiAI _kiemTraKetNoi;
+    private readonly GioiHanDangNhap _gioiHanDangNhap;
 
-    public AdminService(IUnitOfWorkFactory uowFactory, PhienLamViec phien, IKiemTraKetNoiAI kiemTraKetNoi)
+    public AdminService(IUnitOfWorkFactory uowFactory, PhienLamViec phien, IKiemTraKetNoiAI kiemTraKetNoi,
+        GioiHanDangNhap gioiHanDangNhap)
     {
         _uowFactory = uowFactory ?? throw new ArgumentNullException(nameof(uowFactory));
         _phien = phien ?? throw new ArgumentNullException(nameof(phien));
         _kiemTraKetNoi = kiemTraKetNoi ?? throw new ArgumentNullException(nameof(kiemTraKetNoi));
+        _gioiHanDangNhap = gioiHanDangNhap ?? throw new ArgumentNullException(nameof(gioiHanDangNhap));
     }
 
     // ==================================================================================
@@ -105,19 +108,26 @@ public class AdminService
             throw new NghiepVuException("Bạn không thể tự khóa tài khoản của chính mình.");
 
         await using var uow = _uowFactory.Tao();
+        await using var giaoDich = await uow.BatDauGiaoDichAsync(ct);
+        // Giữ mọi quản trị viên đang hoạt động TRƯỚC khi đọc: hai yêu cầu khóa/hạ quyền cùng lúc chạy lần lượt.
+        int soQuanTri = await uow.TaiKhoan.GiuVaDemTheoVaiTroAsync(VaiTroTen.QuanTri, ct);
         var taiKhoan = await LayTaiKhoanAsync(uow, maTaiKhoan, ct);
         if (!taiKhoan.TrangThai)
             return MapTaiKhoan(taiKhoan);
 
-        if (LaQuanTri(taiKhoan) && await uow.TaiKhoan.DemTheoVaiTroAsync(VaiTroTen.QuanTri, ct) <= 1)
+        if (LaQuanTri(taiKhoan) && soQuanTri <= 1)
             throw new NghiepVuException("Không thể khóa quản trị viên đang hoạt động cuối cùng của hệ thống.");
 
         taiKhoan.TrangThai = false;
         await uow.SaveChangesAsync(ct);
+        await giaoDich.XacNhanAsync(ct);
         return MapTaiKhoan(taiKhoan);
     }
 
-    /// <summary>Mở khóa: TrangThai = true, xóa khóa tạm (KhoaDen) và đặt lại bộ đếm đăng nhập sai.</summary>
+    /// <summary>
+    /// Mở khóa: TrangThai = true, đặt lại bộ đếm đăng nhập sai và xóa khóa tạm (cột KhoaDen và khóa theo nguồn của
+    /// bản web).
+    /// </summary>
     public async Task<TaiKhoanDTO> MoKhoaTaiKhoanAsync(int maTaiKhoan, CancellationToken ct = default)
     {
         _phien.YeuCauVaiTro(VaiTroTen.QuanTri);
@@ -128,12 +138,13 @@ public class AdminService
         taiKhoan.KhoaDen = null;
         taiKhoan.SoLanSaiMatKhau = 0;
         await uow.SaveChangesAsync(ct);
+        _gioiHanDangNhap.DatLaiMoiNguon(maTaiKhoan);
         return MapTaiKhoan(taiKhoan);
     }
 
     /// <summary>
-    /// Đặt lại mật khẩu (người dùng quên mật khẩu). Đồng thời gỡ khóa tạm do đăng nhập sai
-    /// để người dùng đăng nhập được ngay bằng mật khẩu mới (không thay đổi khóa của quản trị viên).
+    /// Đặt lại mật khẩu (người dùng quên mật khẩu). Đồng thời gỡ khóa tạm do đăng nhập sai (cột KhoaDen và khóa theo
+    /// nguồn của bản web) để người dùng đăng nhập được ngay bằng mật khẩu mới (không thay đổi khóa của quản trị viên).
     /// </summary>
     public async Task<TaiKhoanDTO> DatLaiMatKhauAsync(int maTaiKhoan, string matKhauMoi, CancellationToken ct = default)
     {
@@ -146,6 +157,7 @@ public class AdminService
         taiKhoan.SoLanSaiMatKhau = 0;
         taiKhoan.KhoaDen = null;
         await uow.SaveChangesAsync(ct);
+        _gioiHanDangNhap.DatLaiMoiNguon(maTaiKhoan);
         return MapTaiKhoan(taiKhoan);
     }
 
@@ -159,6 +171,8 @@ public class AdminService
         string vaiTroMoi = KiemTraTaiKhoan.ChuanHoaTenVaiTro(tenVaiTro);
 
         await using var uow = _uowFactory.Tao();
+        await using var giaoDich = await uow.BatDauGiaoDichAsync(ct);
+        int soQuanTri = await uow.TaiKhoan.GiuVaDemTheoVaiTroAsync(VaiTroTen.QuanTri, ct); // như KhoaTaiKhoanAsync
         var taiKhoan = await LayTaiKhoanAsync(uow, maTaiKhoan, ct);
         if (taiKhoan.VaiTro?.TenVaiTro == vaiTroMoi)
             return MapTaiKhoan(taiKhoan); // không thay đổi
@@ -167,7 +181,7 @@ public class AdminService
         {
             if (taiKhoan.MaTaiKhoan == toi.MaTaiKhoan)
                 throw new NghiepVuException("Bạn không thể tự hạ quyền quản trị của chính mình.");
-            if (taiKhoan.TrangThai && await uow.TaiKhoan.DemTheoVaiTroAsync(VaiTroTen.QuanTri, ct) <= 1)
+            if (taiKhoan.TrangThai && soQuanTri <= 1)
                 throw new NghiepVuException(
                     "Không thể đổi vai trò của quản trị viên đang hoạt động cuối cùng của hệ thống.");
         }
@@ -176,6 +190,7 @@ public class AdminService
         taiKhoan.MaVaiTro = vaiTro.MaVaiTro;
         taiKhoan.VaiTro = vaiTro;
         await uow.SaveChangesAsync(ct);
+        await giaoDich.XacNhanAsync(ct);
         return MapTaiKhoan(taiKhoan);
     }
 
@@ -362,7 +377,7 @@ public class AdminService
 
     private static bool LaQuanTri(TaiKhoan tk) => tk.VaiTro?.TenVaiTro == VaiTroTen.QuanTri;
 
-    // BCrypt tốn khoảng 0,1–0,3 giây CPU: chạy trên thread pool để giao diện WPF không bị đứng.
+    // BCrypt tốn khoảng 0,1–0,3 giây CPU: chạy trên thread pool để không chặn trang Blazor đang gọi.
     private static Task<string> BamMatKhauAsync(string matKhau)
         => Task.Run(() => BCrypt.Net.BCrypt.HashPassword(matKhau, DoKhoBCrypt));
 

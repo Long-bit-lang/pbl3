@@ -23,12 +23,15 @@ public class AuthService
     private readonly IUnitOfWorkFactory _uowFactory;
     private readonly PhienLamViec _phien;
     private readonly GioiHanDangNhap _gioiHanDangNhap;
+    private readonly GioiHanDoiEmail _gioiHanDoiEmail;
 
-    public AuthService(IUnitOfWorkFactory uowFactory, PhienLamViec phien, GioiHanDangNhap gioiHanDangNhap)
+    public AuthService(IUnitOfWorkFactory uowFactory, PhienLamViec phien, GioiHanDangNhap gioiHanDangNhap,
+        GioiHanDoiEmail gioiHanDoiEmail)
     {
         _uowFactory = uowFactory ?? throw new ArgumentNullException(nameof(uowFactory));
         _phien = phien ?? throw new ArgumentNullException(nameof(phien));
         _gioiHanDangNhap = gioiHanDangNhap ?? throw new ArgumentNullException(nameof(gioiHanDangNhap));
+        _gioiHanDoiEmail = gioiHanDoiEmail ?? throw new ArgumentNullException(nameof(gioiHanDoiEmail));
     }
 
     /// <summary>
@@ -80,8 +83,8 @@ public class AuthService
     /// </summary>
     /// <param name="nguon">
     /// Nơi gửi yêu cầu (bản web: địa chỉ IP của người dùng). Có nguồn thì chỉ nguồn đó bị khóa tạm
-    /// (<see cref="GioiHanDangNhap"/>): người ngoài nhập sai không khóa được chủ tài khoản. Không có nguồn (bản desktop)
-    /// thì khóa cả tài khoản trong CSDL.
+    /// (<see cref="GioiHanDangNhap"/>): người ngoài nhập sai không khóa được chủ tài khoản. Không có nguồn thì khóa cả
+    /// tài khoản trong CSDL.
     /// </param>
     public async Task<TaiKhoanDTO> DangNhapAsync(string tenDangNhap, string matKhau, string? nguon = null,
         CancellationToken ct = default)
@@ -173,7 +176,10 @@ public class AuthService
         return nguoiDung;
     }
 
-    /// <summary>UC12 – Người dùng đang đăng nhập cập nhật họ tên và email của chính mình.</summary>
+    /// <summary>
+    /// UC12 – Người dùng đang đăng nhập cập nhật họ tên và email của chính mình. Mỗi lần đổi sang email khác, kể cả
+    /// lần bị từ chối vì trùng, tính vào <see cref="GioiHanDoiEmail"/>; giữ nguyên hay xóa email thì không tính.
+    /// </summary>
     public async Task<TaiKhoanDTO> CapNhatHoSoAsync(string hoTen, string? email, CancellationToken ct = default)
     {
         var nguoiDung = _phien.YeuCauDangNhap();
@@ -184,6 +190,13 @@ public class AuthService
         await using var uow = _uowFactory.Tao();
         var taiKhoan = await uow.TaiKhoan.LayTheoIdAsync(nguoiDung.MaTaiKhoan, ct)
                        ?? throw new KhongTimThayException("Không tìm thấy tài khoản của bạn.");
+
+        // Ghi nhận lần đổi email TRƯỚC khi kiểm tra trùng: hết lượt thì không báo địa chỉ đã có tài khoản hay chưa.
+        DateTime bayGio = DateTime.Now;
+        if (emailMoi is not null && !string.Equals(emailMoi, taiKhoan.Email, StringComparison.OrdinalIgnoreCase)
+            && !_gioiHanDoiEmail.GhiNhanLanDoi(taiKhoan.MaTaiKhoan, bayGio, out var hetChuKy))
+            throw new NghiepVuException($"Bạn chỉ được thử đổi email {LuatChoi.SoLanDoiEmailToiDa} lần trong " +
+                $"{LuatChoi.SoPhutDemDoiEmail} phút. Hãy thử lại sau {SoPhutConLai(hetChuKy, bayGio)} phút.");
 
         await TrungTaiKhoan.KiemTraAsync(uow, null, emailMoi, taiKhoan.MaTaiKhoan, ct);
 
@@ -246,18 +259,19 @@ public class AuthService
     // Hàm hỗ trợ
     // ----------------------------------------------------------------------------------
 
-    private static NghiepVuException DangKhoaTam(DateTime khoaDen, DateTime bayGio)
-    {
-        int soPhutConLai = Math.Max(1, (int)Math.Ceiling((khoaDen - bayGio).TotalMinutes));
-        return new NghiepVuException(
-            $"Tài khoản đang bị tạm khóa do nhập sai mật khẩu nhiều lần. Thử lại sau {soPhutConLai} phút.");
-    }
+    private static NghiepVuException DangKhoaTam(DateTime khoaDen, DateTime bayGio) => new(
+        "Tài khoản đang bị tạm khóa do nhập sai mật khẩu nhiều lần. " +
+        $"Thử lại sau {SoPhutConLai(khoaDen, bayGio)} phút.");
 
     private static NghiepVuException VuaBiKhoaTam() => new(
         $"Bạn đã nhập sai mật khẩu {LuatChoi.SoLanSaiMatKhauToiDa} lần liên tiếp. " +
         $"Tài khoản bị tạm khóa {LuatChoi.SoPhutKhoaTaiKhoan} phút.");
 
-    // BCrypt tốn khoảng 0,1–0,3 giây CPU: chạy trên thread pool để giao diện WPF không bị đứng.
+    /// <summary>Số phút (làm tròn lên, ít nhất 1) từ <paramref name="bayGio"/> tới <paramref name="den"/>.</summary>
+    private static int SoPhutConLai(DateTime den, DateTime bayGio)
+        => Math.Max(1, (int)Math.Ceiling((den - bayGio).TotalMinutes));
+
+    // BCrypt tốn khoảng 0,1–0,3 giây CPU: chạy trên thread pool để không chặn trang Blazor đang gọi.
     internal static Task<string> BamMatKhauAsync(string matKhau)
         => Task.Run(() => BCrypt.Net.BCrypt.HashPassword(matKhau, DoKhoBCrypt));
 

@@ -28,7 +28,8 @@ public class CauHinhDITests
     public static TheoryData<Type> DichVuSingleton => new()
     {
         typeof(IDbContextFactory<HoSoMatDbContext>), typeof(IUnitOfWorkFactory),
-        typeof(CaseValidator), typeof(GioiHanYeuCauAI), typeof(INhatKyAgentService), typeof(IDieuTraService),
+        typeof(CaseValidator), typeof(GioiHanYeuCauAI), typeof(GioiHanDangNhap), typeof(GioiHanDoiEmail),
+        typeof(INhatKyAgentService), typeof(IDieuTraService),
         typeof(CauHinhKetNoiAI), typeof(OllamaLlmClient), typeof(ClaudeLlmClient), typeof(ILlmClientFactory),
         typeof(PromptBuilder), typeof(AgentRunner),
         typeof(INpcAgent), typeof(IAssistantAgent), typeof(IJudgeAgent), typeof(ICaseWriterAgent), typeof(IKiemTraKetNoiAI),

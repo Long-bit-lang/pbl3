@@ -12,8 +12,13 @@ public interface ITaiKhoanRepository
     Task<bool> TonTaiEmailAsync(string email, int? boQuaMaTaiKhoan = null, CancellationToken ct = default);
     /// <summary>Tìm theo tên đăng nhập/họ tên/email chứa từ khóa và lọc vai trò (null = tất cả). Kèm VaiTro.</summary>
     Task<List<TaiKhoan>> TimKiemAsync(string? tuKhoa, string? tenVaiTro, CancellationToken ct = default);
-    /// <summary>Số tài khoản đang hoạt động thuộc vai trò.</summary>
-    Task<int> DemTheoVaiTroAsync(string tenVaiTro, CancellationToken ct = default);
+    /// <summary>
+    /// Số tài khoản đang hoạt động thuộc vai trò, đồng thời GIỮ các dòng đó tới hết giao dịch hiện tại (UPDATE không
+    /// đổi giá trị, thực thi ngay). UPDATE chờ khóa của dòng nó quét – SELECT thì không khi CSDL bật
+    /// READ_COMMITTED_SNAPSHOT (CSDL do EF tạo) – nên hai giao dịch cùng gọi chạy lần lượt: giao dịch sau đếm sau khi
+    /// giao dịch trước xác nhận. Gọi trong giao dịch, trước khi đọc tài khoản sắp sửa.
+    /// </summary>
+    Task<int> GiuVaDemTheoVaiTroAsync(string tenVaiTro, CancellationToken ct = default);
 
     /// <summary>
     /// Ghi nhận một lần thử mật khẩu bằng một câu UPDATE nguyên tử (chạy ngay, không chờ SaveChanges), nên các

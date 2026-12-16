@@ -51,12 +51,35 @@ public sealed class KhoLuuTruTests : IDisposable
     }
 
     [Fact]
-    public async Task TaiKhoan_DemTheoVaiTro_KhongTinhTaiKhoanBiKhoa()
+    public async Task TaiKhoan_GiuVaDemTheoVaiTro_KhongTinhTaiKhoanBiKhoa()
     {
-        _csdl.ThemTaiKhoan("quantri2", VaiTroTen.QuanTri, trangThai: false);
+        var quanTri2 = _csdl.ThemTaiKhoan("quantri2", VaiTroTen.QuanTri, trangThai: false);
         await using var uow = _csdl.UowFactory.Tao();
 
-        Assert.Equal(1, await uow.TaiKhoan.DemTheoVaiTroAsync(VaiTroTen.QuanTri));
+        Assert.Equal(1, await uow.TaiKhoan.GiuVaDemTheoVaiTroAsync(VaiTroTen.QuanTri));
+        // UPDATE giữ dòng không đổi dữ liệu: tài khoản bị khóa vẫn bị khóa.
+        Assert.False(_csdl.Doc(db => db.TaiKhoans.Single(t => t.MaTaiKhoan == quanTri2).TrangThai));
+    }
+
+    // ---------- Bản nháp ----------
+
+    [Fact]
+    public async Task BanNhap_ChotVaSuaNoiDung_ChiGhiKhiConChoDuyet()
+    {
+        _csdl.Sua(db => db.BanNhapVuAns.Add(new BanNhapVuAn { MaNguoiYeuCau = Ma.BienKich }));
+        var ma = _csdl.Doc(db => db.BanNhapVuAns.Single().MaBanNhap);
+        await using var uow = _csdl.UowFactory.Tao();
+
+        Assert.True(await uow.BanNhap.SuaNoiDungAsync(ma, "{\"lan\":1}", null));
+        Assert.True(await uow.BanNhap.ChotAsync(ma, TrangThaiBanNhap.TuChoi, Ma.BienKich, DateTime.Now, "Trùng", null));
+        // Đã rời ChoDuyet (như thẻ khác vừa từ chối): duyệt hay sửa nội dung đều không ghi đè.
+        Assert.False(
+            await uow.BanNhap.ChotAsync(ma, TrangThaiBanNhap.DaDuyet, Ma.BienKich, DateTime.Now, null, Ma.VuAn));
+        Assert.False(await uow.BanNhap.SuaNoiDungAsync(ma, "{\"lan\":2}", null));
+
+        var bn = _csdl.Doc(db => db.BanNhapVuAns.Single());
+        Assert.Equal((TrangThaiBanNhap.TuChoi, "Trùng", (int?)null, "{\"lan\":1}"),
+            (bn.TrangThai, bn.GhiChuDuyet, bn.MaVuAnTao, bn.NoiDungJson));
     }
 
     // ---------- Lượt chơi ----------
