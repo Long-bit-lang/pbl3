@@ -113,6 +113,10 @@ else
 {
     app.UseExceptionHandler(DuongDan.Loi, createScopeForErrors: true);
 }
+// URL không khớp endpoint nào trả 404 rỗng (yêu cầu trực tiếp không vào được Router component), nên dựng lại pipeline
+// vào trang /khong-tim-thay để hiện thông báo mà vẫn giữ mã 404. Đặt sau cổng Development ở trên nên 403 của cổng đó
+// không bị biến thành trang này. Scope mới cho lần render lại, như createScopeForErrors của trình xử lý ngoại lệ.
+app.UseStatusCodePagesWithReExecute(DuongDan.KhongTimThay, createScopeForStatusCodePages: true);
 app.UseStaticFiles();
 app.UseRateLimiter();
 app.UseAuthentication();

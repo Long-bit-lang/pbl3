@@ -1,6 +1,6 @@
 # Hồ Sơ Mật
 
-Game trinh thám chạy trên web (Blazor Server, .NET 8) – đồ án PBL3. Người chơi đóng vai thám tử: khám phá hiện trường,
+Game trinh thám chạy trên web (Blazor Server, .NET 10) – đồ án PBL3. Người chơi đóng vai thám tử: khám phá hiện trường,
 thu thập manh mối, thẩm vấn nhân vật do AI đóng vai, đối chất bằng bằng chứng rồi buộc tội hung thủ.
 Biên kịch soạn vụ án (tự viết hoặc nhờ AI sinh bản nháp); quản trị viên quản lý tài khoản, cấu hình AI và xem
 nhật ký.
@@ -11,7 +11,7 @@ Mô hình AI mặc định chạy ngay trên máy bằng **Ollama** (miễn phí
 
 | Thành phần | Ghi chú |
 |---|---|
-| .NET 8 SDK | Hoặc Visual Studio 2022 (17.8 trở lên) với workload **ASP.NET and web development** |
+| .NET 10 SDK | Hoặc Visual Studio 2022 (17.14 trở lên) với workload **ASP.NET and web development** |
 | Trình duyệt | Edge hoặc Chrome bản mới |
 | SQL Server 2019 trở lên | Bản Express, Developer hoặc LocalDB (nhóm dùng Express trên Windows) |
 | Ollama | Khoảng 5 GB đĩa cho model `qwen3:8b` |

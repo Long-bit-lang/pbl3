@@ -1,6 +1,7 @@
 namespace HoSoMat.Web;
 
-/// <summary>Đường dẫn dùng ở nhiều nơi. Trang dưới <see cref="TaiKhoan"/> và trang <see cref="Loi"/> render tĩnh.</summary>
+/// <summary>Đường dẫn dùng ở nhiều nơi. Trang dưới <see cref="TaiKhoan"/>, trang <see cref="Loi"/> và trang
+/// <see cref="KhongTimThay"/> render tĩnh.</summary>
 public static class DuongDan
 {
     public const string TaiKhoan = "/tai-khoan";
@@ -9,6 +10,7 @@ public static class DuongDan
     public const string DangXuat = TaiKhoan + "/dang-xuat";
     public const string DoiMatKhau = TaiKhoan + "/doi-mat-khau";
     public const string Loi = "/loi";
+    public const string KhongTimThay = "/khong-tim-thay";
 
     public const string SanhVuAn = "/";
     public const string LichSu = "/lich-su";
@@ -41,7 +43,9 @@ public static class DuongDan
     public static string NoiBo(string? diaChi)
         => diaChi is ['/'] or ['/', not ('/' or '\\'), ..] && !diaChi.Any(char.IsControl) ? diaChi : "/";
 
-    /// <summary>Trang render tĩnh trên máy chủ: trang tài khoản (phải ghi cookie) và trang lỗi.</summary>
+    /// <summary>Trang render tĩnh trên máy chủ: trang tài khoản (phải ghi cookie), trang lỗi và trang không tìm thấy
+    /// (yêu cầu 404 dựng lại pipeline vào đây nên phải render ngay trên máy chủ, không cần mạch).</summary>
     public static bool LaTrangTinh(PathString duongDan)
-        => duongDan.StartsWithSegments(TaiKhoan) || duongDan.StartsWithSegments(Loi);
+        => duongDan.StartsWithSegments(TaiKhoan) || duongDan.StartsWithSegments(Loi)
+           || duongDan.StartsWithSegments(KhongTimThay);
 }

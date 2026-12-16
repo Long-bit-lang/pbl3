@@ -36,7 +36,7 @@
 
 @code {
     [CascadingParameter] private HttpContext HttpContext { get; set; } = default!;
-    [SupplyParameterFromForm] private DuLieuDangNhap NhapLieu { get; set; } = new();
+    [SupplyParameterFromForm] private DuLieuDangNhap NhapLieu { get; set; } = default!;
     [SupplyParameterFromQuery] private string? ReturnUrl { get; set; }
     [SupplyParameterFromQuery(Name = "da-dang-ky")] private bool DaDangKy { get; set; }
     [SupplyParameterFromQuery(Name = "ten")] private string? TenVuaDangKy { get; set; }
@@ -46,6 +46,7 @@
 
     protected override void OnInitialized()
     {
+        NhapLieu ??= new(); // POST: khung đã gán từ biểu mẫu; GET: tạo mới để ràng buộc các ô nhập.
         // Chỉ xét GET. Biểu mẫu thường được tạo lúc chưa đăng nhập, nên POST từ trình duyệt đã đăng nhập (vd thẻ cũ) bị
         // chống giả mạo từ chối (400) trước khi tới đây.
         if (!HttpMethods.IsGet(HttpContext.Request.Method))

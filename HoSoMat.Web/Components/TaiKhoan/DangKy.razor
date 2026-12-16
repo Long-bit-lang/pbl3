@@ -32,9 +32,11 @@
 </EditForm>
 
 @code {
-    [SupplyParameterFromForm] private DangKyDTO NhapLieu { get; set; } = new();
+    [SupplyParameterFromForm] private DangKyDTO NhapLieu { get; set; } = default!;
 
     private string? _loi;
+
+    protected override void OnInitialized() => NhapLieu ??= new(); // POST: khung đã gán; GET: tạo mới để ràng buộc các ô nhập.
 
     private async Task DangKyAsync()
     {

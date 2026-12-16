@@ -1,5 +1,5 @@
 <KhoiPhucPhien>
-    <Router AppAssembly="typeof(Program).Assembly">
+    <Router AppAssembly="typeof(Program).Assembly" NotFoundPage="typeof(HoSoMat.Web.Components.Pages.KhongTimThay)">
         <Found Context="routeData">
             <AuthorizeRouteView RouteData="routeData" DefaultLayout="typeof(MainLayout)">
                 <NotAuthorized>
@@ -15,11 +15,5 @@
             </AuthorizeRouteView>
             <FocusOnNavigate RouteData="routeData" Selector="h1" />
         </Found>
-        <NotFound>
-            <LayoutView Layout="typeof(MainLayout)">
-                <PageTitle>Không tìm thấy – Hồ Sơ Mật</PageTitle>
-                <p class="alert alert-secondary">Không có trang này.</p>
-            </LayoutView>
-        </NotFound>
     </Router>
 </KhoiPhucPhien>
