@@ -7,6 +7,7 @@
 @inject AuthService Auth
 @inject PhienLamViec Phien
 @inject NavigationManager Nav
+@inject ILogger<KhoiPhucPhien> NhatKy
 
 @if (_xong)
 {
@@ -24,21 +25,44 @@
         // Render tĩnh (trang tài khoản, trang lỗi): XacThucCookie đã dựng phiên cho yêu cầu HTTP này.
         if (HttpContext is null)
         {
-            if (ClaimsPhien.Doc((await XacThuc.GetAuthenticationStateAsync()).User) is { } phien
-                && await Auth.KhoiPhucPhienAsync(phien.MaTaiKhoan, phien.DauPhien) is null
-                && XacThuc is XacThucMach mach)
-                mach.DangXuat();
+            if (ClaimsPhien.Doc((await XacThuc.GetAuthenticationStateAsync()).User) is { } phien)
+                await DungPhienAsync(phien.MaTaiKhoan, phien.DauPhien);
             XacThuc.AuthenticationStateChanged += KhiDoiNguoiDung;
         }
         _xong = true;
     }
 
-    // Mạch nối lại bằng cookie của tài khoản khác (đăng xuất rồi đăng nhập tài khoản khác ở thẻ khác): phiên của mạch
-    // vẫn là tài khoản cũ, tải lại trang để dựng mạch mới cho đúng người.
+    private async Task DungPhienAsync(int maTaiKhoan, string dauPhien)
+    {
+        if (await Auth.KhoiPhucPhienAsync(maTaiKhoan, dauPhien) is null && XacThuc is XacThucMach mach)
+            mach.DangXuat();
+    }
+
+    // Mạch nối lại (máy ngủ dậy, đổi mạng) nhận cookie hiện tại của trình duyệt. Không còn cookie hợp lệ (đăng xuất ở
+    // thẻ khác): bỏ phiên ngay, giao diện về trang đăng nhập. Cookie của tài khoản khác: tải lại trang để dựng mạch mới
+    // cho đúng người. Cùng tài khoản mà khác dấu phiên (vừa đổi mật khẩu ở thẻ khác): dựng lại phiên theo cookie mới
+    // ngay, không đợi lần kiểm tra định kỳ; CSDL trục trặc thì giữ phiên, lần kiểm tra định kỳ (vừa chạy lại) lo tiếp.
     private void KhiDoiNguoiDung(Task<AuthenticationState> trangThai) => _ = InvokeAsync(async () =>
     {
-        if (ClaimsPhien.Doc((await trangThai).User) is { } phien && phien.MaTaiKhoan != Phien.NguoiDung?.MaTaiKhoan)
+        if (ClaimsPhien.Doc((await trangThai).User) is not { } phien)
+        {
+            if (Phien.DaDangNhap)
+                Phien.DangXuat();
+        }
+        else if (Phien.NguoiDung is not { } hienTai || phien.MaTaiKhoan != hienTai.MaTaiKhoan)
             Nav.NavigateTo(Nav.Uri, forceLoad: true);
+        else if (phien.DauPhien != hienTai.DauPhien)
+        {
+            try
+            {
+                await DungPhienAsync(phien.MaTaiKhoan, phien.DauPhien);
+            }
+            catch (Exception ex)
+            {
+                NhatKy.LogWarning(ex, "Không dựng lại được phiên của tài khoản {MaTaiKhoan} khi mạch nối lại",
+                    phien.MaTaiKhoan);
+            }
+        }
     });
 
     public void Dispose() => XacThuc.AuthenticationStateChanged -= KhiDoiNguoiDung;

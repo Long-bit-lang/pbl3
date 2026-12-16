@@ -2,6 +2,7 @@ using System.Data.Common;
 using HoSoMat.BLL.Exceptions;
 using HoSoMat.BLL.Services;
 using HoSoMat.DAL;
+using HoSoMat.DAL.Seed;
 using HoSoMat.DTO;
 using HoSoMat.Tests.HoTroKiemThu;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -31,6 +32,11 @@ public sealed class AdminServiceTests : IDisposable
         sua?.Invoke(dto);
         return dto;
     }
+
+    private static TaoTaiKhoanDTO CuaSau() => new()
+    {
+        TenDangNhap = "cua_sau", MatKhau = "MatKhau@123", HoTen = "Cửa sau", TenVaiTro = VaiTroTen.QuanTri
+    };
 
     // ---------- Phân quyền ----------
 
@@ -112,12 +118,17 @@ public sealed class AdminServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task KhongTuKhoa_TuMoKhoa_HayTuHaQuyen()
+    public async Task KhongTuKhoa_TuMoKhoa_TuDatLaiMatKhau_HayTuHaQuyen()
     {
         _mt.LaQuanTri();
+        var truoc = _mt.Csdl.Doc(AnhChup);
 
         await Assert.ThrowsAsync<NghiepVuException>(() => _mt.Admin.KhoaTaiKhoanAsync(Ma.QuanTri));
         await Assert.ThrowsAsync<NghiepVuException>(() => _mt.Admin.MoKhoaTaiKhoanAsync(Ma.QuanTri));
+        var tuDatLai = await Assert.ThrowsAsync<NghiepVuException>(
+            () => _mt.Admin.DatLaiMatKhauAsync(Ma.QuanTri, "MatKhauMoi@1"));
+        Assert.Contains("Đổi mật khẩu", tuDatLai.Message);
+        Assert.Equal(truoc, _mt.Csdl.Doc(AnhChup));
         await Assert.ThrowsAsync<NghiepVuException>(
             () => _mt.Admin.DoiVaiTroAsync(Ma.QuanTri, VaiTroTen.NguoiChoi));
         Assert.Equal(VaiTroTen.QuanTri, (await _mt.Admin.DoiVaiTroAsync(Ma.QuanTri, "quantri")).TenVaiTro);
@@ -164,10 +175,7 @@ public sealed class AdminServiceTests : IDisposable
 
         var cacThaoTac = new Func<Task>[]
         {
-            () => _mt.Admin.TaoTaiKhoanAsync(new TaoTaiKhoanDTO
-            {
-                TenDangNhap = "cua_sau", MatKhau = "MatKhau@123", HoTen = "Cửa sau", TenVaiTro = VaiTroTen.QuanTri
-            }),
+            () => _mt.Admin.TaoTaiKhoanAsync(CuaSau()),
             () => _mt.Admin.DoiVaiTroAsync(Ma.NguoiChoi, VaiTroTen.QuanTri),
             () => _mt.Admin.DoiVaiTroAsync(quanTri2, VaiTroTen.QuanTri),   // tự nâng quyền lại
             () => _mt.Admin.KhoaTaiKhoanAsync(Ma.QuanTri),
@@ -197,6 +205,62 @@ public sealed class AdminServiceTests : IDisposable
         Assert.Equal((phienCu.DauPhien, phienCu.DauPhien), (hoSo.DauPhien, _mt.Phien.NguoiDung!.DauPhien));
         await Assert.ThrowsAsync<KhongDuQuyenException>(
             () => _mt.Admin.DoiVaiTroAsync(Ma.NguoiChoi, VaiTroTen.QuanTri));
+    }
+
+    [Fact]
+    public async Task PhienCuLuuHoSo_ChiNhanHoTen_KhongNhanVaiTroMoi()
+    {
+        // Mạch của nguoichoi mở trước khi được nâng quyền. Nếu lưu hồ sơ đưa vai trò mới vào phiên cũ thì khi bị hạ
+        // lại, dấu phiên cũ khớp CSDL trở lại và phiên lệch đó qua được YeuCauVaiTro(QuanTri).
+        var phienCu = _mt.DangNhapLam("nguoichoi");
+        string dauPhienCu = phienCu.DauPhien;
+        _mt.LaQuanTri();
+        await _mt.Admin.DoiVaiTroAsync(Ma.NguoiChoi, VaiTroTen.QuanTri);
+        _mt.Phien.DatNguoiDung(phienCu);
+
+        var hoSo = await _mt.Auth.CapNhatHoSoAsync("Người chơi mới", null);
+
+        Assert.Same(hoSo, _mt.Phien.NguoiDung);
+        Assert.Equal(("Người chơi mới", VaiTroTen.NguoiChoi, dauPhienCu), (hoSo.HoTen, hoSo.TenVaiTro, hoSo.DauPhien));
+        Assert.Equal("Người chơi mới",
+            _mt.Csdl.Doc(db => db.TaiKhoans.Single(t => t.MaTaiKhoan == Ma.NguoiChoi).HoTen));
+        _mt.LaQuanTri();
+        await _mt.Admin.DoiVaiTroAsync(Ma.NguoiChoi, VaiTroTen.NguoiChoi);
+        _mt.Phien.DatNguoiDung(hoSo);
+        await Assert.ThrowsAsync<KhongDuQuyenException>(() => _mt.Admin.TimTaiKhoanAsync(null, null));
+        await Assert.ThrowsAsync<KhongDuQuyenException>(() => _mt.Admin.TaoTaiKhoanAsync(CuaSau()));
+    }
+
+    [Fact]
+    public async Task PhienLech_VaiTroQuanTriMaCsdlKhongPhai_BiTuChoi()
+    {
+        // Phiên ghi vai trò QuanTri cùng dấu phiên của dòng NguoiChoi: vai trò phải xét theo CSDL.
+        _mt.DangNhapLam("nguoichoi").TenVaiTro = VaiTroTen.QuanTri;
+        var truoc = _mt.Csdl.Doc(AnhChup);
+
+        await Assert.ThrowsAsync<KhongDuQuyenException>(() => _mt.Admin.TaoTaiKhoanAsync(CuaSau()));
+        await Assert.ThrowsAsync<KhongDuQuyenException>(
+            () => _mt.Admin.DoiVaiTroAsync(Ma.NguoiChoi, VaiTroTen.QuanTri));
+        Assert.Equal(truoc, _mt.Csdl.Doc(AnhChup));
+    }
+
+    [Fact]
+    public async Task PhienTuAuthService_GhiQuanTriDuoc()
+    {
+        // Phiên dựng bằng các đường thật của AuthService (không qua DangNhapLam) không bị xét lại nhầm.
+        var tk = await _mt.Auth.DangNhapAsync(DuLieuMau.TenDangNhapQuanTri, DuLieuMau.MatKhauQuanTri);
+        await _mt.Admin.TaoTaiKhoanAsync(CuaSau());
+        _mt.Auth.DangXuat();
+        await _mt.Auth.KhoiPhucPhienAsync(tk.MaTaiKhoan, tk.DauPhien);
+        await _mt.Admin.KhoaTaiKhoanAsync(Ma.NguoiChoi);
+        await _mt.Auth.CapNhatHoSoAsync("Quản trị mới", "qt@hosomat.vn");
+        await _mt.Admin.MoKhoaTaiKhoanAsync(Ma.NguoiChoi);
+        await _mt.Auth.DoiMatKhauAsync(DuLieuMau.MatKhauQuanTri, "MatKhauMoi@9", "MatKhauMoi@9");
+        await _mt.Admin.DoiVaiTroAsync(Ma.NguoiChoi, VaiTroTen.BienKich);
+
+        var nguoiChoi = _mt.Csdl.Doc(db => db.TaiKhoans.Where(t => t.MaTaiKhoan == Ma.NguoiChoi)
+            .Select(t => new { t.TrangThai, t.VaiTro.TenVaiTro }).Single());
+        Assert.Equal((true, VaiTroTen.BienKich), (nguoiChoi.TrangThai, nguoiChoi.TenVaiTro));
     }
 
     // Mọi cột mà thao tác quản trị có thể ghi, gộp thành chuỗi để so trước/sau.

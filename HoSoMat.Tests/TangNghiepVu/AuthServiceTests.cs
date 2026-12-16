@@ -388,6 +388,33 @@ public sealed class AuthServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task CapNhatHoSo_PhienBiDangXuatTrongLucLuu_KhongDungLaiPhien()
+    {
+        _mt.LaNguoiChoi();
+        var auth = AuthGhiChen(_mt.Phien.DangXuat);   // lần kiểm tra phiên định kỳ đăng xuất mạch đúng lúc đang lưu
+
+        await auth.CapNhatHoSoAsync("Tên Mới", null);
+
+        Assert.Null(_mt.Phien.NguoiDung);
+        Assert.Equal("Tên Mới", DocTaiKhoan("nguoichoi").HoTen);
+    }
+
+    [Fact]
+    public async Task CapNhatHoSo_PhienCuDuocDungLaiTrongLucLuu_KhongTraPhienCuVe()
+    {
+        var phienCu = _mt.LaNguoiChoi();
+        _mt.Csdl.Sua(db => db.TaiKhoans.Single(t => t.MaTaiKhoan == phienCu.MaTaiKhoan).MatKhauHash = "doi-o-the-khac");
+        var phienMoi = _mt.DangNhapLam("nguoichoi");   // dấu phiên theo mật khẩu mới, như cookie mới
+        _mt.Phien.DatNguoiDung(phienCu);
+        // Mạch nối lại bằng cookie mới và dựng lại phiên đúng lúc hồ sơ đang lưu trên phiên cũ.
+        var auth = AuthGhiChen(() => _mt.Phien.DatNguoiDung(phienMoi));
+
+        await auth.CapNhatHoSoAsync("Tên Mới", null);
+
+        Assert.Same(phienMoi, _mt.Phien.NguoiDung);
+    }
+
+    [Fact]
     public async Task DangKy_LuuLoiRoiKiemTraLaiCungLoi_NemLoiGhiGoc()
     {
         var matKetNoi = false; // mất kết nối từ lúc lưu: câu lệnh ghi và lần kiểm tra lại đều lỗi

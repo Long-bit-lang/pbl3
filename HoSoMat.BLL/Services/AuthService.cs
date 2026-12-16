@@ -204,11 +204,18 @@ public class AuthService
         taiKhoan.Email = emailMoi;
         await TrungTaiKhoan.LuuAsync(uow, null, emailMoi, taiKhoan.MaTaiKhoan, ct);
 
-        // Cập nhật phiên để giao diện hiển thị ngay họ tên mới, giữ dấu phiên cũ: phiên đã hết hiệu lực (mật khẩu đổi ở
-        // nơi khác) không được làm mới bằng cách lưu hồ sơ.
+        // Cập nhật phiên để giao diện hiển thị ngay họ tên mới. Phiên đã cũ (mật khẩu hay vai trò đổi ở nơi khác) chỉ
+        // nhận họ tên và email, giữ vai trò và dấu phiên cũ: lưu hồ sơ không làm mới được nó. Phiên bị đăng xuất trong
+        // lúc lưu (lần kiểm tra định kỳ chạy xen vào) thì không được dựng lại.
         var dto = MapTaiKhoan(taiKhoan);
-        dto.DauPhien = nguoiDung.DauPhien;
-        _phien.DatNguoiDung(dto);
+        if (dto.DauPhien != nguoiDung.DauPhien)
+        {
+            nguoiDung.HoTen = dto.HoTen;
+            nguoiDung.Email = dto.Email;
+            dto = nguoiDung;
+        }
+        if (_phien.NguoiDung is { } hienTai && hienTai.MaTaiKhoan == dto.MaTaiKhoan && hienTai.DauPhien == dto.DauPhien)
+            _phien.DatNguoiDung(dto);
         return dto;
     }
 

@@ -76,13 +76,12 @@ public class AdminService
         string hoTen = KiemTraTaiKhoan.ChuanHoaHoTen(dto.HoTen);
         string? email = KiemTraTaiKhoan.ChuanHoaEmail(dto.Email);
         string tenVaiTro = KiemTraTaiKhoan.ChuanHoaTenVaiTro(dto.TenVaiTro);
-        string matKhauHash = await BamMatKhauAsync(dto.MatKhau); // trước khi xét người bấm: xét xong là ghi ngay
 
         await using var uow = _uowFactory.Tao();
-        await YeuCauConLaQuanTriAsync(uow, toi, ct);
         await TrungTaiKhoan.KiemTraAsync(uow, tenDangNhap, email, null, ct);
-
         var vaiTro = await LayVaiTroTheoTenAsync(uow, tenVaiTro, ct);
+        string matKhauHash = await BamMatKhauAsync(dto.MatKhau);
+        await YeuCauConLaQuanTriAsync(uow, toi, ct); // sau bước băm (chậm): xét xong là ghi ngay
         var taiKhoan = new TaiKhoan
         {
             TenDangNhap = tenDangNhap,
@@ -153,16 +152,19 @@ public class AdminService
     /// <summary>
     /// Đặt lại mật khẩu (người dùng quên mật khẩu). Đồng thời gỡ khóa tạm do đăng nhập sai (cột KhoaDen và khóa theo
     /// nguồn của bản web) để người dùng đăng nhập được ngay bằng mật khẩu mới (không thay đổi khóa của quản trị viên).
+    /// Không đặt lại mật khẩu của chính mình: việc đó làm ở trang Đổi mật khẩu, nơi cấp lại cookie đăng nhập.
     /// </summary>
     public async Task<TaiKhoanDTO> DatLaiMatKhauAsync(int maTaiKhoan, string matKhauMoi, CancellationToken ct = default)
     {
         var toi = _phien.YeuCauVaiTro(VaiTroTen.QuanTri);
+        if (maTaiKhoan == toi.MaTaiKhoan)
+            throw new NghiepVuException("Bạn không thể tự đặt lại mật khẩu của mình: hãy dùng trang Đổi mật khẩu.");
         KiemTraTaiKhoan.KiemTraMatKhau(matKhauMoi);
-        string matKhauHash = await BamMatKhauAsync(matKhauMoi); // như TaoTaiKhoanAsync
 
         await using var uow = _uowFactory.Tao();
-        await YeuCauConLaQuanTriAsync(uow, toi, ct);
         var taiKhoan = await LayTaiKhoanAsync(uow, maTaiKhoan, ct);
+        string matKhauHash = await BamMatKhauAsync(matKhauMoi);
+        await YeuCauConLaQuanTriAsync(uow, toi, ct); // như TaoTaiKhoanAsync
         taiKhoan.MatKhauHash = matKhauHash;
         taiKhoan.SoLanSaiMatKhau = 0;
         taiKhoan.KhoaDen = null;
@@ -383,6 +385,9 @@ public class AdminService
     /// Phiên trong bộ nhớ chỉ được bản web kiểm tra lại mỗi phút. Thao tác ghi xét lại phiên của người bấm trong CSDL
     /// như <see cref="AuthService.KhoiPhucPhienAsync"/> (còn hoạt động, cùng dấu phiên) và còn là quản trị viên: quản
     /// trị viên vừa bị khóa, hạ quyền hay đặt lại mật khẩu ở thẻ khác không tự mở khóa, tạo hay nâng quyền ai được nữa.
+    /// Vai trò xét theo CSDL dù dấu phiên đã gồm vai trò: không trông vào việc vai trò và dấu phiên trong phiên được
+    /// ghi cùng một lúc. Gọi trước khi <paramref name="uow"/> nạp dòng của người bấm (vì thế mọi thao tác lên chính
+    /// mình bị từ chối từ trước): truy vấn có theo dõi trả lại thực thể đã nạp thay vì đọc lại CSDL.
     /// </summary>
     private static async Task YeuCauConLaQuanTriAsync(IUnitOfWork uow, TaiKhoanDTO toi, CancellationToken ct)
     {
