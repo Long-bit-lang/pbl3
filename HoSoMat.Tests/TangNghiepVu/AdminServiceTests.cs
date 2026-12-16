@@ -1,6 +1,7 @@
 using System.Data.Common;
 using HoSoMat.BLL.Exceptions;
 using HoSoMat.BLL.Services;
+using HoSoMat.DAL;
 using HoSoMat.DTO;
 using HoSoMat.Tests.HoTroKiemThu;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -111,11 +112,12 @@ public sealed class AdminServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task KhongTuKhoaVaKhongTuHaQuyen()
+    public async Task KhongTuKhoa_TuMoKhoa_HayTuHaQuyen()
     {
         _mt.LaQuanTri();
 
         await Assert.ThrowsAsync<NghiepVuException>(() => _mt.Admin.KhoaTaiKhoanAsync(Ma.QuanTri));
+        await Assert.ThrowsAsync<NghiepVuException>(() => _mt.Admin.MoKhoaTaiKhoanAsync(Ma.QuanTri));
         await Assert.ThrowsAsync<NghiepVuException>(
             () => _mt.Admin.DoiVaiTroAsync(Ma.QuanTri, VaiTroTen.NguoiChoi));
         Assert.Equal(VaiTroTen.QuanTri, (await _mt.Admin.DoiVaiTroAsync(Ma.QuanTri, "quantri")).TenVaiTro);
@@ -127,13 +129,60 @@ public sealed class AdminServiceTests : IDisposable
         var quanTri2 = _mt.Csdl.ThemTaiKhoan("quantri2", VaiTroTen.QuanTri);
         _mt.LaQuanTri();
         Assert.False((await _mt.Admin.KhoaTaiKhoanAsync(quanTri2)).TrangThai);   // còn 2 quản trị viên: khóa được
-        // quantri2 bị quantri khóa nhưng phiên vẫn còn: quantri là quản trị viên hoạt động duy nhất.
+        // quantri2 bị quantri khóa nhưng phiên vẫn còn: quantri là quản trị viên hoạt động duy nhất. Người bấm bị xét
+        // lại trong CSDL trước cả quy tắc "quản trị viên cuối cùng".
         _mt.DangNhapLam("quantri2");
 
-        await Assert.ThrowsAsync<NghiepVuException>(() => _mt.Admin.KhoaTaiKhoanAsync(Ma.QuanTri));
-        await Assert.ThrowsAsync<NghiepVuException>(
+        await Assert.ThrowsAsync<KhongDuQuyenException>(() => _mt.Admin.KhoaTaiKhoanAsync(Ma.QuanTri));
+        await Assert.ThrowsAsync<KhongDuQuyenException>(
             () => _mt.Admin.DoiVaiTroAsync(Ma.QuanTri, VaiTroTen.BienKich));
+        var quanTri = _mt.Csdl.Doc(db => db.TaiKhoans.Where(t => t.MaTaiKhoan == Ma.QuanTri)
+            .Select(t => new { t.TrangThai, t.VaiTro.TenVaiTro }).Single());
+        Assert.Equal((true, VaiTroTen.QuanTri), (quanTri.TrangThai, quanTri.TenVaiTro));
     }
+
+    [Theory]
+    [InlineData("Khoa")]
+    [InlineData("HaQuyen")]
+    public async Task QuanTriVuaBiKhoaHoacHaQuyen_PhienCu_KhongGhiDuocGi(string cach)
+    {
+        var quanTri2 = _mt.Csdl.ThemTaiKhoan("quantri2", VaiTroTen.QuanTri);
+        _mt.Csdl.ThemTaiKhoan("quantri3", VaiTroTen.QuanTri);   // còn quản trị viên khác: quy tắc "cuối cùng" không chặn
+        var biKhoa = _mt.Csdl.ThemTaiKhoan("bi_khoa", trangThai: false);
+        _mt.LaQuanTri();
+        await (cach == "Khoa"
+            ? _mt.Admin.KhoaTaiKhoanAsync(quanTri2)
+            : _mt.Admin.DoiVaiTroAsync(quanTri2, VaiTroTen.NguoiChoi));
+        var truoc = _mt.Csdl.Doc(AnhChup);
+        // Mạch của quantri2 chưa tới lần kiểm tra lại phiên: phiên trong bộ nhớ vẫn là quản trị viên.
+        var phienCu = _mt.DangNhapLam("quantri2");
+        phienCu.TenVaiTro = VaiTroTen.QuanTri;
+
+        var cacThaoTac = new Func<Task>[]
+        {
+            () => _mt.Admin.TaoTaiKhoanAsync(new TaoTaiKhoanDTO
+            {
+                TenDangNhap = "cua_sau", MatKhau = "MatKhau@123", HoTen = "Cửa sau", TenVaiTro = VaiTroTen.QuanTri
+            }),
+            () => _mt.Admin.DoiVaiTroAsync(Ma.NguoiChoi, VaiTroTen.QuanTri),
+            () => _mt.Admin.KhoaTaiKhoanAsync(Ma.QuanTri),
+            () => _mt.Admin.MoKhoaTaiKhoanAsync(biKhoa),
+            () => _mt.Admin.DatLaiMatKhauAsync(Ma.QuanTri, "MatKhau@456"),
+            () => _mt.Admin.CapNhatCauHinhAIAsync(CauHinh(c => c.Model = "cua-sau:1b"))
+        };
+        foreach (var thaoTac in cacThaoTac)
+            await Assert.ThrowsAsync<KhongDuQuyenException>(thaoTac);
+        var tuMoKhoa = await Assert.ThrowsAsync<NghiepVuException>(() => _mt.Admin.MoKhoaTaiKhoanAsync(quanTri2));
+
+        Assert.Contains("tự mở khóa", tuMoKhoa.Message);
+        Assert.Equal(truoc, _mt.Csdl.Doc(AnhChup));
+    }
+
+    // Mọi cột mà thao tác quản trị có thể ghi, gộp thành chuỗi để so trước/sau.
+    private static string AnhChup(HoSoMatDbContext db) => string.Join("\n",
+        db.TaiKhoans.OrderBy(t => t.MaTaiKhoan).AsEnumerable()
+            .Select(t => $"{t.MaTaiKhoan}|{t.TenDangNhap}|{t.MaVaiTro}|{t.TrangThai}|{t.MatKhauHash}|{t.KhoaDen}")
+            .Concat(db.CauHinhAIs.OrderBy(c => c.LoaiAgent).AsEnumerable().Select(c => $"{c.LoaiAgent}|{c.Model}")));
 
     [Theory]
     [InlineData("Khoa")]

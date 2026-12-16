@@ -357,8 +357,8 @@ public class SqlServerTests
         await ChoBiChanAsync(giu, khoa);
         await gd.CommitAsync();
 
-        var loi = await Assert.ThrowsAsync<NghiepVuException>(() => khoa);
-        Assert.Contains("cuối cùng", loi.Message);
+        // Chờ xong mới đọc lại người bấm: quantri2 đã bị khóa nên bị từ chối, quantri vẫn hoạt động.
+        await Assert.ThrowsAsync<KhongDuQuyenException>(() => khoa);
         await using var sau = csdl.CreateDbContext();
         Assert.Equal((true, false), (sau.TaiKhoans.Single(t => t.MaTaiKhoan == maQuanTri).TrangThai,
             sau.TaiKhoans.Single(t => t.MaTaiKhoan == maQuanTri2).TrangThai));

@@ -10,7 +10,8 @@ namespace HoSoMat.BLL.Services;
 
 /// <summary>
 /// Chức năng của Quản trị viên: quản lý tài khoản và phân quyền (UC18), cấu hình AI cho từng loại agent (UC19),
-/// xem nhật ký agent và thống kê lượt gọi AI (UC20). Mọi phương thức chỉ dành cho vai trò QuanTri.
+/// xem nhật ký agent và thống kê lượt gọi AI (UC20). Mọi phương thức chỉ dành cho vai trò QuanTri; phương thức ghi còn
+/// xét lại trong CSDL rằng người bấm vẫn là quản trị viên đang hoạt động (<see cref="YeuCauConLaQuanTriAsync"/>).
 /// </summary>
 public class AdminService
 {
@@ -67,7 +68,7 @@ public class AdminService
     /// <summary>Quản trị viên tạo tài khoản với vai trò bất kỳ (NguoiChoi, BienKich, QuanTri).</summary>
     public async Task<TaiKhoanDTO> TaoTaiKhoanAsync(TaoTaiKhoanDTO dto, CancellationToken ct = default)
     {
-        _phien.YeuCauVaiTro(VaiTroTen.QuanTri);
+        var toi = _phien.YeuCauVaiTro(VaiTroTen.QuanTri);
         ArgumentNullException.ThrowIfNull(dto);
 
         string tenDangNhap = KiemTraTaiKhoan.ChuanHoaTenDangNhap(dto.TenDangNhap);
@@ -77,6 +78,7 @@ public class AdminService
         string tenVaiTro = KiemTraTaiKhoan.ChuanHoaTenVaiTro(dto.TenVaiTro);
 
         await using var uow = _uowFactory.Tao();
+        await YeuCauConLaQuanTriAsync(uow, toi, ct);
         await TrungTaiKhoan.KiemTraAsync(uow, tenDangNhap, email, null, ct);
 
         var vaiTro = await LayVaiTroTheoTenAsync(uow, tenVaiTro, ct);
@@ -111,6 +113,7 @@ public class AdminService
         await using var giaoDich = await uow.BatDauGiaoDichAsync(ct);
         // Giữ mọi quản trị viên đang hoạt động TRƯỚC khi đọc: hai yêu cầu khóa/hạ quyền cùng lúc chạy lần lượt.
         int soQuanTri = await uow.TaiKhoan.GiuVaDemTheoVaiTroAsync(VaiTroTen.QuanTri, ct);
+        await YeuCauConLaQuanTriAsync(uow, toi, ct); // sau khi giữ: thẻ khác vừa khóa mình xong thì thấy ngay
         var taiKhoan = await LayTaiKhoanAsync(uow, maTaiKhoan, ct);
         if (!taiKhoan.TrangThai)
             return MapTaiKhoan(taiKhoan);
@@ -126,13 +129,16 @@ public class AdminService
 
     /// <summary>
     /// Mở khóa: TrangThai = true, đặt lại bộ đếm đăng nhập sai và xóa khóa tạm (cột KhoaDen và khóa theo nguồn của
-    /// bản web).
+    /// bản web). Không được tự mở khóa mình.
     /// </summary>
     public async Task<TaiKhoanDTO> MoKhoaTaiKhoanAsync(int maTaiKhoan, CancellationToken ct = default)
     {
-        _phien.YeuCauVaiTro(VaiTroTen.QuanTri);
+        var toi = _phien.YeuCauVaiTro(VaiTroTen.QuanTri);
+        if (maTaiKhoan == toi.MaTaiKhoan)
+            throw new NghiepVuException("Bạn không thể tự mở khóa tài khoản của chính mình.");
 
         await using var uow = _uowFactory.Tao();
+        await YeuCauConLaQuanTriAsync(uow, toi, ct);
         var taiKhoan = await LayTaiKhoanAsync(uow, maTaiKhoan, ct);
         taiKhoan.TrangThai = true;
         taiKhoan.KhoaDen = null;
@@ -148,10 +154,11 @@ public class AdminService
     /// </summary>
     public async Task<TaiKhoanDTO> DatLaiMatKhauAsync(int maTaiKhoan, string matKhauMoi, CancellationToken ct = default)
     {
-        _phien.YeuCauVaiTro(VaiTroTen.QuanTri);
+        var toi = _phien.YeuCauVaiTro(VaiTroTen.QuanTri);
         KiemTraTaiKhoan.KiemTraMatKhau(matKhauMoi);
 
         await using var uow = _uowFactory.Tao();
+        await YeuCauConLaQuanTriAsync(uow, toi, ct);
         var taiKhoan = await LayTaiKhoanAsync(uow, maTaiKhoan, ct);
         taiKhoan.MatKhauHash = await BamMatKhauAsync(matKhauMoi);
         taiKhoan.SoLanSaiMatKhau = 0;
@@ -173,6 +180,7 @@ public class AdminService
         await using var uow = _uowFactory.Tao();
         await using var giaoDich = await uow.BatDauGiaoDichAsync(ct);
         int soQuanTri = await uow.TaiKhoan.GiuVaDemTheoVaiTroAsync(VaiTroTen.QuanTri, ct); // như KhoaTaiKhoanAsync
+        await YeuCauConLaQuanTriAsync(uow, toi, ct);
         var taiKhoan = await LayTaiKhoanAsync(uow, maTaiKhoan, ct);
         if (taiKhoan.VaiTro?.TenVaiTro == vaiTroMoi)
             return MapTaiKhoan(taiKhoan); // không thay đổi
@@ -234,7 +242,7 @@ public class AdminService
     /// </summary>
     public async Task<CauHinhAIDTO> CapNhatCauHinhAIAsync(CauHinhAIDTO dto, CancellationToken ct = default)
     {
-        _phien.YeuCauVaiTro(VaiTroTen.QuanTri);
+        var toi = _phien.YeuCauVaiTro(VaiTroTen.QuanTri);
         ArgumentNullException.ThrowIfNull(dto);
 
         string loaiAgent = ChuanHoaLoaiAgent(dto.LoaiAgent);
@@ -250,6 +258,7 @@ public class AdminService
                 $"Thời gian chờ phải từ {ThoiGianChoToiThieu} đến {ThoiGianChoToiDa} giây.");
 
         await using var uow = _uowFactory.Tao();
+        await YeuCauConLaQuanTriAsync(uow, toi, ct);
         var cauHinh = await uow.CauHinhAI.LayTheoLoaiAsync(loaiAgent, ct);
         if (cauHinh is null)
         {
@@ -366,6 +375,17 @@ public class AdminService
     // ==================================================================================
     // Hàm hỗ trợ
     // ==================================================================================
+
+    /// <summary>
+    /// Phiên trong bộ nhớ chỉ được bản web kiểm tra lại mỗi phút. Thao tác ghi đọc lại người bấm từ CSDL: quản trị viên
+    /// vừa bị khóa hay hạ quyền ở thẻ khác không còn tự mở khóa, tạo hay nâng quyền tài khoản khác để thoát lệnh khóa.
+    /// </summary>
+    private static async Task YeuCauConLaQuanTriAsync(IUnitOfWork uow, TaiKhoanDTO toi, CancellationToken ct)
+    {
+        if (await uow.TaiKhoan.LayTheoIdAsync(toi.MaTaiKhoan, ct) is not { TrangThai: true } tk || !LaQuanTri(tk))
+            throw new KhongDuQuyenException(
+                "Tài khoản của bạn đã bị khóa hoặc không còn là quản trị viên, nên không thực hiện được thao tác này.");
+    }
 
     private static async Task<TaiKhoan> LayTaiKhoanAsync(IUnitOfWork uow, int maTaiKhoan, CancellationToken ct)
         => await uow.TaiKhoan.LayTheoIdAsync(maTaiKhoan, ct)

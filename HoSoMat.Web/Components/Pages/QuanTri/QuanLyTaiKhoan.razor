@@ -257,12 +257,13 @@
 
     private static DateTime? KhoaTamDen(TaiKhoanDTO tk, DateTime bayGio) => tk.KhoaDen > bayGio ? tk.KhoaDen : null;
 
-    // Tài khoản của chính mình: khóa, đổi vai trò bị BLL từ chối; tự đặt lại mật khẩu ở đây thì mất phiên đăng nhập.
+    // Tài khoản của chính mình: khóa, mở khóa, đổi vai trò bị BLL từ chối; tự đặt lại mật khẩu ở đây thì mất phiên.
     private bool LaToi(TaiKhoanDTO tk) => tk.MaTaiKhoan == Phien.NguoiDung?.MaTaiKhoan;
 
     private bool CoTheKhoa(TaiKhoanDTO tk) => tk.TrangThai && !LaToi(tk);
 
-    private static bool CoTheMoKhoa(TaiKhoanDTO tk) => !tk.TrangThai || KhoaTamDen(tk, DateTime.Now) is not null;
+    private bool CoTheMoKhoa(TaiKhoanDTO tk)
+        => !LaToi(tk) && (!tk.TrangThai || KhoaTamDen(tk, DateTime.Now) is not null);
 
     private bool CoTheDoiVaiTro(TaiKhoanDTO tk) => !LaToi(tk) && _vaiTroMoi.Length > 0 && _vaiTroMoi != tk.TenVaiTro;
 
@@ -434,7 +435,8 @@
 
     private Task MoKhoaAsync() => LuongAsync(async () =>
     {
-        if (_chon is not { } tk || !await HopThoai.XacNhanAsync($"Mở khóa tài khoản \"{tk.TenDangNhap}\"?", "Mở khóa tài khoản"))
+        if (_chon is not { } tk || LaToi(tk)
+            || !await HopThoai.XacNhanAsync($"Mở khóa tài khoản \"{tk.TenDangNhap}\"?", "Mở khóa tài khoản"))
             return;
         if (await GhiAsync(() => Admin.MoKhoaTaiKhoanAsync(tk.MaTaiKhoan, CancellationToken.None),
                 $"Đã mở khóa tài khoản \"{tk.TenDangNhap}\"."))
