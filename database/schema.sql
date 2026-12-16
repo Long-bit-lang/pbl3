@@ -237,6 +237,8 @@ CREATE TABLE AgentLog (
 /* ---------- 5. Chỉ mục ---------- */
 -- UNIQUE thường của SQL Server chỉ cho phép một giá trị NULL, nên dùng chỉ mục lọc
 CREATE UNIQUE INDEX UX_TaiKhoan_Email ON TaiKhoan(Email) WHERE Email IS NOT NULL;
+-- Mỗi tài khoản chỉ có một lượt đang chơi cho mỗi vụ án (chặn hai thẻ cùng bấm "Bắt đầu")
+CREATE UNIQUE INDEX UX_LuotChoi_DangChoi ON LuotChoi(MaTaiKhoan, MaVuAn) WHERE TrangThai = 'DangChoi';
 CREATE INDEX IX_TinNhan_Phien      ON TinNhan(MaPhien, ThoiGian);
 CREATE INDEX IX_LuotChoi_TaiKhoan  ON LuotChoi(MaTaiKhoan, TrangThai);
 CREATE INDEX IX_KyUc_NhanVat       ON KyUc(MaNhanVat, ChuDe);
@@ -313,5 +315,6 @@ CREATE TABLE __EFMigrationsHistory (
 );
 INSERT INTO __EFMigrationsHistory (MigrationId, ProductVersion) VALUES
  (N'20261214190028_KhoiTao',             N'8.0.34'),
- (N'20261215041522_GhiChuVaGoiYDaNhan', N'8.0.34');
+ (N'20261215041522_GhiChuVaGoiYDaNhan', N'8.0.34'),
+ (N'20261216070825_LuotDangChoiDuyNhat', N'10.0.16');
 GO

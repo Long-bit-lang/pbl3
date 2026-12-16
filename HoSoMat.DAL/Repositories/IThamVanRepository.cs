@@ -9,8 +9,8 @@ public interface IThamVanRepository
     Task<PhienThamVan?> LayPhienAsync(int maPhien, CancellationToken ct = default);
     /// <summary>Phiên mới nhất của nhân vật trong lượt chơi (kèm NhanVat).</summary>
     Task<PhienThamVan?> LayPhienMoiNhatAsync(int maLuotChoi, int maNhanVat, CancellationToken ct = default);
-    /// <summary>Tin nhắn của phiên theo thứ tự thời gian, kèm ManhMoiDinhKem. soLuongGanNhat: chỉ lấy N tin cuối.</summary>
-    Task<List<TinNhan>> LayTinNhanAsync(int maPhien, int? soLuongGanNhat = null, CancellationToken ct = default);
+    /// <summary>N tin nhắn cuối của phiên theo thứ tự thời gian, kèm ManhMoiDinhKem.</summary>
+    Task<List<TinNhan>> LayTinNhanAsync(int maPhien, int soLuongGanNhat, CancellationToken ct = default);
     /// <summary>N tin nhắn gần nhất với nhân vật trong lượt chơi (mọi phiên), theo thứ tự thời gian, kèm ManhMoiDinhKem.</summary>
     Task<List<TinNhan>> LayTinNhanGanNhatAsync(int maLuotChoi, int maNhanVat, int soLuong, CancellationToken ct = default);
     /// <summary>Số câu hỏi (tin nhắn NguoiChoi) trong lượt chơi.</summary>

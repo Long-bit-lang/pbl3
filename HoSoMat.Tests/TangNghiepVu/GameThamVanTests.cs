@@ -3,6 +3,7 @@ using HoSoMat.AI.Agents;
 using HoSoMat.AI.Llm;
 using HoSoMat.BLL.Exceptions;
 using HoSoMat.BLL.Services;
+using HoSoMat.DAL.Entities;
 using HoSoMat.DTO;
 using HoSoMat.Tests.HoTroKiemThu;
 using Microsoft.Extensions.Logging;
@@ -28,6 +29,19 @@ public sealed class GameThamVanTests : IDisposable
 
     private List<string> NguoiGui()
         => _mt.Csdl.Doc(db => db.TinNhans.OrderBy(t => t.MaTinNhan).Select(t => t.NguoiGui).ToList());
+
+    /// <summary>Thêm cho nhân vật một phiên có <paramref name="soCau"/> câu hỏi "câu 0", "câu 1"..., cách nhau một giây.</summary>
+    private void ThemCauHoi(int luot, int maNhanVat, int soCau)
+    {
+        var goc = DateTime.Now.AddHours(-1);
+        _mt.Csdl.Sua(db =>
+        {
+            var phien = new PhienThamVan { MaLuotChoi = luot, MaNhanVat = maNhanVat };
+            for (var i = 0; i < soCau; i++)
+                phien.TinNhans.Add(new TinNhan { NoiDung = $"câu {i}", ThoiGian = goc.AddSeconds(i) });
+            db.PhienThamVans.Add(phien);
+        });
+    }
 
     [Fact]
     public async Task ThamVan_AIBinhThuong_LuuHoiDap_TruyenDungYeuCau()
@@ -69,6 +83,39 @@ public sealed class GameThamVanTests : IDisposable
         await Assert.ThrowsAsync<NghiepVuException>(() => _mt.Game.MoPhienThamVanAsync(luot, Ma.Khai));
         Assert.Empty(NguoiGui());
         Assert.Empty(_mt.Npc.CacYeuCau);
+    }
+
+    [Fact]
+    public async Task ThamVan_DaDuSoCauHoiCuaLuot_TuChoiTruocKhiGhiGi()
+    {
+        var luot = await BatDau(Ma.M1);
+        // Trần tính cho cả lượt chơi chứ không theo từng nhân vật.
+        ThemCauHoi(luot, Ma.Quan, LuatChoi.SoCauHoiMoiLuotToiDa - 2);
+        ThemCauHoi(luot, Ma.Loc, 1);
+        await _mt.Game.ThamVanAsync(luot, Ma.Hanh, "Tối qua bà ở đâu?", null);   // câu thứ SoCauHoiMoiLuotToiDa
+
+        // Lọt qua chốt thì câu này tăng căng thẳng của Trang và tự ghi lời khai M3 (xem DuaBangChungDung_...).
+        var loi = await Assert.ThrowsAsync<NghiepVuException>(
+            () => _mt.Game.ThamVanAsync(luot, Ma.Trang, "Tách trà này ai mang lên?", Ma.M1));
+
+        Assert.Contains($"{LuatChoi.SoCauHoiMoiLuotToiDa} câu", loi.Message);
+        Assert.Single(_mt.Npc.CacYeuCau);
+        Assert.Equal(LuatChoi.SoCauHoiMoiLuotToiDa, NguoiGui().Count(g => g == NguoiGuiTinNhan.NguoiChoi));
+        Assert.False(_mt.Csdl.Doc(db => db.PhienThamVans.Any(p => p.MaNhanVat == Ma.Trang)
+                                        || db.ThaiDoNPCs.Any(t => t.MaNhanVat == Ma.Trang)
+                                        || db.ManhMoiDaThus.Any(m => m.MaManhMoi == Ma.M3)));
+    }
+
+    [Fact]
+    public async Task MoPhienThamVan_LichSuDai_ChiTraCacTinGanNhatTheoThuTuThoiGian()
+    {
+        var luot = await BatDau();
+        ThemCauHoi(luot, Ma.Quan, LuatChoi.SoTinNhanHienThiToiDa + 5);
+
+        var phien = await _mt.Game.MoPhienThamVanAsync(luot, Ma.Quan);
+
+        Assert.Equal(Enumerable.Range(5, LuatChoi.SoTinNhanHienThiToiDa).Select(i => $"câu {i}"),
+            phien.TinNhans.Select(t => t.NoiDung));
     }
 
     [Fact]

@@ -121,12 +121,16 @@ public static class LuatChoi
     /// <summary>Độ dài tối đa của lập luận kết luận, để hồ sơ gửi agent thẩm phán không quá lớn.</summary>
     public const int DoDaiLapLuanToiDa = 4000;
     public const int DoDaiCauHoiToiDa = 1000;
+    /// <summary>Số câu hỏi tối đa của một lượt chơi (mọi nhân vật cộng lại), để lịch sử thẩm vấn không phình mãi.</summary>
+    public const int SoCauHoiMoiLuotToiDa = 300;
     /// <summary>Độ dài tối đa của ghi chú riêng trong sổ tay (mỗi lượt chơi).</summary>
     public const int DoDaiGhiChuToiDa = 10000;
     public const int SoLanSaiMatKhauToiDa = 5;
     public const int SoPhutKhoaTaiKhoan = 15;
     /// <summary>Số tin nhắn gần nhất đưa vào ngữ cảnh của agent nghi phạm.</summary>
     public const int SoTinNhanLichSu = 20;
+    /// <summary>Số tin nhắn gần nhất hiện khi mở (lại) một cuộc thẩm vấn, để trang không tải cả lịch sử dài.</summary>
+    public const int SoTinNhanHienThiToiDa = 200;
     /// <summary>Độ căng thẳng tăng thêm khi bị đối chất bằng bằng chứng liên quan.</summary>
     public const int TangCangThangKhiDoiChat = 15;
     /// <summary>Vòng lặp agent tối đa 6 lượt gọi công cụ.</summary>

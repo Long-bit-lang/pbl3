@@ -17,7 +17,7 @@ namespace HoSoMat.DAL.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "8.0.34")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -510,6 +510,11 @@ namespace HoSoMat.DAL.Migrations
                         .HasDefaultValue("DangChoi");
 
                     b.HasKey("MaLuotChoi");
+
+                    b.HasIndex("MaTaiKhoan", "MaVuAn")
+                        .IsUnique()
+                        .HasDatabaseName("UX_LuotChoi_DangChoi")
+                        .HasFilter("[TrangThai] = 'DangChoi'");
 
                     b.HasIndex("MaTaiKhoan", "TrangThai")
                         .HasDatabaseName("IX_LuotChoi_TaiKhoan");

@@ -24,7 +24,8 @@ public partial class GameService
 
     /// <summary>
     /// Mở phiên thẩm vấn với một nhân vật (không phải nạn nhân): dùng phiên mới nhất của nhân vật trong lượt chơi
-    /// hoặc tạo mới, bảo đảm có bản ghi thái độ, trả về lịch sử hội thoại.
+    /// hoặc tạo mới, bảo đảm có bản ghi thái độ, trả về tối đa <see cref="LuatChoi.SoTinNhanHienThiToiDa"/> tin nhắn
+    /// gần nhất.
     /// </summary>
     public async Task<PhienThamVanDTO> MoPhienThamVanAsync(int maLuotChoi, int maNhanVat, CancellationToken ct = default)
     {
@@ -43,7 +44,9 @@ public partial class GameService
         var thaiDo = await DieuTraService.LayHoacTaoThaiDoAsync(uow, maLuotChoi, maNhanVat, ct);
         await uow.SaveChangesAsync(ct);
 
-        var tinNhans = phienMoi ? new List<TinNhan>() : await uow.ThamVan.LayTinNhanAsync(phien.MaPhien, null, ct);
+        var tinNhans = phienMoi
+            ? new List<TinNhan>()
+            : await uow.ThamVan.LayTinNhanAsync(phien.MaPhien, LuatChoi.SoTinNhanHienThiToiDa, ct);
         var daThamVan = (await uow.ThamVan.LayNhanVatDaThamVanAsync(maLuotChoi, ct)).ToHashSet();
 
         return new PhienThamVanDTO
@@ -191,6 +194,11 @@ public partial class GameService
     {
         await using var uow = _uowFactory.Tao();
         var luot = await TaiLuotChoiDangChoiAsync(uow, toi, maLuotChoi, ct);
+        // Trần số câu hỏi của lượt, xét trước khi ghi gì (trang trả câu hỏi về ô nhập). Đếm rồi ghi không bị chen ngang:
+        // ThamVanAsync đang giữ lượt AI duy nhất của tài khoản sở hữu lượt chơi (GioiHanYeuCauAI).
+        if (await uow.ThamVan.DemCauHoiAsync(maLuotChoi, ct) >= LuatChoi.SoCauHoiMoiLuotToiDa)
+            throw new NghiepVuException($"Bạn đã hỏi đủ {LuatChoi.SoCauHoiMoiLuotToiDa} câu, mức tối đa của một lượt chơi. " +
+                                        "Hãy xem lại sổ tay rồi đưa ra kết luận.");
         await DieuTraService.TaiNghiPhamAsync(uow, luot, maNhanVat, ct);
 
         var daThu = await uow.LuotChoi.LayMaManhMoiDaThuAsync(maLuotChoi, ct);

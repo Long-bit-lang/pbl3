@@ -47,6 +47,7 @@ public class SqlServerTests
         Assert.Equal(db.Database.GetMigrations(), await db.Database.GetAppliedMigrationsAsync());
         Assert.Equal((3, 4, 1), (db.VaiTros.Count(), db.CauHinhAIs.Count(), db.VuAns.Count()));
         await GhiVaDocGhiChuVaGoiYAsync(csdl);   // script khớp mô hình EF ở các cột/bảng mới
+        await TuChoiLuotDangChoiThuHaiAsync(csdl);   // script có đúng chỉ mục mà lịch sử migration nói là đã có
     }
 
     [FactSqlServer]
@@ -66,6 +67,7 @@ public class SqlServerTests
         Assert.Equal(sau.Database.GetMigrations(), await sau.Database.GetAppliedMigrationsAsync());
         Assert.Equal(1, sau.VuAns.Count());
         await GhiVaDocGhiChuVaGoiYAsync(csdl);
+        await TuChoiLuotDangChoiThuHaiAsync(csdl);
     }
 
     /// <summary>Ghi rồi đọc lại LuotChoi.GhiChu và GoiYDaNhan (do migration thứ hai thêm).</summary>
@@ -88,6 +90,77 @@ public class SqlServerTests
         var daLuu = doc.LuotChois.Include(l => l.GoiYDaNhans).Single();
         Assert.Equal(new string('ư', 5000), daLuu.GhiChu);
         Assert.Equal(("Gợi ý thử.", true), (daLuu.GoiYDaNhans.Single().NoiDung, daLuu.GoiYDaNhans.Single().LaDuPhong));
+    }
+
+    /// <summary>
+    /// Chỉ mục UX_LuotChoi_DangChoi từ chối lượt DangChoi thứ hai của cùng tài khoản và vụ án, và đúng như mô hình EF:
+    /// duy nhất trên (MaTaiKhoan, MaVuAn), chỉ lọc lượt DangChoi.
+    /// </summary>
+    private static async Task TuChoiLuotDangChoiThuHaiAsync(CsdlSqlServer csdl)
+    {
+        await using var db = csdl.CreateDbContext();
+        var dang = db.LuotChois.First(l => l.TrangThai == TrangThaiLuotChoi.DangChoi);
+        db.LuotChois.Add(new LuotChoi { MaTaiKhoan = dang.MaTaiKhoan, MaVuAn = dang.MaVuAn });
+
+        var loi = await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+
+        Assert.Equal(2601, Assert.IsType<SqlException>(loi.InnerException).Number);   // trùng khóa của chỉ mục duy nhất
+        // Chỉ mục sai cũng từ chối được lượt trên (thiếu bộ lọc thì chặn cả lượt mới sau khi đã kết thúc vụ án, thiếu
+        // MaVuAn thì không chơi được hai vụ cùng lúc), nên soát thêm cột khóa và bộ lọc.
+        Assert.Equal(new[] { "MaTaiKhoan ([TrangThai]='DangChoi')", "MaVuAn ([TrangThai]='DangChoi')" },
+            await db.Database.SqlQueryRaw<string>("""
+                SELECT CONCAT(COL_NAME(c.object_id, c.column_id), ' ', i.filter_definition) AS [Value]
+                FROM sys.indexes i JOIN sys.index_columns c ON c.object_id = i.object_id AND c.index_id = i.index_id
+                WHERE i.object_id = OBJECT_ID(N'LuotChoi') AND i.name = N'UX_LuotChoi_DangChoi' AND i.is_unique = 1
+                ORDER BY c.key_ordinal
+                """).ToListAsync());
+    }
+
+    [FactSqlServer]
+    public async Task Migration_LuotDangChoiDuyNhat_DongLuotTrungCuRoiTaoChiMuc()
+    {
+        await using var csdl = new CsdlSqlServer();
+        await HoSoMatDbInitializer.KhoiTaoAsync(csdl);
+        await using (var db = csdl.CreateDbContext())
+        {
+            var ma = db.TaiKhoans.Single(t => t.TenDangNhap == "nguoichoi").MaTaiKhoan;
+            var bienKich = db.TaiKhoans.Single(t => t.TenDangNhap == "bienkich").MaTaiKhoan;
+            var maVuAn = db.VuAns.Single().MaVuAn;
+            var vuKhac = new VuAn { TenVuAn = "Vụ khác", MaNguoiTao = bienKich };
+            db.VuAns.Add(vuKhac);
+            await db.SaveChangesAsync();
+            var moc = new DateTime(2026, 12, 1, 8, 0, 0);
+            // Như CSDL có từ trước migration này (chưa có chỉ mục), nơi hai thẻ đã tạo hai lượt DangChoi cùng vụ án,
+            // kèm các lượt mà bước lọc trùng không được đụng tới: lượt đã thắng của cặp đó, lượt đang chơi của tài
+            // khoản khác và của vụ án khác. Đích chọn theo tên (migration thêm sau cũng bị gỡ theo). Ghi lượt bằng SQL:
+            // lược đồ cũ có thể thiếu cột mà mô hình EF hiện tại có.
+            var ds = db.Database.GetMigrations().ToList();
+            var truoc = ds[ds.FindIndex(m => m.EndsWith("_LuotDangChoiDuyNhat", StringComparison.Ordinal)) - 1];
+            await db.GetService<IMigrator>().MigrateAsync(truoc);
+            await db.Database.ExecuteSqlAsync($"""
+                INSERT INTO LuotChoi (MaTaiKhoan, MaVuAn, BatDau)
+                VALUES ({ma}, {maVuAn}, {moc}), ({ma}, {maVuAn}, {moc.AddMinutes(5)}),
+                       ({bienKich}, {maVuAn}, {moc.AddMinutes(-10)}), ({ma}, {vuKhac.MaVuAn}, {moc.AddMinutes(-20)});
+                INSERT INTO LuotChoi (MaTaiKhoan, MaVuAn, BatDau, KetThuc, TrangThai, Diem)
+                VALUES ({ma}, {maVuAn}, {moc.AddHours(-1)}, {moc.AddMinutes(-30)}, 'Thang', 500);
+                """);
+        }
+
+        await HoSoMatDbInitializer.KhoiTaoAsync(csdl);
+
+        await using (var sau = csdl.CreateDbContext())
+        {
+            Assert.Equal(new[]
+                {
+                    (TrangThaiLuotChoi.Thang, true),       // lượt đã thắng (có điểm) của cùng cặp: giữ nguyên
+                    (TrangThaiLuotChoi.DangChoi, false),   // vụ án khác
+                    (TrangThaiLuotChoi.DangChoi, false),   // tài khoản khác
+                    (TrangThaiLuotChoi.Bo, true),          // lượt trùng cũ hơn: Bỏ cuộc (không bị xóa, có giờ kết thúc)
+                    (TrangThaiLuotChoi.DangChoi, false),   // lượt mới nhất vẫn chơi tiếp được
+                },
+                sau.LuotChois.OrderBy(l => l.BatDau).AsEnumerable().Select(l => (l.TrangThai, l.KetThuc is not null)));
+        }
+        await TuChoiLuotDangChoiThuHaiAsync(csdl);
     }
 
     [FactSqlServer]

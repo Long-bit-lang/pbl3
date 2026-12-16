@@ -1,6 +1,9 @@
 using HoSoMat.BLL.Exceptions;
+using HoSoMat.BLL.Services;
 using HoSoMat.DTO;
 using HoSoMat.Tests.HoTroKiemThu;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 
 namespace HoSoMat.Tests.TangNghiepVu;
 
@@ -13,6 +16,11 @@ public sealed class GameSanhVaHienTruongTests : IDisposable
 
     private void DatTrangThaiVuAn(string trangThai)
         => _mt.Csdl.Sua(db => db.VuAns.Single().TrangThai = trangThai);
+
+    /// <summary>GameService mà mỗi DbContext gắn thêm <paramref name="boChan"/> (vd yêu cầu khác ghi chen vào).</summary>
+    private GameService GameCoBoChan(params IInterceptor[] boChan)
+        => new(_mt.Csdl.TaoUowFactory(boChan), _mt.Phien, _mt.DieuTra, _mt.NhatKy, _mt.Npc, _mt.TroLy, _mt.ThamPhan,
+            _mt.GioiHanAI);
 
     // ---------- Sảnh ----------
 
@@ -88,6 +96,42 @@ public sealed class GameSanhVaHienTruongTests : IDisposable
         _mt.LaNguoiChoi();
 
         await Assert.ThrowsAsync<KhongTimThayException>(() => _mt.Game.BatDauHoacTiepTucAsync(999));
+    }
+
+    // ---------- Hai thẻ cùng bấm "Bắt đầu" ----------
+
+    [Fact]
+    public async Task BatDau_TheKhacVuaTaoLuotSauBuocKiemTra_TraVeLuotDo()
+    {
+        _mt.LaNguoiChoi();
+        var maTheKhac = 0;
+        var game = GameCoBoChan(new GhiChenTruocKhiLuu(() => maTheKhac = _mt.Csdl.ThemLuotChoi(Ma.NguoiChoi, Ma.VuAn)));
+
+        var luot = await game.BatDauHoacTiepTucAsync(Ma.VuAn);
+
+        Assert.Equal(maTheKhac, luot.MaLuotChoi);
+        Assert.Equal(1, _mt.Csdl.Doc(db => db.LuotChois.Count(l => l.MaTaiKhoan == Ma.NguoiChoi)));
+    }
+
+    [Fact]
+    public async Task BatDau_LoiGhiKhongPhaiTrungLuot_NemLaiLoiGhi()
+    {
+        _mt.LaNguoiChoi();
+        _mt.Csdl.ChayLenh("CREATE TRIGGER chan_ghi BEFORE INSERT ON LuotChoi BEGIN SELECT RAISE(ABORT, 'loi ghi'); END");
+
+        await Assert.ThrowsAsync<DbUpdateException>(() => _mt.Game.BatDauHoacTiepTucAsync(Ma.VuAn));
+    }
+
+    [Fact]
+    public async Task BatDau_LuuLoiRoiDocLaiCungLoi_NemLoiGhiGoc()
+    {
+        _mt.LaNguoiChoi();
+        var matKetNoi = false; // mất kết nối từ lúc lưu: câu lệnh ghi và lần đọc lại đều lỗi
+        var game = GameCoBoChan(new GhiChenTruocKhiLuu(() => matKetNoi = true), new LoiKhiDocCsdl(() => matKetNoi));
+
+        var loi = await Assert.ThrowsAsync<DbUpdateException>(() => game.BatDauHoacTiepTucAsync(Ma.VuAn));
+
+        Assert.IsType<InvalidOperationException>(loi.InnerException);
     }
 
     // ---------- Hiện trường ----------

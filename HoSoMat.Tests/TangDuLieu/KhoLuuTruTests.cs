@@ -62,9 +62,9 @@ public sealed class KhoLuuTruTests : IDisposable
     // ---------- Lượt chơi ----------
 
     [Fact]
-    public async Task LuotChoi_LayDangChoi_LayLuotMoiNhatConDangChoi()
+    public async Task LuotChoi_LayDangChoi_BoQuaLuotDaKetThuc()
     {
-        _csdl.ThemLuotChoi(Ma.NguoiChoi, Ma.VuAn, batDau: DateTime.Now.AddHours(-2));
+        _csdl.ThemLuotChoi(Ma.NguoiChoi, Ma.VuAn, TrangThaiLuotChoi.Bo, batDau: DateTime.Now.AddHours(-2));
         var moi = _csdl.ThemLuotChoi(Ma.NguoiChoi, Ma.VuAn, batDau: DateTime.Now.AddHours(-1));
         _csdl.ThemLuotChoi(Ma.NguoiChoi, Ma.VuAn, TrangThaiLuotChoi.Thua);
         await using var uow = _csdl.UowFactory.Tao();

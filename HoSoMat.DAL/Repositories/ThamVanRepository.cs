@@ -25,28 +25,18 @@ public class ThamVanRepository : IThamVanRepository
             .ThenByDescending(p => p.MaPhien)
             .FirstOrDefaultAsync(ct);
 
-    public async Task<List<TinNhan>> LayTinNhanAsync(int maPhien, int? soLuongGanNhat = null, CancellationToken ct = default)
+    public async Task<List<TinNhan>> LayTinNhanAsync(int maPhien, int soLuongGanNhat, CancellationToken ct = default)
     {
-        var truyVan = _db.TinNhans
-            .Include(t => t.ManhMoiDinhKem)
-            .Where(t => t.MaPhien == maPhien);
-
-        if (soLuongGanNhat is not int soLuong)
-        {
-            return await truyVan
-                .OrderBy(t => t.ThoiGian)
-                .ThenBy(t => t.MaTinNhan)
-                .ToListAsync(ct);
-        }
-
-        if (soLuong <= 0)
+        if (soLuongGanNhat <= 0)
             return new List<TinNhan>();
 
         // Lấy N tin cuối (mới nhất trước) rồi đảo lại cho đúng thứ tự thời gian.
-        var ganNhat = await truyVan
+        var ganNhat = await _db.TinNhans
+            .Include(t => t.ManhMoiDinhKem)
+            .Where(t => t.MaPhien == maPhien)
             .OrderByDescending(t => t.ThoiGian)
             .ThenByDescending(t => t.MaTinNhan)
-            .Take(soLuong)
+            .Take(soLuongGanNhat)
             .ToListAsync(ct);
         ganNhat.Reverse();
         return ganNhat;

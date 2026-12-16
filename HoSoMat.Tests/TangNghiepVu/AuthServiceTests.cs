@@ -1,10 +1,8 @@
-using System.Data.Common;
 using HoSoMat.BLL.Exceptions;
 using HoSoMat.BLL.Services;
 using HoSoMat.DTO;
 using HoSoMat.Tests.HoTroKiemThu;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Diagnostics;
 
 namespace HoSoMat.Tests.TangNghiepVu;
 
@@ -364,30 +362,4 @@ public sealed class AuthServiceTests : IDisposable
     /// <summary>AuthService mà ngay trước lần lưu đầu tiên, <paramref name="ghiChen"/> ghi vào CSDL như một yêu cầu khác.</summary>
     private AuthService AuthGhiChen(Action ghiChen)
         => new(_mt.Csdl.TaoUowFactory(new GhiChenTruocKhiLuu(ghiChen)), _mt.Phien, _mt.GioiHanDangNhap);
-
-    private sealed class GhiChenTruocKhiLuu(Action ghiChen) : SaveChangesInterceptor
-    {
-        private bool _daChay;
-
-        public override ValueTask<InterceptionResult<int>> SavingChangesAsync(DbContextEventData eventData,
-            InterceptionResult<int> result, CancellationToken cancellationToken = default)
-        {
-            if (!_daChay)
-            {
-                _daChay = true;
-                ghiChen();
-            }
-            return base.SavingChangesAsync(eventData, result, cancellationToken);
-        }
-    }
-
-    /// <summary>Khi <paramref name="matKetNoi"/> trả true, mọi câu lệnh đọc CSDL lỗi như mất kết nối.</summary>
-    private sealed class LoiKhiDocCsdl(Func<bool> matKetNoi) : DbCommandInterceptor
-    {
-        public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand command,
-            CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
-            => matKetNoi()
-                ? throw new InvalidOperationException("Mất kết nối CSDL.")
-                : base.ReaderExecutingAsync(command, eventData, result, cancellationToken);
-    }
 }

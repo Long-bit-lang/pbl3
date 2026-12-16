@@ -24,6 +24,11 @@ public class LuotChoiConfiguration : CauHinhThucTheCoSo<LuotChoi>
         // GhiChu: NVARCHAR(MAX) NULL – ghi chú riêng của người chơi (độ dài do BLL giới hạn)
 
         builder.HasIndex(x => new { x.MaTaiKhoan, x.TrangThai }).HasDatabaseName("IX_LuotChoi_TaiKhoan");
+        // Mỗi tài khoản chỉ có một lượt DangChoi cho mỗi vụ án (giống schema.sql): hai thẻ cùng bấm "Bắt đầu"
+        // thì lần ghi sau bị từ chối.
+        builder.HasIndex(x => new { x.MaTaiKhoan, x.MaVuAn }).IsUnique()
+            .HasFilter("[TrangThai] = 'DangChoi'")
+            .HasDatabaseName("UX_LuotChoi_DangChoi");
 
         builder.HasOne(x => x.TaiKhoan)
             .WithMany(t => t.LuotChois)

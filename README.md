@@ -135,7 +135,9 @@ yêu cầu từ chính máy chạy nó, nên đừng trỏ đường hầm công
 1. Đăng nhập `nguoichoi`, ở **Sảnh vụ án** bấm **Bắt đầu**.
 2. Ở **Hiện trường**: đọc bối cảnh, đi qua từng địa điểm và bấm **Xem xét** để thu vật chứng.
 3. **Thẩm vấn** từng nhân vật. Lời khai đầu tiên chưa chắc đã đúng. Hỏi lịch sự để tạo lòng tin; khi có vật chứng
-   liên quan, bấm **Đưa bằng chứng** để đối chất. Có những manh mối chỉ lấy được qua lời khai.
+   liên quan, bấm **Đưa bằng chứng** để đối chất. Có những manh mối chỉ lấy được qua lời khai. Mỗi lượt chơi hỏi
+   được tối đa 300 câu (mọi nhân vật cộng lại). Mở lại một cuộc thẩm vấn chỉ hiện 200 tin nhắn gần nhất; tin cũ hơn
+   vẫn được lưu và manh mối đã khai vẫn nằm trong sổ tay.
 4. **Sổ tay** gom manh mối, cho ghi chú riêng và xin gợi ý (tối đa 3 lần, mỗi lần trừ 50 điểm). Ghi chú (tự lưu khi
    rời sổ tay) và các gợi ý đã nhận được lưu trong CSDL theo từng lượt chơi.
 5. Bấm **Kết luận**: chọn nghi phạm, viết lập luận (ít nhất 30 ký tự). Nộp rồi không sửa được.

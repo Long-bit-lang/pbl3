@@ -129,4 +129,15 @@ public sealed class GiaoDichVaRangBuocTests : IDisposable
             new ThaiDoNPC { MaLuotChoi = maLuot, MaNhanVat = Ma.Loc, DoTinTuong = 101 })));
         Assert.Throws<DbUpdateException>(() => _csdl.ThemLuotChoi(Ma.NguoiChoi, Ma.VuAn, "Khac"));
     }
+
+    [Fact]
+    public void RangBuoc_LuotChoi_MotLuotDangChoiMoiTaiKhoanVaVuAn()
+    {
+        _csdl.ThemLuotChoi(Ma.NguoiChoi, Ma.VuAn);
+        // Lượt đã kết thúc và lượt của tài khoản khác vẫn thêm được: chỉ mục có lọc chứ không phải UNIQUE thường.
+        _csdl.ThemLuotChoi(Ma.NguoiChoi, Ma.VuAn, TrangThaiLuotChoi.Bo);
+        _csdl.ThemLuotChoi(Ma.BienKich, Ma.VuAn);
+
+        Assert.Throws<DbUpdateException>(() => _csdl.ThemLuotChoi(Ma.NguoiChoi, Ma.VuAn));
+    }
 }

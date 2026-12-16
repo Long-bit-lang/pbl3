@@ -3,6 +3,7 @@ using HoSoMat.BLL.Exceptions;
 using HoSoMat.DAL.Entities;
 using HoSoMat.DAL.Repositories;
 using HoSoMat.DTO;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -104,7 +105,8 @@ public partial class GameService
 
     /// <summary>
     /// Có lượt DangChoi với vụ án thì trả về để chơi tiếp; không thì tạo lượt mới. Chỉ vụ án đã xuất bản,
-    /// riêng Biên kịch được chơi thử vụ án Nhap/An do chính mình tạo.
+    /// riêng Biên kịch được chơi thử vụ án Nhap/An do chính mình tạo. Hai thẻ hay hai thiết bị cùng bấm "Bắt đầu" thì
+    /// chỉ mục UX_LuotChoi_DangChoi chỉ nhận một lượt; yêu cầu ghi sau dùng lượt vừa được tạo.
     /// </summary>
     public async Task<LuotChoiDTO> BatDauHoacTiepTucAsync(int maVuAn, CancellationToken ct = default)
     {
@@ -130,7 +132,26 @@ public partial class GameService
             SoGoiYDaDung = 0
         };
         uow.Them(luot);
-        await uow.SaveChangesAsync(ct);
+        try
+        {
+            await uow.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException)
+        {
+            // Thẻ hoặc thiết bị khác vừa tạo lượt DangChoi cho vụ án này (chỉ mục UX_LuotChoi_DangChoi từ chối lượt thứ
+            // hai): chơi tiếp lượt đó. Truy vấn thẳng CSDL, không đọc bản chưa lưu; không có lượt nào thì là lỗi ghi khác.
+            try
+            {
+                dangChoi = await uow.LuotChoi.LayDangChoiAsync(toi.MaTaiKhoan, maVuAn, ct);
+            }
+            catch (Exception loiDoc) when (loiDoc is not OperationCanceledException)
+            {
+                // Đọc lại cũng lỗi (vd mất kết nối CSDL): ném lỗi ghi gốc bên dưới, không để lỗi phụ che mất nó.
+            }
+            if (dangChoi is null)
+                throw;
+            return AnhXaLuotChoi(dangChoi, vuAn.TenVuAn);
+        }
         return AnhXaLuotChoi(luot, vuAn.TenVuAn);
     }
 
